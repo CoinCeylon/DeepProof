@@ -1,0 +1,91 @@
+from app.clock import now, format_timestamp
+
+from app.database import transaction, initialize_database
+
+
+def current_utc_time():
+    return format_timestamp(now())
+
+
+def seed_database():
+    initialize_database()
+
+    now = current_utc_time()
+
+    users = [
+        ("alex", "Alex", "requester", now),
+        ("mum", "Mum", "sender", now),
+        ("dilini", "Dilini", "corroborator", now),
+        ("kamal", "Kamal", "corroborator", now),
+    ]
+
+    devices = [
+        (
+            "device_alex_01",
+            "alex",
+            "Alex's phone",
+            "mobile",
+            "active",
+            now,
+            now,
+            None,
+        ),
+        (
+            "device_mum_01",
+            "mum",
+            "Mum's phone",
+            "mobile",
+            "active",
+            now,
+            now,
+            None,
+        ),
+        (
+            "device_dilini_01",
+            "dilini",
+            "Dilini's phone",
+            "mobile",
+            "active",
+            now,
+            now,
+            None,
+        ),
+        (
+            "device_kamal_01",
+            "kamal",
+            "Kamal's phone",
+            "mobile",
+            "active",
+            now,
+            now,
+            None,
+        ),
+    ]
+
+    with transaction() as connection:
+        connection.executemany(
+            """INSERT INTO users (id, name, role, created_at)
+               VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING""",
+            users,
+        )
+        for device in devices:
+            cursor = connection.execute(
+                """INSERT INTO devices (
+                   id, owner_id, device_name, device_type, trust_status,
+                   created_at, last_used, compromised_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO NOTHING""",
+                device,
+            )
+            if cursor.rowcount == 1:
+                connection.execute(
+                    """INSERT INTO device_trust_history
+                       (device_id, previous_status, new_status, effective_at, reason)
+                       VALUES (?, NULL, 'ACTIVE', ?, ?)""",
+                    (device[0], now, "Initial demo registration"),
+                )
+    print("DeepProof sample data ensured; existing records preserved.")
+
+
+if __name__ == "__main__":
+    seed_database()
