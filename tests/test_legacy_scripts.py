@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -5,7 +6,8 @@ from pathlib import Path
 import pytest
 
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
+LEGACY_DIR = ROOT / "tests" / "legacy"
 
 TEST_SCRIPTS = [
     "test_canonical.py",
@@ -53,9 +55,19 @@ TEST_SCRIPTS = [
 
 @pytest.mark.parametrize("script", TEST_SCRIPTS)
 def test_script(script):
+    env = os.environ.copy()
+
+    python_paths = [str(ROOT)]
+
+    if env.get("PYTHONPATH"):
+        python_paths.append(env["PYTHONPATH"])
+
+    env["PYTHONPATH"] = os.pathsep.join(python_paths)
+
     result = subprocess.run(
-        [sys.executable, str(ROOT / script)],
+        [sys.executable, str(LEGACY_DIR / script)],
         cwd=ROOT,
+        env=env,
         capture_output=True,
         text=True,
     )
