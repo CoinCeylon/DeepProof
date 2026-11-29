@@ -191,7 +191,7 @@ Do not commit the virtual environment to GitHub.
 
 ## 9. Regression Testing
 
-Run:
+Run the complete regression suite from the project root:
 
 ```powershell
 python -m pytest -q
@@ -199,15 +199,25 @@ python -m pytest -q
 
 Current locally verified baseline: **1,166 passing tests**.
 
-Preserve:
+### Test Directory Structure
 
-- Root-level test files.
-- `tests/` directory.
-- `test_legacy_scripts.py`.
-- `legacy_receipt_fixtures.py`.
-- `pytest.ini`.
+All regression test files are consolidated under `tests/`.
 
-Do not relocate tests without verifying imports and test discovery.
+- `tests/` contains 32 native pytest test files and the legacy test runner.
+- `tests/legacy/` contains 40 legacy regression scripts.
+- `tests/test_legacy_scripts.py` executes the legacy scripts through subprocesses.
+- `legacy_receipt_fixtures.py` remains available at the project root.
+- `pytest.ini` configures test discovery and import paths.
+
+The legacy directory is excluded from direct pytest discovery to prevent duplicate execution. Legacy scripts are executed through the dedicated runner.
+
+### Test Organisation Guidelines
+
+- Place new native pytest tests inside `tests/`.
+- Do not introduce new root-level test files.
+- Preserve existing legacy regression coverage.
+- Verify imports and test discovery when relocating test files.
+- Run the complete regression suite after each integration.
 
 ### Regression History
 
@@ -216,6 +226,9 @@ Do not relocate tests without verifying imports and test discovery.
 | Pre-Phase 35 baseline | 255 |
 | Phase 35 completed | 1,143 |
 | Phase 36 completed | 1,166 |
+| Test directory restructuring | 1,166 |
+
+The test directory restructuring preserves all existing regression coverage without modifying application functionality.
 
 These results represent the consolidated backend regression baseline, not the final fully integrated application.
 
