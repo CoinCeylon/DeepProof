@@ -326,7 +326,7 @@ def save_decision(
 
         if existing is not None:
             raise DecisionValidationException(
-                DecisionError.DECISION_ALREADY_RECORDED
+                DecisionError.DECISION_ALREADY_ACCEPTED
             )
 
         if request_service is not None:

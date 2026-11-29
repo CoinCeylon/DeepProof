@@ -193,7 +193,7 @@ with tempfile.TemporaryDirectory() as directory:
 
     assert rejected[0][1] in (
         DecisionError.CHALLENGE_ALREADY_USED,
-        DecisionError.DECISION_ALREADY_RECORDED,
+        DecisionError.DECISION_ALREADY_ACCEPTED,
     )
 
     print("Test 2 passed: Exactly one decision accepted")

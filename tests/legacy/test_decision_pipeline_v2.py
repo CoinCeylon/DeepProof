@@ -228,7 +228,7 @@ answered = deepcopy(request)
 answered["acceptedDecision"] = "CONFIRMED"
 
 expect_error(
-    DecisionError.DECISION_ALREADY_RECORDED,
+    DecisionError.DECISION_ALREADY_ACCEPTED,
     r=answered,
 )
 print("Test 9 passed: Duplicate decision rejected")

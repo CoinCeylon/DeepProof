@@ -149,7 +149,7 @@ def accept_sender_decision(
             connection=conn,
         ) is not None:
             raise ValueError(
-                "DECISION_ALREADY_RECORDED"
+                "DECISION_ALREADY_ACCEPTED"
             )
 
         if has_accepted_sender_decision(
@@ -157,7 +157,7 @@ def accept_sender_decision(
             connection=conn,
         ):
             raise ValueError(
-                "DECISION_ALREADY_RECORDED"
+                "DECISION_ALREADY_ACCEPTED"
             )
 
         if request.get("status") != "delivered":

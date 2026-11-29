@@ -71,5 +71,5 @@ def validate_decision(
     # 6. Check whether a decision already exists
     if request.get("acceptedDecision") is not None:
         raise DecisionValidationException(
-            DecisionError.DECISION_ALREADY_RECORDED
+            DecisionError.DECISION_ALREADY_ACCEPTED
         )

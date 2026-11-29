@@ -840,7 +840,7 @@ def run_tests():
         original = env.finalisation()
 
         expect_error(
-            "DECISION_ALREADY_RECORDED",
+            "DECISION_ALREADY_ACCEPTED",
             env.accept,
         )
 
