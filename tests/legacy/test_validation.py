@@ -100,7 +100,7 @@ print("Test 5 passed: Used challenge rejected")
 
 # Test 6: Duplicate decision
 check_failure(
-    DecisionError.DECISION_ALREADY_RECORDED,
+    DecisionError.DECISION_ALREADY_ACCEPTED,
     request={"acceptedDecision": "CONFIRMED"},
 )
 print("Test 6 passed: Duplicate decision rejected")

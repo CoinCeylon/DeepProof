@@ -184,7 +184,7 @@ def validate_signed_decision(
     # 6. Reject an existing direct decision.
     if request.get("acceptedDecision") is not None:
         raise DecisionValidationException(
-            DecisionError.DECISION_ALREADY_RECORDED
+            DecisionError.DECISION_ALREADY_ACCEPTED
         )
 
     # 7. Verify immutable request integrity.
