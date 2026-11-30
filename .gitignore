@@ -55,3 +55,5 @@ Thumbs.db
 # Python packaging
 *.egg-info/
 .eggs/
+# Local demonstration databases and backups
+/local-test-data/
