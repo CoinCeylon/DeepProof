@@ -345,6 +345,37 @@ def test_integrated_shared_clock(integrated_controls):
     ).total_seconds() >= 900
 
 
+def test_integrated_one_minute_clock(integrated_controls):
+
+    client, application = integrated_controls
+
+    services = application.state.services
+
+    assert services.clock_service is clock
+
+    headers = authenticate(
+        client,
+        "alex",
+        "device_alex_01",
+    )
+
+    before = services.clock_service.now()
+
+    response = client.post(
+        "/api/demo/time/advance",
+        headers=headers,
+        json={"minutes": 1},
+    )
+
+    assert response.status_code == 200, response.text
+
+    assert response.json()["simulated"] is True
+
+    after = services.clock_service.now()
+
+    assert (after - before).total_seconds() >= 60
+
+
 def test_integrated_clock_permission(integrated_controls):
 
     client, application = integrated_controls

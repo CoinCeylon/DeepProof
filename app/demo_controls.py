@@ -96,8 +96,8 @@ def create_controls_router(authentication):
     @router.post('/api/demo/time/advance')
     def advance(body: Advance, request: Request):
         identity = authentication.authenticate(request)
-        if body.minutes not in (5, 10):
-            raise error(422, 'INVALID_DEMO_ADVANCE', 'Choose 5 or 10 minutes.')
+        if body.minutes not in (1, 5, 10):
+            raise error(422, 'INVALID_DEMO_ADVANCE', 'Choose 1, 5 or 10 minutes.')
         try:
             with database.transaction() as conn:
                 member = authorised(identity, conn)
