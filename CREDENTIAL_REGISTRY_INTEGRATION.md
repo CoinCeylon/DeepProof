@@ -1,4 +1,4 @@
-﻿# DeepProof - Credential Registry Integration
+# DeepProof - Credential Registry Integration
 
 Owner: Person 1
 
@@ -224,9 +224,14 @@ ValueError:
 
 SQLite and other technical dependency failures propagate.
 
-Exact-ID and latest-record retrieval validate the returned
-record but do not independently validate the entire member
-issuance history.
+Exact-ID and latest-record retrieval validate the member's
+persisted issuance history before returning credential records.
+
+Credential lifecycle validity checks also use this validated
+history through exact-ID retrieval.
+
+Incomplete or inconsistent issuance history raises
+CredentialHistoryUnavailable.
 
 ## 9. Person 5 integration requirements
 

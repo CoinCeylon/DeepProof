@@ -420,35 +420,25 @@ def get_member_credential(
     member_id,
     connection=None,
 ):
-
-    """Return the latest issued credential, including
-    expired or revoked credentials, or None.
-    """
+    """Return the latest credential from validated history."""
 
     _require_text(member_id, "member ID")
 
     with _read(connection) as conn:
 
-        row = conn.execute(
-            """
-            SELECT *
-            FROM member_credentials
-            WHERE member_id = ?
-            ORDER BY credential_version DESC
-            LIMIT 1
-            """,
-            (member_id,),
-        ).fetchone()
+        history = get_member_credential_history(
+            member_id,
+            connection=conn,
+        )
 
-        return _record(row)
+        return history[-1] if history else None
 
 
 def get_credential_by_id(
     credential_id,
     connection=None,
 ):
-
-    """Return an exact historical credential or None."""
+    """Return an exact credential from validated history."""
 
     _require_text(
         credential_id,
@@ -459,14 +449,29 @@ def get_credential_by_id(
 
         row = conn.execute(
             """
-            SELECT *
+            SELECT member_id
             FROM member_credentials
             WHERE credential_id = ?
             """,
             (credential_id,),
         ).fetchone()
 
-        return _record(row)
+        if row is None:
+            return None
+
+        history = get_member_credential_history(
+            row["member_id"],
+            connection=conn,
+        )
+
+        for record in history:
+
+            if record["credentialId"] == credential_id:
+                return record
+
+        raise CredentialHistoryUnavailable(
+            "Credential missing from member history."
+        )
 
 
 def get_member_credential_history(

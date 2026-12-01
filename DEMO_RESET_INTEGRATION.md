@@ -1,4 +1,4 @@
-﻿# DeepProof Foundation Demo Reset
+# DeepProof Foundation Demo Reset
 
 Owner: Person 1
 
@@ -132,3 +132,54 @@ blockchain commitments.
 
 Review the final integrated reset when the remaining
 team components are connected.
+
+
+## Additional Integration Safeguards
+
+### Credential registry
+
+- Fresh demonstration databases contain no previous credentials.
+- Original credential commitments, versions and lifecycle
+  records remain available in the database backup.
+- Historical credential validity can be checked against
+  the original backup.
+- Fresh credential issuance starts a new lifecycle.
+
+### Signature verification
+
+- Original signatures remain cryptographically valid
+  after subsequent device compromise.
+- New signing from compromised devices is refused.
+- Preserving signing keys retains cryptographic compatibility.
+- Regenerating signing keys invalidates old signatures
+  against the replacement public keys.
+- Original backup keys and trust history remain available
+  for historical verification.
+
+### Clock failure protection
+
+The original simulated clock offset is restored when
+database preparation, key preservation or database
+activation fails before successful replacement.
+
+Successful reset clears the simulated clock offset.
+
+### Verification
+
+Additional regression coverage includes:
+
+- Three credential reset tests.
+- Two actual signature verification tests.
+- Five clock failure protection tests.
+- Six credential history consistency tests.
+
+### Remaining limitations
+
+Reset remains strictly offline and is not database migration.
+Concurrent backend processes are not supported during reset.
+
+Preserved signing keys do not establish continuity of
+historical authorization across demonstration resets.
+
+Populated policy, receipt and fully integrated accepted
+evidence reset coverage remains outstanding.

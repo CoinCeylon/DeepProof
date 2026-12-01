@@ -617,3 +617,698 @@ def test_reset_clears_populated_workflow(
     assert row_count(demo_environment, "devices") == 5
     assert row_count(demo_environment, "circle_members") == 4
 
+
+# --------------------------------------------------
+# Credential registry reset integration
+# --------------------------------------------------
+
+from datetime import datetime, timedelta
+
+from app import credential_registry as registry
+
+
+@pytest.mark.parametrize(
+    "new_keys",
+    [False, True],
+)
+def test_reset_preserves_credential_history_in_backup(
+    demo_environment,
+    new_keys,
+):
+
+    demo_reset.reset_demo_database()
+
+    member_id = "member_perera_dilini"
+
+    first = registry.issue_credential(
+        member_id=member_id,
+        credential_commitment="TEST_RESET_COMMITMENT_1",
+        commitment_version=1,
+        expires_at=clock.now() + timedelta(hours=1),
+    )
+
+    first_time = datetime.fromisoformat(
+        first["createdAt"].replace("Z", "+00:00")
+    )
+
+    clock.advance_time(2)
+
+    second = registry.replace_credential(
+        member_id=member_id,
+        expected_credential_id=first["credentialId"],
+        credential_commitment="TEST_RESET_COMMITMENT_2",
+        commitment_version=2,
+        expires_at=clock.now() + timedelta(hours=1),
+    )
+
+    second_time = datetime.fromisoformat(
+        second["createdAt"].replace("Z", "+00:00")
+    )
+
+    original_history = (
+        registry.get_member_credential_history(
+            member_id
+        )
+    )
+
+    assert len(original_history) == 2
+    assert original_history[0]["status"] == "REVOKED"
+    assert original_history[1]["status"] == "ACTIVE"
+
+    original_keys = public_keys(demo_environment)
+
+    result = demo_reset.reset_demo_database(
+        new_keys=new_keys,
+    )
+
+    backup = Path(result["backupPath"])
+
+    assert backup.is_file()
+    assert result["keysPreserved"] is (not new_keys)
+
+    # Fresh demonstration must not reuse old credentials.
+
+    assert registry.get_member_credential(
+        member_id
+    ) is None
+
+    assert registry.get_member_credential_history(
+        member_id
+    ) == []
+
+    assert registry.get_credential_by_id(
+        first["credentialId"]
+    ) is None
+
+    assert registry.get_credential_by_id(
+        second["credentialId"]
+    ) is None
+
+    with closing(database.get_connection()) as conn:
+
+        assert conn.execute(
+            "SELECT COUNT(*) FROM member_credentials"
+        ).fetchone()[0] == 0
+
+        assert conn.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0] == "ok"
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []
+
+    # Historical records remain in the original backup.
+
+    with closing(
+        sqlite3.connect(
+            backup.as_uri() + "?mode=ro",
+            uri=True,
+        )
+    ) as conn:
+
+        conn.row_factory = sqlite3.Row
+
+        conn.execute("BEGIN")
+
+        saved_history = (
+            registry.get_member_credential_history(
+                member_id,
+                connection=conn,
+            )
+        )
+
+        assert saved_history == original_history
+
+        assert registry.is_credential_valid_at(
+            first["credentialId"],
+            first_time,
+            connection=conn,
+        )
+
+        assert not registry.is_credential_valid_at(
+            first["credentialId"],
+            second_time,
+            connection=conn,
+        )
+
+        assert registry.is_credential_valid_at(
+            second["credentialId"],
+            second_time,
+            connection=conn,
+        )
+
+        historical = registry.get_member_credential_at(
+            member_id,
+            first_time,
+            connection=conn,
+        )
+
+        assert historical["credentialId"] == (
+            first["credentialId"]
+        )
+
+        assert conn.in_transaction
+
+        assert conn.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0] == "ok"
+
+        assert conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall() == []
+
+    assert public_keys(backup) == original_keys
+
+    current_keys = public_keys(demo_environment)
+
+    if new_keys:
+
+        assert set(current_keys) == set(original_keys)
+
+        assert all(
+            current_keys[device_id]
+            != original_keys[device_id]
+            for device_id in original_keys
+        )
+
+    else:
+
+        assert current_keys == original_keys
+
+
+def test_fresh_reset_can_issue_new_credential(
+    demo_environment,
+):
+
+    demo_reset.reset_demo_database()
+
+    member_id = "member_perera_dilini"
+
+    first = registry.issue_credential(
+        member_id=member_id,
+        credential_commitment="TEST_OLD_LIFECYCLE",
+        commitment_version=1,
+        expires_at=clock.now() + timedelta(hours=1),
+    )
+
+    demo_reset.reset_demo_database()
+
+    second = registry.issue_credential(
+        member_id=member_id,
+        credential_commitment="TEST_NEW_LIFECYCLE",
+        commitment_version=1,
+        expires_at=clock.now() + timedelta(hours=1),
+    )
+
+    assert second["credentialId"] != (
+        first["credentialId"]
+    )
+
+    assert second["credentialVersion"] == 1
+    assert second["status"] == "ACTIVE"
+
+    assert registry.get_credential_by_id(
+        first["credentialId"]
+    ) is None
+
+    assert registry.get_member_credential_history(
+        member_id
+    ) == [second]
+
+
+# --------------------------------------------------
+# Actual signature verification across demo resets
+# --------------------------------------------------
+
+from app.device_signing import sign_as_device
+from shared.signatures import verify_signature
+
+
+@pytest.mark.parametrize(
+    "new_keys",
+    [False, True],
+)
+def test_actual_signature_verification_across_reset(
+    demo_environment,
+    new_keys,
+):
+
+    demo_reset.reset_demo_database()
+
+    device_id = "device_mum_02"
+
+    clock.advance_time(2)
+
+    signed_at = clock.now().replace(
+        microsecond=0
+    )
+
+    # Isolated signing test payload, not accepted workflow evidence.
+    payload = {
+        "deviceId": device_id,
+        "purpose": "RESET_SIGNATURE_TEST",
+        "signedAt": clock.format_timestamp(
+            signed_at
+        ),
+    }
+
+    signature = sign_as_device(
+        authenticated_user_id="mum",
+        device_id=device_id,
+        circle_id="circle_perera",
+        payload=payload,
+    )
+
+    original_key = (
+        device_registry.get_device_public_key(
+            device_id
+        )
+    )
+
+    assert verify_signature(
+        payload,
+        signature,
+        original_key,
+    )
+
+    assert device_registry.is_device_trusted_at(
+        device_id,
+        signed_at,
+    )
+
+    clock.advance_time(2)
+
+    compromised_at = clock.now().replace(
+        microsecond=0
+    )
+
+    device_registry.mark_device_compromised(
+        device_id,
+        "mum",
+    )
+
+    # Compromise must not retroactively break the signature.
+
+    assert verify_signature(
+        payload,
+        signature,
+        device_registry.get_device_public_key(
+            device_id
+        ),
+    )
+
+    assert device_registry.is_device_trusted_at(
+        device_id,
+        signed_at,
+    )
+
+    assert not device_registry.is_device_trusted_now(
+        device_id
+    )
+
+    with pytest.raises(PermissionError):
+
+        sign_as_device(
+            authenticated_user_id="mum",
+            device_id=device_id,
+            circle_id="circle_perera",
+            payload=payload,
+        )
+
+    original_history = (
+        device_registry.get_device_trust_history(
+            device_id
+        )
+    )
+
+    result = demo_reset.reset_demo_database(
+        new_keys=new_keys,
+    )
+
+    current_key = (
+        device_registry.get_device_public_key(
+            device_id
+        )
+    )
+
+    # Old signature matches the new database key only
+    # when the original signing key has been preserved.
+
+    assert verify_signature(
+        payload,
+        signature,
+        current_key,
+    ) == (not new_keys)
+
+    assert device_registry.is_device_trusted_now(
+        device_id
+    )
+
+    # The fresh demo must support valid new signing.
+
+    fresh_payload = {
+        "deviceId": device_id,
+        "purpose": "FRESH_DEMO_SIGNATURE_TEST",
+        "signedAt": clock.format_timestamp(
+            clock.now()
+        ),
+    }
+
+    fresh_signature = sign_as_device(
+        authenticated_user_id="mum",
+        device_id=device_id,
+        circle_id="circle_perera",
+        payload=fresh_payload,
+    )
+
+    assert verify_signature(
+        fresh_payload,
+        fresh_signature,
+        current_key,
+    )
+
+    # The original database backup retains the key and
+    # trust history belonging to the original lifecycle.
+
+    backup = Path(result["backupPath"])
+
+    with closing(
+        sqlite3.connect(
+            backup.as_uri() + "?mode=ro",
+            uri=True,
+        )
+    ) as conn:
+
+        conn.row_factory = sqlite3.Row
+
+        conn.execute("BEGIN")
+
+        backup_key = (
+            device_registry.get_device_public_key(
+                device_id,
+                connection=conn,
+            )
+        )
+
+        assert verify_signature(
+            payload,
+            signature,
+            backup_key,
+        )
+
+        assert device_registry.is_device_trusted_at(
+            device_id,
+            signed_at,
+            connection=conn,
+        )
+
+        assert not device_registry.is_device_trusted_at(
+            device_id,
+            compromised_at,
+            connection=conn,
+        )
+
+        assert (
+            device_registry.get_device_trust_history(
+                device_id,
+                connection=conn,
+            )
+            == original_history
+        )
+
+        assert conn.in_transaction
+
+        # Modified payload must fail signature verification.
+
+        modified = dict(
+            payload,
+            purpose="MODIFIED_TEST_PAYLOAD",
+        )
+
+        assert not verify_signature(
+            modified,
+            signature,
+            backup_key,
+        )
+
+
+# --------------------------------------------------
+# Clock-state recovery during offline reset failures
+# --------------------------------------------------
+
+from datetime import timezone
+
+
+@pytest.fixture
+def fixed_reset_clock(monkeypatch):
+
+    instant = datetime(
+        2026, 12, 1, 12, 0, 0,
+        tzinfo=timezone.utc,
+    )
+
+    monkeypatch.setattr(
+        clock,
+        "real_now",
+        lambda: instant,
+    )
+
+    clock.reset_time()
+
+    try:
+        yield instant
+
+    finally:
+        clock.reset_time()
+
+
+def test_clock_restored_after_preparation_failure(
+    demo_environment,
+    fixed_reset_clock,
+    monkeypatch,
+):
+
+    from app import integrated_database
+
+    demo_reset.reset_demo_database()
+
+    clock.advance_time(600)
+
+    original_time = clock.now()
+
+    original_database = (
+        demo_environment.read_bytes()
+    )
+
+    destination = (
+        demo_environment.parent
+        / "standalone-preparation-test.db"
+    )
+
+    def fail_initialization():
+
+        assert clock.now() == fixed_reset_clock
+
+        raise RuntimeError(
+            "Injected initialization failure"
+        )
+
+    monkeypatch.setattr(
+        integrated_database,
+        "initialize_integrated_database",
+        fail_initialization,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Injected initialization failure",
+    ):
+
+        demo_reset.prepare_demo_database(
+            destination
+        )
+
+    assert clock.now() == original_time
+
+    assert (
+        database.DATABASE_PATH
+        == demo_environment
+    )
+
+    assert (
+        demo_environment.read_bytes()
+        == original_database
+    )
+
+
+def test_clock_restored_after_reset_preparation_failure(
+    demo_environment,
+    fixed_reset_clock,
+    monkeypatch,
+):
+
+    demo_reset.reset_demo_database()
+
+    clock.advance_time(600)
+
+    original_time = clock.now()
+
+    original_database = (
+        demo_environment.read_bytes()
+    )
+
+    def fail_preparation(destination):
+
+        clock.reset_time()
+
+        destination.write_bytes(
+            b"incomplete test preparation"
+        )
+
+        raise demo_reset.DemoResetError(
+            "Injected preparation failure"
+        )
+
+    monkeypatch.setattr(
+        demo_reset,
+        "prepare_demo_database",
+        fail_preparation,
+    )
+
+    with pytest.raises(
+        demo_reset.DemoResetError,
+        match="Injected preparation failure",
+    ):
+
+        demo_reset.reset_demo_database()
+
+    assert clock.now() == original_time
+
+    assert (
+        demo_environment.read_bytes()
+        == original_database
+    )
+
+    assert not list(
+        demo_environment.parent.glob(
+            "prepared-*.db"
+        )
+    )
+
+
+def test_clock_restored_after_key_preservation_failure(
+    demo_environment,
+    fixed_reset_clock,
+    monkeypatch,
+):
+
+    demo_reset.reset_demo_database()
+
+    clock.advance_time(300)
+
+    original_time = clock.now()
+
+    original_database = (
+        demo_environment.read_bytes()
+    )
+
+    def fail_preservation(source, destination):
+
+        assert clock.now() == fixed_reset_clock
+
+        raise demo_reset.DemoResetError(
+            "Injected key preservation failure"
+        )
+
+    monkeypatch.setattr(
+        demo_reset,
+        "preserve_demo_keys",
+        fail_preservation,
+    )
+
+    with pytest.raises(
+        demo_reset.DemoResetError,
+        match="Injected key preservation failure",
+    ):
+
+        demo_reset.reset_demo_database()
+
+    assert clock.now() == original_time
+
+    assert (
+        demo_environment.read_bytes()
+        == original_database
+    )
+
+
+def test_clock_restored_after_database_activation_failure(
+    demo_environment,
+    fixed_reset_clock,
+    monkeypatch,
+):
+
+    demo_reset.reset_demo_database()
+
+    clock.advance_time(600)
+
+    original_time = clock.now()
+
+    original_database = (
+        demo_environment.read_bytes()
+    )
+
+    def fail_activation(source, destination):
+
+        assert clock.now() == fixed_reset_clock
+
+        raise OSError(
+            "Injected database activation failure"
+        )
+
+    monkeypatch.setattr(
+        demo_reset.os,
+        "replace",
+        fail_activation,
+    )
+
+    with pytest.raises(
+        OSError,
+        match="Injected database activation failure",
+    ):
+
+        demo_reset.reset_demo_database()
+
+    assert clock.now() == original_time
+
+    assert (
+        demo_environment.read_bytes()
+        == original_database
+    )
+
+    assert not list(
+        demo_environment.parent.glob(
+            "prepared-*.db"
+        )
+    )
+
+
+def test_successful_reset_clears_clock_offset(
+    demo_environment,
+    fixed_reset_clock,
+):
+
+    demo_reset.reset_demo_database()
+
+    clock.advance_time(600)
+
+    assert clock.now() == (
+        fixed_reset_clock
+        + timedelta(seconds=600)
+    )
+
+    result = demo_reset.reset_demo_database()
+
+    assert result["keysPreserved"] is True
+
+    assert clock.now() == fixed_reset_clock
