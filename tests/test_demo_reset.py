@@ -1312,3 +1312,284 @@ def test_successful_reset_clears_clock_offset(
     assert result["keysPreserved"] is True
 
     assert clock.now() == fixed_reset_clock
+
+
+# --------------------------------------------------
+# Concurrent offline reset safeguards
+# --------------------------------------------------
+
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
+import subprocess
+import sys
+
+
+def test_concurrent_reset_is_refused(
+    demo_environment,
+    monkeypatch,
+):
+
+    active = demo_environment
+
+    entered = Event()
+
+    release = Event()
+
+    original_prepare = (
+        demo_reset.prepare_demo_database
+    )
+
+    def delayed_prepare(destination):
+
+        entered.set()
+
+        if not release.wait(timeout=10):
+
+            raise RuntimeError(
+                "Test coordination timed out."
+            )
+
+        return original_prepare(destination)
+
+    monkeypatch.setattr(
+        demo_reset,
+        "prepare_demo_database",
+        delayed_prepare,
+    )
+
+    lock_path = active.parent / "demo-reset.lock"
+
+    with ThreadPoolExecutor(
+        max_workers=1
+    ) as executor:
+
+        first = executor.submit(
+            demo_reset.reset_demo_database
+        )
+
+        try:
+
+            assert entered.wait(timeout=5)
+
+            assert lock_path.exists()
+
+            with pytest.raises(
+                demo_reset.DemoResetError,
+                match="already in progress",
+            ):
+
+                demo_reset.reset_demo_database()
+
+            assert lock_path.exists()
+
+        finally:
+
+            release.set()
+
+        result = first.result(timeout=20)
+
+    assert result["simulated"] is True
+
+    assert active.exists()
+
+    assert not lock_path.exists()
+
+
+def test_existing_reset_lock_is_preserved(
+    demo_environment,
+):
+
+    active = demo_environment
+
+    lock_path = active.parent / "demo-reset.lock"
+
+    lock_path.write_text(
+        "existing-operation",
+        encoding="utf-8",
+    )
+
+    try:
+
+        with pytest.raises(
+            demo_reset.DemoResetError,
+            match="reset may be in progress",
+        ):
+
+            demo_reset.reset_demo_database()
+
+        assert lock_path.read_text(
+            encoding="utf-8"
+        ) == "existing-operation"
+
+        assert not active.exists()
+
+        assert not list(
+            active.parent.glob("prepared-*.db")
+        )
+
+    finally:
+
+        lock_path.unlink()
+
+
+def test_reset_lock_released_after_failure(
+    demo_environment,
+    monkeypatch,
+):
+
+    active = demo_environment
+
+    lock_path = active.parent / "demo-reset.lock"
+
+    original_prepare = (
+        demo_reset.prepare_demo_database
+    )
+
+    def failed_prepare(destination):
+
+        assert lock_path.exists()
+
+        raise RuntimeError(
+            "Simulated preparation failure"
+        )
+
+    monkeypatch.setattr(
+        demo_reset,
+        "prepare_demo_database",
+        failed_prepare,
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Simulated preparation failure",
+    ):
+
+        demo_reset.reset_demo_database()
+
+    assert not lock_path.exists()
+
+    assert not active.exists()
+
+    monkeypatch.setattr(
+        demo_reset,
+        "prepare_demo_database",
+        original_prepare,
+    )
+
+    result = demo_reset.reset_demo_database()
+
+    assert result["simulated"] is True
+
+    assert active.exists()
+
+    assert not lock_path.exists()
+
+
+def test_separate_process_reset_is_refused(
+    demo_environment,
+):
+
+    active = demo_environment
+
+    lock_path = active.parent / "demo-reset.lock"
+
+    script = """
+import sys
+from pathlib import Path
+
+from app import database
+from app import demo_reset
+
+active = Path(sys.argv[1])
+
+database.BASE_DIR = active.parent.parent
+database.DATABASE_PATH = active
+
+try:
+    demo_reset.reset_demo_database()
+
+except demo_reset.DemoResetError as exc:
+
+    if "reset may be in progress" not in str(exc):
+        raise
+
+    print("PASS: Competing process refused.")
+
+else:
+    raise AssertionError(
+        "Concurrent process reset was accepted."
+    )
+"""
+
+    with demo_reset._exclusive_reset():
+
+        assert lock_path.exists()
+
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                script,
+                str(active),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+
+        assert result.returncode == 0, (
+            result.stderr
+        )
+
+        assert (
+            "PASS: Competing process refused."
+            in result.stdout
+        )
+
+        assert lock_path.exists()
+
+        assert not active.exists()
+
+    assert not lock_path.exists()
+
+
+def test_sequential_resets_remain_available(
+    demo_environment,
+):
+
+    active = demo_environment
+
+    lock_path = active.parent / "demo-reset.lock"
+
+    first = demo_reset.reset_demo_database()
+
+    assert first["simulated"] is True
+
+    assert not lock_path.exists()
+
+    second = demo_reset.reset_demo_database()
+
+    assert second["keysPreserved"] is True
+
+    assert second["backupPath"] is not None
+
+    assert Path(
+        second["backupPath"]
+    ).exists()
+
+    assert active.exists()
+
+    assert not lock_path.exists()
+
+    with closing(
+        sqlite3.connect(active)
+    ) as conn:
+
+        assert conn.execute(
+            "PRAGMA integrity_check"
+        ).fetchone()[0] == "ok"
+
+        assert not conn.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall()
