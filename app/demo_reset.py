@@ -301,6 +301,92 @@ def preserve_demo_keys(
     finally:
         database.DATABASE_PATH = original_path
 
+# --------------------------------------------------
+# Offline reset coordination
+# --------------------------------------------------
+
+from contextlib import contextmanager
+from functools import wraps
+from threading import Lock
+
+
+_reset_operation_lock = Lock()
+
+
+@contextmanager
+def _exclusive_reset():
+
+    if not _reset_operation_lock.acquire(
+        blocking=False
+    ):
+
+        raise DemoResetError(
+            "Another demo reset is already in progress."
+        )
+
+    try:
+
+        active = validate_demo_environment()
+
+        lock_path = active.parent / "demo-reset.lock"
+
+        try:
+
+            descriptor = os.open(
+                lock_path,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                0o600,
+            )
+
+        except FileExistsError as exc:
+
+            raise DemoResetError(
+                "Another demo reset may be in progress, "
+                "or a previous operation left a reset lock. "
+                "Inspect the lock before attempting recovery."
+            ) from exc
+
+        try:
+
+            os.write(
+                descriptor,
+                f"pid={os.getpid()}\n".encode("ascii"),
+            )
+
+            yield
+
+        finally:
+
+            os.close(descriptor)
+
+            lock_path.unlink()
+
+    finally:
+
+        _reset_operation_lock.release()
+
+
+def _coordinated_reset(function):
+
+    @wraps(function)
+    def wrapped(*, new_keys=False):
+
+        if type(new_keys) is not bool:
+
+            raise DemoResetError(
+                "new_keys must be a boolean."
+            )
+
+        with _exclusive_reset():
+
+            return function(
+                new_keys=new_keys
+            )
+
+    return wrapped
+
+
+@_coordinated_reset
 @clock.preserve_clock_on_failure()
 def reset_demo_database(
     *,
