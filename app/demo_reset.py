@@ -8,7 +8,7 @@ are stopped.
 import os
 from pathlib import Path
 
-from app import database
+from app import database, clock
 
 
 class DemoResetError(RuntimeError):
@@ -64,6 +64,7 @@ def validate_demo_environment() -> Path:
 
     return expected_path
 
+@clock.preserve_clock_on_failure()
 def prepare_demo_database(destination: Path) -> None:
     """Prepare a fresh, isolated demonstration database."""
 
@@ -300,6 +301,7 @@ def preserve_demo_keys(
     finally:
         database.DATABASE_PATH = original_path
 
+@clock.preserve_clock_on_failure()
 def reset_demo_database(
     *,
     new_keys: bool = False,

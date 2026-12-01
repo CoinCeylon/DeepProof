@@ -1234,3 +1234,165 @@ def test_member_validity_is_separate_from_credential(
     assert membership_service.get_member_by_id(
         MEMBER
     )["status"] == "SUSPENDED"
+
+
+# --------------------------------------------------
+# Authoritative retrieval history consistency
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "lookup",
+    [
+        "latest",
+        "exact",
+        "validity",
+        "historical",
+    ],
+)
+def test_authoritative_lookup_rejects_incomplete_history(
+    environment,
+    lookup,
+):
+
+    created = clock.format_timestamp(
+        environment["now"]
+    )
+
+    expires = clock.format_timestamp(
+        environment["now"]
+        + timedelta(hours=1)
+    )
+
+    credential_id = "cred_incomplete_lookup_test"
+
+    with database.transaction() as conn:
+
+        conn.execute(
+            """
+            INSERT INTO member_credentials (
+                credential_id,
+                member_id,
+                credential_commitment,
+                commitment_version,
+                credential_version,
+                status,
+                created_at,
+                expires_at,
+                revoked_at
+            )
+            VALUES (?, ?, ?, 1, 3, 'ACTIVE', ?, ?, NULL)
+            """,
+            (
+                credential_id,
+                MEMBER,
+                "TEST_INCOMPLETE_LOOKUP_HISTORY",
+                created,
+                expires,
+            ),
+        )
+
+    with pytest.raises(
+        registry.CredentialHistoryUnavailable
+    ):
+
+        if lookup == "latest":
+
+            registry.get_member_credential(
+                MEMBER
+            )
+
+        elif lookup == "exact":
+
+            registry.get_credential_by_id(
+                credential_id
+            )
+
+        elif lookup == "validity":
+
+            registry.is_credential_valid_at(
+                credential_id,
+                environment["now"],
+            )
+
+        else:
+
+            registry.get_member_credential_at(
+                MEMBER,
+                environment["now"],
+            )
+
+
+def test_exact_lookup_preserves_caller_snapshot(
+    environment,
+):
+
+    with database.transaction() as conn:
+
+        record = issue(
+            environment,
+            connection=conn,
+        )
+
+        assert registry.get_credential_by_id(
+            record["credentialId"],
+            connection=conn,
+        ) == record
+
+        assert registry.get_member_credential(
+            MEMBER,
+            connection=conn,
+        ) == record
+
+        assert conn.in_transaction
+
+
+def test_historical_lookup_after_multiple_replacements(
+    environment,
+):
+
+    first_time = environment["now"]
+
+    first = issue(environment)
+
+    advance(environment)
+
+    second_time = environment["now"]
+
+    second = replace(
+        environment,
+        first,
+    )
+
+    advance(environment)
+
+    third_time = environment["now"]
+
+    third = replace(
+        environment,
+        second,
+        credential_commitment="TEST_THIRD_CREDENTIAL",
+    )
+
+    for record, instant in (
+        (first, first_time),
+        (second, second_time),
+        (third, third_time),
+    ):
+
+        historical = registry.get_member_credential_at(
+            MEMBER,
+            instant,
+        )
+
+        assert historical["credentialId"] == (
+            record["credentialId"]
+        )
+
+        assert registry.is_credential_valid_at(
+            record["credentialId"],
+            instant,
+        )
+
+    assert registry.get_member_credential(
+        MEMBER
+    ) == third

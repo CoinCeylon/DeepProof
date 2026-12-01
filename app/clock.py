@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from threading import RLock
+from contextlib import contextmanager
 
 _demo_offset_seconds = 0
 _lock = RLock()
@@ -39,3 +40,26 @@ def format_timestamp(value: datetime) -> str:
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError('Timestamp must be timezone-aware')
     return value.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+@contextmanager
+def preserve_clock_on_failure():
+    """Restore the original demo offset if an operation fails.
+
+    Intended for controlled offline operations only.
+
+    This does not provide database transaction isolation
+    or make concurrent backend reset safe.
+    """
+
+    global _demo_offset_seconds
+
+    with _lock:
+        original_offset = _demo_offset_seconds
+
+        try:
+            yield
+
+        except BaseException:
+            _demo_offset_seconds = original_offset
+            raise
