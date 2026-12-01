@@ -79,3 +79,6 @@ def initialize_database():
         ''')
         from app.membership_service import initialize_membership_tables
         initialize_membership_tables(connection)
+
+        from app.credential_registry import initialize_credential_tables
+        initialize_credential_tables(connection)
