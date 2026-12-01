@@ -358,3 +358,58 @@ class StoredRequest(LockedRequest):
             ) from exc
 
         return value
+
+# --------------------------------------------------
+# 9. Request cancellation metadata
+# --------------------------------------------------
+
+class RequestCancellation(StrictRequestModel):
+    """
+    Immutable metadata for an accepted cancellation.
+    """
+
+    model_config = ConfigDict(
+        strict=True,
+        extra="forbid",
+        frozen=True,
+    )
+
+    requestId: RequestId
+
+    cancelledAt: UTCTimestamp
+
+    cancelledBy: NonEmptyString
+
+    cancellationPolicyDecisionId: NonEmptyString
+
+    @field_validator(
+        "cancelledBy",
+        "cancellationPolicyDecisionId",
+    )
+    @classmethod
+    def validate_non_blank_fields(cls, value):
+
+        if not value.strip():
+            raise ValueError(
+                "Field must not contain only whitespace."
+            )
+
+        return value
+
+    @field_validator("cancelledAt")
+    @classmethod
+    def validate_cancelled_at(cls, value):
+
+        try:
+            datetime.strptime(
+                value,
+                "%Y-%m-%dT%H:%M:%SZ",
+            )
+
+        except ValueError as exc:
+            raise ValueError(
+                "cancelledAt must be a valid UTC "
+                "calendar timestamp."
+            ) from exc
+
+        return value
