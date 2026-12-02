@@ -16,10 +16,14 @@ import sqlite3
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, Any
+
+from backend.app.models.request import RequestCancellation
+from backend.app.services.submission_service import SubmissionContext
 
 from backend.app.services.request_creation_dependencies import (
     MembershipLookup,
+    CreationMembership,
 )
 
 from datetime import datetime
@@ -205,6 +209,33 @@ class CancellationAcceptedPolicyLookup(Protocol):
 # 4. Cancellation dependency container
 # --------------------------------------------------
 
+class CancellationAcceptedPolicyValidator(Protocol):
+
+    def __call__(
+        self,
+        *,
+        record: object,
+        request: dict[str, Any],
+        membership: CreationMembership,
+        authenticated_device_id: str,
+        submission: SubmissionContext,
+        metadata: RequestCancellation,
+    ) -> RequestCancellation:
+        """
+        Validate the original accepted policy record.
+
+        The integration layer owns the authoritative
+        record format and validation implementation.
+
+        Return the original cancellation metadata only
+        after successful authoritative validation.
+
+        Validation must not modify persisted state or
+        terminate the caller-owned transaction.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class CancellationDependencies:
 
@@ -232,6 +263,10 @@ class CancellationDependencies:
 
     accepted_policy_lookup: (
         CancellationAcceptedPolicyLookup | None
+    ) = None
+
+    accepted_policy_validator: (
+        CancellationAcceptedPolicyValidator | None
     ) = None
 
 

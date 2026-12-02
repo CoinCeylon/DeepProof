@@ -3286,3 +3286,229 @@ def test_retry_conflicting_direct_decision(
     probe["idempotency"].assert_not_called()
 
     assert_no_retry_writes(probe)
+
+
+# Original accepted cancellation validator boundary
+
+@pytest.fixture
+def original_validator_probe(idempotent_cancellation_probe):
+
+    probe = idempotent_cancellation_probe
+
+    probe["args"]["submission"] = SUBMISSION
+
+    record = object()
+
+    probe["lookup"].return_value = record
+
+    probe["accepted_record"] = record
+
+    return probe
+
+
+def assert_original_validator_no_writes(probe):
+
+    probe["evaluate"].assert_not_called()
+
+    probe["idempotency"].assert_not_called()
+
+    assert_no_retry_writes(probe)
+
+
+@pytest.mark.parametrize("validator", [
+    None,
+    True,
+    "not-callable",
+])
+def test_original_validator_unavailable(
+    original_validator_probe,
+    validator,
+):
+
+    probe = original_validator_probe
+
+    probe["args"]["dependencies"] = replace(
+        probe["args"]["dependencies"],
+        accepted_policy_validator=validator,
+    )
+
+    with pytest.raises(
+        LifecycleDependencyError,
+        match="validation is unavailable",
+    ):
+        cancellation_service.cancel_request(
+            **probe["args"]
+        )
+
+    assert_original_validator_no_writes(probe)
+
+
+@pytest.mark.parametrize("value", [
+    None,
+    True,
+    False,
+    {},
+    "invalid",
+    object(),
+])
+def test_original_validator_invalid_result(
+    original_validator_probe,
+    value,
+):
+
+    probe = original_validator_probe
+
+    validator = Mock(return_value=value)
+
+    probe["args"]["dependencies"] = replace(
+        probe["args"]["dependencies"],
+        accepted_policy_validator=validator,
+    )
+
+    with pytest.raises(
+        LifecycleDependencyError,
+        match="Invalid accepted cancellation validation result",
+    ):
+        cancellation_service.cancel_request(
+            **probe["args"]
+        )
+
+    validator.assert_called_once()
+
+    assert_original_validator_no_writes(probe)
+
+
+@pytest.mark.parametrize("changes", [
+    {"cancelledBy": "different_requester"},
+    {"cancelledAt": "2026-11-23T12:04:00Z"},
+    {"cancellationPolicyDecisionId": "different_policy"},
+])
+def test_original_validator_metadata_mismatch(
+    original_validator_probe,
+    changes,
+):
+
+    probe = original_validator_probe
+
+    invalid = probe["metadata"].model_copy(
+        update=changes
+    )
+
+    validator = Mock(return_value=invalid)
+
+    probe["args"]["dependencies"] = replace(
+        probe["args"]["dependencies"],
+        accepted_policy_validator=validator,
+    )
+
+    with pytest.raises(
+        LifecycleIntegrityError,
+        match="Accepted cancellation metadata mismatch",
+    ):
+        cancellation_service.cancel_request(
+            **probe["args"]
+        )
+
+    validator.assert_called_once()
+
+    assert_original_validator_no_writes(probe)
+
+
+def test_original_validator_dependency_failure(
+    original_validator_probe,
+):
+
+    probe = original_validator_probe
+
+    error = LifecycleDependencyError(
+        "Authoritative validation unavailable"
+    )
+
+    validator = Mock(side_effect=error)
+
+    probe["args"]["dependencies"] = replace(
+        probe["args"]["dependencies"],
+        accepted_policy_validator=validator,
+    )
+
+    with pytest.raises(LifecycleDependencyError) as caught:
+
+        cancellation_service.cancel_request(
+            **probe["args"]
+        )
+
+    assert caught.value is error
+
+    assert_original_validator_no_writes(probe)
+
+
+def test_original_validator_authoritative_handover(
+    original_validator_probe,
+):
+
+    probe = original_validator_probe
+
+    def validate(**kwargs):
+
+        assert probe["connections"][-1].in_transaction
+
+        assert kwargs["record"] is probe["accepted_record"]
+
+        assert kwargs["request"] == probe["request"]
+
+        assert kwargs["membership"].user_id == "alex"
+
+        assert kwargs["authenticated_device_id"] == "device_alex"
+
+        assert kwargs["submission"] is SUBMISSION
+
+        assert kwargs["metadata"] == probe["metadata"]
+
+        return kwargs["metadata"]
+
+    validator = Mock(side_effect=validate)
+
+    probe["args"]["dependencies"] = replace(
+        probe["args"]["dependencies"],
+        accepted_policy_validator=validator,
+    )
+
+    result = cancellation_service.cancel_request(
+        **probe["args"]
+    )
+
+    assert result == probe["metadata"]
+
+    validator.assert_called_once()
+
+    assert_original_validator_no_writes(probe)
+
+
+def test_original_validator_repeated_success(
+    original_validator_probe,
+):
+
+    probe = original_validator_probe
+
+    validator = Mock(
+        return_value=probe["metadata"]
+    )
+
+    probe["args"]["dependencies"] = replace(
+        probe["args"]["dependencies"],
+        accepted_policy_validator=validator,
+    )
+
+    first = cancellation_service.cancel_request(
+        **probe["args"]
+    )
+
+    second = cancellation_service.cancel_request(
+        **probe["args"]
+    )
+
+    assert first == second == probe["metadata"]
+
+    assert validator.call_count == 2
+
+    assert_original_validator_no_writes(probe)

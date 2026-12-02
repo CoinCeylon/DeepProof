@@ -1928,8 +1928,8 @@ def cancel_request(
     New HTTP cancellation retries return previously
     committed metadata after authoritative validation.
 
-    Original accepted submission retries fail closed
-    until authoritative record validation is integrated.
+    Original accepted submission retries require
+    authoritative persisted record validation.
 
     Ordinary policy refusals are audited only after
     the cancellation transaction has been released.
@@ -2033,19 +2033,47 @@ def cancel_request(
 
             if accepted_record is not None:
 
-                # Authoritative record validation remains
-                # pending Person 5 integration.
+                validator = dependencies.accepted_policy_validator
 
-                raise LifecycleDependencyError(
-                    "Accepted cancellation policy record "
-                    "validation is unavailable."
+                if not callable(validator):
+                    raise LifecycleDependencyError(
+                        "Accepted cancellation policy record "
+                        "validation is unavailable."
+                    )
+
+                metadata = validate_persisted_cancellation_consistency(
+                    request=request,
+                    challenge=challenge,
+                    dependencies=dependencies,
+                    connection=connection,
                 )
+
+                stored = validator(
+                    record=accepted_record,
+                    request=request,
+                    membership=membership,
+                    authenticated_device_id=authenticated_device_id,
+                    submission=submission,
+                    metadata=metadata,
+                )
+
+                if not isinstance(stored, RequestCancellation):
+                    raise LifecycleDependencyError(
+                        "Invalid accepted cancellation validation result."
+                    )
+
+                if stored != metadata:
+                    raise LifecycleIntegrityError(
+                        "Accepted cancellation metadata mismatch."
+                    )
+
+                require_transaction(connection)
 
             # --------------------------------------
             # 12.7 Resolve repeated cancellation
             # --------------------------------------
 
-            if request["status"] == "cancelled":
+            elif request["status"] == "cancelled":
 
                 stored = resolve_idempotent_cancellation(
                     request=request,
