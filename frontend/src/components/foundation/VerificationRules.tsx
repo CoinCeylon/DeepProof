@@ -1,4 +1,5 @@
-﻿import {
+import './foundationTheme.css'
+import {
   ArrowLeft,
   ShieldCheck,
   ShieldAlert,

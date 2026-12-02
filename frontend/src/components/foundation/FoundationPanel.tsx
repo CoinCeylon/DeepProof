@@ -1,4 +1,5 @@
-﻿import {
+import './foundationTheme.css'
+import {
   useEffect,
   useRef,
   useState,
@@ -628,23 +629,16 @@ function SessionPanel({
             </section>
           )}
 
-          <CircleManagement
-            view={snapshot.circle}
-            tab={tab}
-            onTabChange={setTab}
-            locked={locked}
-            onReportDevice={requestCompromise}
-            {...(
-              onOpenRules
-                ? { onOpenRules }
-                : {}
-            )}
-          />
-
           {confirmation && (
             <section
               className="dp-card"
               aria-label="Confirm device compromise"
+              ref={element => {
+                element?.scrollIntoView?.({
+                  behavior: 'auto',
+                  block: 'center',
+                })
+              }}
             >
               <h2>
                 Report this device
@@ -702,6 +696,19 @@ function SessionPanel({
               </div>
             </section>
           )}
+
+          <CircleManagement
+            view={snapshot.circle}
+            tab={tab}
+            onTabChange={setTab}
+            locked={locked}
+            onReportDevice={requestCompromise}
+            {...(
+              onOpenRules
+                ? { onOpenRules }
+                : {}
+            )}
+          />
         </>
       )}
     </>
