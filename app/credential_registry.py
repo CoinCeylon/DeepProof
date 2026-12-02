@@ -853,7 +853,69 @@ def replace_credential(
     connection=None,
 ):
 
-    """Atomically revoke and replace an active record."""
+    """Backward-compatible atomic credential replacement."""
+
+    return _replace_credential(
+        member_id=member_id,
+        expected_credential_id=expected_credential_id,
+        credential_commitment=credential_commitment,
+        commitment_version=commitment_version,
+        expires_at=expires_at,
+        connection=connection,
+    )
+
+
+def replace_credential_v1(
+    *,
+    member_id,
+    expected_credential_id,
+    secret,
+    expires_at,
+    connection=None,
+):
+
+    """Replace a credential using the Midnight v1 commitment.
+
+    Trusted provisioning code must supply a fresh private
+    witness and manage it securely.
+
+    The registry stores only public commitments and
+    credential lifecycle metadata.
+
+    This function is not a public API endpoint.
+    """
+
+    credential_id = "cred_" + str(uuid4())
+
+    commitment = calculate_credential_commitment(
+        member_id=member_id,
+        credential_id=credential_id,
+        secret=secret,
+    )
+
+    return _replace_credential(
+        member_id=member_id,
+        expected_credential_id=expected_credential_id,
+        credential_commitment=commitment,
+        commitment_version=COMMITMENT_VERSION,
+        expires_at=expires_at,
+        connection=connection,
+        credential_id=credential_id,
+    )
+
+
+def _replace_credential(
+    *,
+    member_id,
+    expected_credential_id,
+    credential_commitment,
+    commitment_version,
+    expires_at,
+    connection=None,
+    credential_id=None,
+):
+
+    """Shared authoritative atomic replacement."""
 
     expiry = _validate_issuance(
         member_id,
@@ -936,6 +998,7 @@ def replace_credential(
             credential_version=len(history) + 1,
             created_at=created,
             expires_at=expiry,
+            credential_id=credential_id,
         )
 
 
