@@ -749,3 +749,13 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+/* Person 1 shared identity layout:
+   The identity switcher is an embedded component,
+   not a separate full-height application page. */
+
+.dp-foundation[aria-label="Demo identity controls"] {
+    min-height: 0;
+    height: auto;
+    padding-bottom: 0;
+}
