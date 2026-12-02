@@ -1,0 +1,93 @@
+/*
+ * DeepProof - Status and Feedback
+ */
+
+.dp-status-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: var(--dp-space-1) var(--dp-space-3);
+  border-radius: var(--dp-radius-full);
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-semibold);
+  line-height: var(--dp-leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.dp-status-badge--authorised {
+  color: var(--dp-authorised-text);
+  background: var(--dp-authorised-bg);
+}
+
+.dp-status-badge--rejected {
+  color: var(--dp-rejected-text);
+  background: var(--dp-rejected-bg);
+}
+
+.dp-status-badge--not-authorised {
+  color: var(--dp-not-authorised-text);
+  background: var(--dp-not-authorised-bg);
+}
+
+.dp-status-badge--unverified {
+  color: var(--dp-unverified-text);
+  background: var(--dp-unverified-bg);
+}
+
+.dp-status-badge--pending {
+  color: var(--dp-pending-text);
+  background: var(--dp-pending-bg);
+}
+
+.dp-status-badge--cancelled {
+  color: var(--dp-cancelled-text);
+  background: var(--dp-cancelled-bg);
+}
+
+.dp-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--dp-space-3);
+  padding: var(--dp-space-4);
+  border: 1px solid;
+  border-radius: var(--dp-radius-md);
+  font-size: var(--dp-text-sm);
+}
+
+.dp-alert > svg {
+  flex-shrink: 0;
+}
+
+.dp-alert-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dp-alert-title {
+  display: block;
+  margin-bottom: var(--dp-space-1);
+}
+
+.dp-alert--success {
+  color: var(--dp-success);
+  background: var(--dp-success-bg);
+  border-color: var(--dp-success-border);
+}
+
+.dp-alert--error {
+  color: var(--dp-danger);
+  background: var(--dp-danger-bg);
+  border-color: var(--dp-danger-border);
+}
+
+.dp-alert--warning {
+  color: var(--dp-warning);
+  background: var(--dp-warning-bg);
+  border-color: var(--dp-warning-border);
+}
+
+.dp-alert--info {
+  color: var(--dp-info);
+  background: var(--dp-info-bg);
+  border-color: var(--dp-info-border);
+}

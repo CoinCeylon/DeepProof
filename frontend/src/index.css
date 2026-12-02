@@ -1,27 +1,53 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
+@import './styles/tokens.css';
+@import './styles/typography.css';
+@import './styles/components.css';
+@import './styles/forms.css';
+@import './styles/dialogs.css';
+@import './styles/feedback.css';
+@import './styles/data.css';
+@import './styles/states.css';
+
 :root {
-  font-family: Arial, Helvetica, sans-serif;
-  color: #0f172a;
-  background-color: #f8fafc;
+  font-family: var(--dp-font-body);
+  font-size: 16px;
+  font-weight: var(--dp-weight-regular);
+  line-height: var(--dp-leading-normal);
+
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-page);
+
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 0;
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+#root {
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 button,
 input,
-select,
-textarea {
+textarea,
+select {
   font: inherit;
 }
 
@@ -33,6 +59,25 @@ button:disabled {
   cursor: not-allowed;
 }
 
-#root {
-  min-height: 100vh;
+img,
+video {
+  max-width: 100%;
+}
+
+a {
+  color: var(--dp-text-link);
+}
+
+:focus-visible {
+  outline:
+    var(--dp-focus-width)
+    solid
+    var(--dp-border-focus);
+
+  outline-offset: var(--dp-focus-offset);
+}
+
+::selection {
+  color: var(--dp-text-primary);
+  background: var(--dp-indigo-soft);
 }

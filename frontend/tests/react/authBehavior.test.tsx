@@ -223,7 +223,7 @@ describe('Authentication identity selection', () => {
       hook.result.current.sessionVersion,
     ).toBeGreaterThan(0)
 
-    expect(fetchMock.mock.calls[0][0]).toBe(
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
       '/api/demo/session',
     )
 
@@ -1058,7 +1058,7 @@ describe('Session revocation and cleanup', () => {
       await hook.result.current.signOut()
     })
 
-    expect(fetchMock.mock.calls[1][0]).toBe(
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
       '/api/demo/session',
     )
 
