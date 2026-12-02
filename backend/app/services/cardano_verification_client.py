@@ -47,6 +47,27 @@ class CardanoServiceInvalidResponse(CardanoClientError):
 # 2. Cardano verification client
 # --------------------------------------------------
 
+def _cardano_service_token():
+    """Read the internal credential without logging it."""
+    import os
+    import re
+
+    token = os.environ.get(
+        "DEEPPROOF_CARDANO_SERVICE_TOKEN"
+    )
+
+    if (
+        not isinstance(token, str)
+        or re.fullmatch(
+            r"[A-Za-z0-9_-]{32,256}",
+            token,
+        ) is None
+    ):
+        return None
+
+    return token
+
+
 class CardanoVerificationClient:
 
     def __init__(
@@ -55,6 +76,28 @@ class CardanoVerificationClient:
         timeout: float = CARDANO_TIMEOUT_SECONDS,
         transport: httpx.AsyncBaseTransport | None = None,
     ):
+        from urllib.parse import urlsplit
+
+        parsed = urlsplit(base_url)
+
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or (
+                parsed.scheme == "http"
+                and parsed.hostname not in {
+                    "127.0.0.1",
+                    "::1",
+                    "localhost",
+                }
+            )
+        ):
+            raise ValueError(
+                "Unsafe Cardano service URL"
+            )
+
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.transport = transport
@@ -75,6 +118,13 @@ class CardanoVerificationClient:
             f"{CARDANO_VERIFY_ENDPOINT}"
         )
 
+        token = _cardano_service_token()
+
+        if token is None:
+            raise CardanoServiceUnavailable(
+                "Cardano service authentication unavailable."
+            )
+
         payload = envelope.model_dump(mode="json")
 
         try:
@@ -82,6 +132,7 @@ class CardanoVerificationClient:
                 timeout=self.timeout,
                 transport=self.transport,
                 follow_redirects=False,
+                trust_env=False,
             ) as client:
 
                 response = await client.post(
@@ -89,6 +140,7 @@ class CardanoVerificationClient:
                     json=payload,
                     headers={
                         "Accept": "application/json",
+                        "Authorization": f"Bearer {token}",
                     },
                 )
 
