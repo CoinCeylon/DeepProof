@@ -570,13 +570,15 @@ class FakeVerifier:
             else None
         )
 
+        verified_at = self.clock()
+
         return issue_result(
             status,
             None if status == VERIFIED else reason,
             submission,
             binding,
             verification_mode=self.verification_mode,
-            verified_at=self.clock(),
+            verified_at=self.clock().replace(microsecond=0),
             proof_ref=proof_ref,
         )
 

@@ -1,0 +1,151 @@
+from datetime import datetime, timedelta
+
+import pytest
+
+from app import clock, database, device_registry, membership_service, seed
+from person5.adapters.person1_adapter import Person1PolicyAdapter
+from person5.models.policy_models import (
+    DependencyUnavailable,
+    InconsistentRecord,
+)
+
+
+@pytest.fixture
+def person1_adapter(tmp_path, monkeypatch):
+    """Use real Person 1 services with an isolated temporary database."""
+
+    test_db = tmp_path / "person1_integration.db"
+    monkeypatch.setattr(database, "DATABASE_PATH", test_db)
+
+    clock.reset_time()
+
+    seed.seed_database()
+
+    membership_service.provision_demo_memberships(
+        admin_user_id="alex",
+        grant_suspend=True,
+    )
+
+    try:
+        yield Person1PolicyAdapter()
+    finally:
+        clock.reset_time()
+
+
+def test_membership_records_are_converted_correctly(person1_adapter):
+    member = person1_adapter.get_member_by_id("member_perera_alex")
+
+    assert member is not None
+    assert member.member_id == "member_perera_alex"
+    assert member.circle_id == "circle_perera"
+    assert member.user_id == "alex"
+    assert member.status == "ACTIVE"
+    assert "CIRCLE_ADMIN" in member.roles
+    assert "SUSPEND_MEMBER" in member.permissions
+
+    assert person1_adapter.get_member_by_id("missing_member") is None
+
+
+def test_circle_members_are_retrieved(person1_adapter):
+    members = person1_adapter.get_circle_members("circle_perera")
+
+    assert len(members) == 4
+
+    user_ids = {member.user_id for member in members}
+
+    assert user_ids == {"alex", "mum", "dilini", "kamal"}
+
+    dilini = next(member for member in members if member.user_id == "dilini")
+    kamal = next(member for member in members if member.user_id == "kamal")
+
+    assert "CORROBORATOR" in dilini.roles
+    assert "CORROBORATE_REQUEST" in dilini.permissions
+
+    assert "CORROBORATOR" in kamal.roles
+    assert "CORROBORATE_REQUEST" in kamal.permissions
+
+
+def test_device_listing_ownership_and_current_trust(person1_adapter):
+    devices = person1_adapter.get_user_devices("alex")
+
+    assert len(devices) == 1
+    assert devices[0]["deviceId"] == "device_alex_01"
+
+    assert person1_adapter.device_belongs_to_user(
+        "device_alex_01",
+        "alex",
+    ) is True
+
+    assert person1_adapter.device_belongs_to_user(
+        "device_alex_01",
+        "mum",
+    ) is False
+
+    assert person1_adapter.is_device_trusted_now(
+        "device_alex_01",
+    ) is True
+
+
+def test_historical_trust_before_device_registration_is_false(person1_adapter):
+    devices = person1_adapter.get_user_devices("alex")
+    registered_at = datetime.fromisoformat(
+        devices[0]["registeredAt"].replace("Z", "+00:00")
+    )
+
+    before_registration = registered_at - timedelta(seconds=1)
+
+    assert person1_adapter.has_trusted_device(
+        "alex",
+        before_registration,
+    ) is False
+
+    assert person1_adapter.has_trusted_device(
+        "alex",
+        clock.now(),
+    ) is True
+
+
+def test_missing_trust_history_is_unavailable(person1_adapter):
+    stamp = clock.format_timestamp(clock.now())
+
+    with database.transaction() as connection:
+        connection.execute(
+            """
+            INSERT INTO users (id, name, role, created_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            ("historyless_user", "Historyless User", "member", stamp),
+        )
+
+        connection.execute(
+            """
+            INSERT INTO devices (
+                id,
+                owner_id,
+                device_name,
+                device_type,
+                trust_status,
+                created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "device_without_history",
+                "historyless_user",
+                "Test device",
+                "mobile",
+                "active",
+                stamp,
+            ),
+        )
+
+    with pytest.raises(DependencyUnavailable):
+        person1_adapter.has_trusted_device(
+            "historyless_user",
+            clock.now(),
+        )
+
+
+def test_unknown_device_is_reported_as_inconsistent(person1_adapter):
+    with pytest.raises(InconsistentRecord):
+        person1_adapter.is_device_trusted_now("missing_device")

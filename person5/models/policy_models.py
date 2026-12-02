@@ -171,10 +171,7 @@ class Role:
 
 
 class Permission:
-    # Canonical permission names confirmed by Person 1 and the policy spec.
-    #
-    # The older names (APPROVE_MEMBERSHIP, MANAGE_MEMBER_ROLES, MANAGE_CIRCLE_POLICY) are
-    # deliberately NOT accepted. They aren't equivalent aliases of the canonical names.
+    # Person 5 policy permissions.
     INVITE_MEMBER = "INVITE_MEMBER"
     APPROVE_MEMBER = "APPROVE_MEMBER"
     REMOVE_MEMBER = "REMOVE_MEMBER"
@@ -182,6 +179,12 @@ class Permission:
     DESIGNATE_CORROBORATOR = "DESIGNATE_CORROBORATOR"
     MODIFY_CIRCLE_POLICY = "MODIFY_CIRCLE_POLICY"
     CORROBORATE_REQUEST = "CORROBORATE_REQUEST"
+
+    # Additional permissions supplied by Person 1.
+    # These remain distinct and are not aliases.
+    APPROVE_MEMBERSHIP = "APPROVE_MEMBERSHIP"
+    MANAGE_MEMBER_ROLES = "MANAGE_MEMBER_ROLES"
+    MANAGE_CIRCLE_POLICY = "MANAGE_CIRCLE_POLICY"
 
 
 class Reason:
@@ -320,6 +323,9 @@ class MemberRecord:
             Permission.DESIGNATE_CORROBORATOR,
             Permission.MODIFY_CIRCLE_POLICY,
             Permission.CORROBORATE_REQUEST,
+            Permission.APPROVE_MEMBERSHIP,
+            Permission.MANAGE_MEMBER_ROLES,
+            Permission.MANAGE_CIRCLE_POLICY,
         }
 
         if not self.roles.issubset(valid_roles):
