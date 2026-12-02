@@ -288,3 +288,135 @@ def test_interrupted_claim_suppresses_registration(
     assert cardano.registration_calls == 0
     assert cardano.lookup_calls == 0
     assert recovery_record()["state"] == "IN_PROGRESS"
+
+# 77.13C: Authoritative receipt recovery protection
+
+from unittest.mock import Mock
+
+
+def test_7713_authoritative_factory_wires_request_repository():
+    from decisions.receipt_integration_adapter import (
+        create_authoritative_receipt_service,
+    )
+    from backend.app.repositories.request_repository import (
+        get_request,
+    )
+
+    service = create_authoritative_receipt_service(
+        cardano_client=Mock(),
+    )
+
+    assert service.request_status_provider is get_request
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["cancelled", "created", "delivered"],
+)
+def test_7713_recovery_refuses_nonfinal_request(
+    recovery_environment,
+    status,
+):
+    from app.receipt_service import ReceiptOrchestrationError
+    from app.cardano_client import CardanoResponseError
+
+    cardano, _, source = recovery_environment
+
+    def request_provider(request_id, connection):
+        assert connection.in_transaction
+
+        return {
+            "requestId": request_id,
+            "status": status,
+        }
+
+    service = ReceiptService(
+        connection_factory=database.get_connection,
+        finalisation_provider=get_finalisation_record,
+        sender_decision_provider=Mock(),
+        corroboration_provider=Mock(),
+        registration_provider=cardano.register,
+        receipt_lookup_provider=cardano.lookup,
+        request_status_provider=request_provider,
+    )
+
+    trigger = DurableReceiptTrigger(service)
+
+    with pytest.raises(ReceiptOrchestrationError):
+        trigger.create_receipt_for_request(REQUEST_ID)
+
+    assert cardano.registration_calls == 0
+    assert cardano.lookup_calls == 0
+
+    record = recovery_record()
+
+    assert record["state"] == "BLOCKED"
+    assert record["attempts"] == 1
+    assert REQUEST_ID not in source.get_pending_receipt_request_ids()
+
+    with pytest.raises(CardanoResponseError):
+        trigger.create_receipt_for_request(REQUEST_ID)
+
+    assert recovery_record()["attempts"] == 1
+    assert cardano.registration_calls == 0
+
+
+def test_7713_recovery_allows_consistent_expired_request(
+    recovery_environment,
+):
+    cardano, _, source = recovery_environment
+
+    def request_provider(request_id, connection):
+        assert connection.in_transaction
+
+        finalisation = get_finalisation_record(
+            request_id,
+            connection=connection,
+        )
+
+        return {
+            "requestId": request_id,
+            "status": "expired",
+            "requestHash": finalisation["requestHash"],
+            "policyVersion": finalisation["policyVersion"],
+        }
+
+    service = ReceiptService(
+        connection_factory=database.get_connection,
+        finalisation_provider=get_finalisation_record,
+        sender_decision_provider=lambda request_id, connection: None,
+        corroboration_provider=lambda request_id, connection: [],
+        registration_provider=cardano.register,
+        receipt_lookup_provider=cardano.lookup,
+        request_status_provider=request_provider,
+    )
+
+    trigger = DurableReceiptTrigger(service)
+
+    first = trigger.create_receipt_for_request(REQUEST_ID)
+
+    assert first["cardano"]["status"] == "PENDING"
+    assert recovery_record()["state"] == "RETRY"
+
+    cardano.confirm = True
+
+    second = trigger.create_receipt_for_request(REQUEST_ID)
+
+    assert second["cardano"]["status"] == "CONFIRMED"
+    assert recovery_record()["state"] == "COMPLETE"
+    assert recovery_record()["attempts"] == 2
+
+    assert first["receipt"] == second["receipt"]
+    assert first["salt"] == second["salt"]
+
+    assert (
+        first["cardano"]["commitment"]
+        == second["cardano"]["commitment"]
+    )
+
+    assert (
+        first["cardano"]["txHash"]
+        == second["cardano"]["txHash"]
+    )
+
+    assert REQUEST_ID not in source.get_pending_receipt_request_ids()
