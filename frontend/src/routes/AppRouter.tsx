@@ -1,3 +1,4 @@
+import { DirectReviewPage } from '../pages/DirectReviewPage'
 /**
  * DeepProof - Application Routing
  *
@@ -32,7 +33,6 @@ import {
   MyRequestsPage,
   RequestDetailsPage,
   InboxPage,
-  DirectReviewPage,
   CorroborationReviewPage,
   CircleMembersPage,
   CircleDevicesPage,

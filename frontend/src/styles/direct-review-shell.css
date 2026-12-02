@@ -1,0 +1,163 @@
+﻿
+/* Dark background override — Person 3 only */
+
+body:has(.p3-review),
+#root:has(.p3-review) {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse at 0% 25%,
+      rgba(109, 40, 217, .32), transparent 35%),
+    radial-gradient(ellipse at 100% 30%,
+      rgba(13, 148, 136, .25), transparent 35%),
+    linear-gradient(125deg, #15112E, #0B1428 50%, #061323)
+    !important;
+  color: #F8FAFC;
+}
+
+#root:has(.p3-review) > div,
+#root:has(.p3-review) main {
+  background: transparent !important;
+}
+
+#root:has(.p3-review) header {
+  background: linear-gradient(
+    100deg, #15152F, #0B1629
+  ) !important;
+  border-bottom: 1px solid #293653;
+  color: #F8FAFC;
+}
+
+#root:has(.p3-review) header a,
+#root:has(.p3-review) header button,
+#root:has(.p3-review) header nav a {
+  color: #E2E8F0 !important;
+}
+
+#root:has(.p3-review) header a[aria-current="page"] {
+  color: #FFFFFF !important;
+  border-bottom-color: #8B5CF6 !important;
+}
+
+#root:has(.p3-review) footer {
+  background: #081326 !important;
+  border-top: 1px solid #293653;
+  color: #94A3B8;
+}
+
+#root:has(.p3-review) footer a {
+  color: #B4C1D8 !important;
+}
+
+/* Curved background accents */
+
+body:has(.p3-review)::before {
+  content: '';
+  position: fixed;
+  top: 110px;
+  left: -180px;
+  width: 520px;
+  height: 220px;
+  background: linear-gradient(
+    135deg, #6419A8, rgba(79, 70, 229, .04)
+  );
+  border-radius: 20% 75% 60% 35%;
+  transform: rotate(25deg);
+  pointer-events: none;
+  opacity: .55;
+}
+
+body:has(.p3-review)::after {
+  content: '';
+  position: fixed;
+  top: 180px;
+  right: -220px;
+  width: 550px;
+  height: 240px;
+  background: linear-gradient(
+    140deg, #0D9488, rgba(6, 78, 79, .02)
+  );
+  border-radius: 75% 25% 45% 55%;
+  transform: rotate(-35deg);
+  pointer-events: none;
+  opacity: .55;
+}
+
+#root:has(.p3-review) {
+  position: relative;
+  z-index: 1;
+}
+
+.p3-review {
+  position: relative;
+  width: 100%;
+  max-width: 1200px !important;
+  margin-inline: auto;
+  padding: 16px 24px !important;
+  gap: 12px !important;
+}
+
+.p3-review h1 {
+  color: #F8FAFC !important;
+  font-size: 32px;
+}
+
+.p3-review .dp-card {
+  background: linear-gradient(
+    115deg, #111C38, #0B2033
+  ) !important;
+  border: 1px solid #304D78 !important;
+  box-shadow: inset 0 0 15px rgba(79, 70, 229, .08);
+  padding: 16px 24px !important;
+}
+
+.p3-review .dp-alert--warning {
+  background: #28241F !important;
+  border: 1px solid #A97729 !important;
+  color: #FDE68A !important;
+}
+
+.p3-review .dp-alert--warning p {
+  color: #F8FAFC !important;
+}
+
+.p3-review .p3-description {
+  background: #192B50;
+  border-left: 5px solid #7C3AED;
+  border-radius: 6px;
+}
+
+.p3-review .p3-review-actions button {
+  min-width: 145px;
+  min-height: 46px;
+}
+
+@media (max-width: 640px) {
+  .p3-review {
+    padding: 12px !important;
+  }
+
+  .p3-review .dp-card {
+    padding: 16px !important;
+  }
+
+  .p3-review .p3-review-actions button {
+    min-width: 0;
+    flex: 1;
+  }
+}
+
+
+/* Sticky navigation bar */
+.app-shell:has(.p3-review) header {
+    position: sticky !important;
+    top: 0;
+    z-index: 1000;
+    background: linear-gradient(
+        110deg,
+        #17162F 0%,
+        #0B1626 100%
+    ) !important;
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(129, 140, 248, 0.18);
+}
+
