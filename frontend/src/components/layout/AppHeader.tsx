@@ -62,6 +62,7 @@ export function AppHeader({
         >
           <BrandLogo
             variant="horizontal"
+            theme="dark"
             decorative
           />
         </Link>

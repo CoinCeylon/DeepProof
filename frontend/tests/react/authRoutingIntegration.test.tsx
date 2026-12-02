@@ -19,6 +19,7 @@ import {
 } from '@testing-library/react'
 
 import {
+  afterEach,
   beforeEach,
   describe,
   expect,
@@ -76,6 +77,10 @@ const SECOND_DEVICE_TOKEN = 'test-token-alex-device-2'
 const LOGIN_HEADING = 'Demo Identity Selection'
 
 const fetchMock = vi.fn<typeof fetch>()
+
+const dashboardFetchMock = vi.fn<typeof fetch>()
+
+const unexpectedRequests: string[] = []
 
 
 // 2. HTTP response fixtures.
@@ -157,6 +162,27 @@ function authorization(
   return new Headers(
     requestOptions(index).headers,
   ).get('Authorization')
+}
+
+
+function expectDashboardAuthorization(
+  token: string,
+) {
+  const calls = dashboardFetchMock.mock.calls
+
+  expect(calls.length).toBeGreaterThan(0)
+
+  const latestCall = calls[calls.length - 1]
+
+  expect(latestCall?.[0]).toBe('/api/requests')
+
+  expect(latestCall?.[1]?.method).toBe('GET')
+
+  expect(
+    new Headers(
+      latestCall?.[1]?.headers,
+    ).get('Authorization'),
+  ).toBe(`Bearer ${token}`)
 }
 
 function decode(value: unknown): unknown {
@@ -322,8 +348,59 @@ async function authenticate(
 
 beforeEach(() => {
   fetchMock.mockReset()
+  dashboardFetchMock.mockReset()
+  unexpectedRequests.length = 0
 
-  vi.stubGlobal('fetch', fetchMock)
+  fetchMock.mockImplementation(async (input, init) => {
+    unexpectedRequests.push(
+      `${init?.method ?? 'GET'} ${String(input)}`,
+    )
+
+    throw new Error('Unexpected HTTP request.')
+  })
+
+  dashboardFetchMock.mockImplementation(async () => {
+    return jsonResponse({
+      requests: [],
+    })
+  })
+
+  const routedFetch: typeof fetch = (input, init) => {
+    const path = String(input)
+    const method = init?.method ?? 'GET'
+
+    if (
+      path === '/api/requests' &&
+      method === 'GET'
+    ) {
+      return dashboardFetchMock(input, init)
+    }
+
+    if (
+      (
+        path === '/api/demo/session' &&
+        ['GET', 'POST', 'DELETE'].includes(method)
+      ) ||
+      (
+        path === '/api/test' &&
+        method === 'GET'
+      )
+    ) {
+      return fetchMock(input, init)
+    }
+
+    unexpectedRequests.push(`${method} ${path}`)
+
+    return Promise.reject(
+      new Error('Unexpected HTTP endpoint.'),
+    )
+  }
+
+  vi.stubGlobal('fetch', routedFetch)
+})
+
+afterEach(() => {
+  expect(unexpectedRequests).toEqual([])
 })
 
 
@@ -352,6 +429,7 @@ describe('Real authentication and application entry', () => {
     const app = setup('/login')
 
     await authenticate(app)
+    expectDashboardAuthorization(FIRST_TOKEN)
 
     expectLocation('/dashboard')
     expectHeading('Dashboard')
@@ -566,6 +644,17 @@ describe('Real session switching and route isolation', () => {
       expect(authorization(2)).toBe(
         `Bearer ${token}`,
       )
+      expectDashboardAuthorization(token)
+
+      expect(fetchMock.mock.calls[1]?.[0])
+  .toBe('/api/demo/session')
+
+expect(requestOptions(1).method)
+  .toBe('POST')
+
+expect(fetchMock.mock.calls[2]?.[0])
+  .toBe('/api/test')
+
     },
   )
 
@@ -678,9 +767,12 @@ describe('Real sign-out and protected route removal', () => {
 
     expectSignedOut(app)
 
-    expect(requestOptions(1).method).toBe(
-      'DELETE',
-    )
+expect(fetchMock.mock.calls[1]?.[0])
+  .toBe('/api/demo/session')
+
+expect(requestOptions(1).method).toBe(
+  'DELETE',
+)
 
     expect(authorization(1)).toBe(
       `Bearer ${FIRST_TOKEN}`,
@@ -890,6 +982,8 @@ describe('Real stale response routing protection', () => {
         SECOND,
         SECOND_TOKEN,
       )
+
+      expectDashboardAuthorization(SECOND_TOKEN)
 
       expect(previousSignal?.aborted).toBe(true)
 

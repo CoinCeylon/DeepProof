@@ -1,3 +1,4 @@
+
 /**
  * DeepProof - Application Routing
  *
@@ -6,8 +7,8 @@
  * Public and protected routes are separated using
  * the existing authentication route guards.
  *
- * Page components remain temporary placeholders
- * until their respective features are integrated.
+ * Implemented feature pages replace placeholders
+ * as their respective features are integrated.
  */
 
 import {
@@ -27,9 +28,15 @@ import { ROUTES } from './paths'
 import { AppLayout } from '../components/layout/AppLayout'
 
 import {
-  LoginPage,
   DashboardPage,
+} from '../pages/DashboardPage'
+
+import {
   MyRequestsPage,
+} from '../pages/MyRequestsPage'
+
+import {
+  LoginPage,
   RequestDetailsPage,
   InboxPage,
   DirectReviewPage,
@@ -70,87 +77,87 @@ export function AppRouter() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
 
-        {/* 4.1 Dashboard */}
+          {/* 4.1 Dashboard */}
 
-        <Route
-          path={ROUTES.DASHBOARD}
-          element={<DashboardPage />}
-        />
+          <Route
+            path={ROUTES.DASHBOARD}
+            element={<DashboardPage />}
+          />
 
-        {/* 4.2 Request management */}
+          {/* 4.2 Request management */}
 
-        <Route
-          path={ROUTES.REQUESTS}
-          element={<MyRequestsPage />}
-        />
+          <Route
+            path={ROUTES.REQUESTS}
+            element={<MyRequestsPage />}
+          />
 
-        <Route
-          path={ROUTES.REQUEST_DETAILS}
-          element={<RequestDetailsPage />}
-        />
+          <Route
+            path={ROUTES.REQUEST_DETAILS}
+            element={<RequestDetailsPage />}
+          />
 
-        {/* 4.3 Inbox and responses */}
+          {/* 4.3 Inbox and responses */}
 
-        <Route
-          path={ROUTES.INBOX}
-          element={<InboxPage />}
-        />
+          <Route
+            path={ROUTES.INBOX}
+            element={<InboxPage />}
+          />
 
-        <Route
-          path={ROUTES.DIRECT_REVIEW}
-          element={<DirectReviewPage />}
-        />
+          <Route
+            path={ROUTES.DIRECT_REVIEW}
+            element={<DirectReviewPage />}
+          />
 
-        <Route
-          path={ROUTES.CORROBORATION_REVIEW}
-          element={<CorroborationReviewPage />}
-        />
+          <Route
+            path={ROUTES.CORROBORATION_REVIEW}
+            element={<CorroborationReviewPage />}
+          />
 
-        {/* 4.4 Trusted circle management */}
+          {/* 4.4 Trusted circle management */}
 
-        <Route
-          path={ROUTES.CIRCLE}
-          element={
-            <Navigate
-              to={ROUTES.CIRCLE_MEMBERS}
-              replace
-            />
-          }
-        />
+          <Route
+            path={ROUTES.CIRCLE}
+            element={
+              <Navigate
+                to={ROUTES.CIRCLE_MEMBERS}
+                replace
+              />
+            }
+          />
 
-        <Route
-          path={ROUTES.CIRCLE_MEMBERS}
-          element={<CircleMembersPage />}
-        />
+          <Route
+            path={ROUTES.CIRCLE_MEMBERS}
+            element={<CircleMembersPage />}
+          />
 
-        <Route
-          path={ROUTES.CIRCLE_DEVICES}
-          element={<CircleDevicesPage />}
-        />
+          <Route
+            path={ROUTES.CIRCLE_DEVICES}
+            element={<CircleDevicesPage />}
+          />
 
-        <Route
-          path={ROUTES.CIRCLE_RULES}
-          element={<CircleRulesPage />}
-        />
+          <Route
+            path={ROUTES.CIRCLE_RULES}
+            element={<CircleRulesPage />}
+          />
 
-        {/* 4.5 Verification receipts */}
+          {/* 4.5 Verification receipts */}
 
-        <Route
-          path={ROUTES.RECEIPTS}
-          element={<MyReceiptsPage />}
-        />
+          <Route
+            path={ROUTES.RECEIPTS}
+            element={<MyReceiptsPage />}
+          />
 
-        <Route
-          path={ROUTES.VERIFY_RECEIPT}
-          element={<VerifyReceiptPage />}
-        />
+          <Route
+            path={ROUTES.VERIFY_RECEIPT}
+            element={<VerifyReceiptPage />}
+          />
 
-        {/* 4.6 Profile and settings */}
+          {/* 4.6 Profile and settings */}
 
-        <Route
-          path={ROUTES.PROFILE}
-          element={<ProfilePage />}
-        />
+          <Route
+            path={ROUTES.PROFILE}
+            element={<ProfilePage />}
+          />
 
         </Route>
       </Route>

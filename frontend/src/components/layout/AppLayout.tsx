@@ -4,11 +4,16 @@ import { Outlet, useLocation } from 'react-router'
 
 import { AppHeader } from './AppHeader'
 import { AppFooter } from './AppFooter'
+import { DashboardBackgroundWaves } from './DashboardBackgroundWaves'
 
 import '../../styles/layout.css'
+import '../../styles/dashboard.css'
 
 export function AppLayout() {
   const location = useLocation()
+
+  const isDashboard =
+    location.pathname.replace(/\/+$/, '') === '/dashboard'
 
   const [previousLocationKey, setPreviousLocationKey] =
     useState(location.key)
@@ -47,7 +52,15 @@ export function AppLayout() {
   }
 
   return (
-    <div className="app-shell">
+    <div
+      className={
+        isDashboard
+          ? 'app-shell dp-dashboard-theme'
+          : 'app-shell'
+      }
+    >
+      {isDashboard && <DashboardBackgroundWaves />}
+
       <a
         href="#app-main-content"
         className="app-skip-link"

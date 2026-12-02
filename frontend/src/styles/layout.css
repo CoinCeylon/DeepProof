@@ -281,3 +281,91 @@
     display: none;
   }
 }
+
+
+/* DeepProof - Dashboard ambient background */
+
+.app-shell:has(.dp-dashboard-page) {
+  position: relative;
+  isolation: isolate;
+
+  background:
+    radial-gradient(
+      ellipse at 0% 25%,
+      rgba(79, 46, 229, 0.16),
+      transparent 40%
+    ),
+    radial-gradient(
+      ellipse at 100% 30%,
+      rgba(13, 148, 136, 0.13),
+      transparent 40%
+    ),
+    linear-gradient(
+      135deg,
+      #101126 0%,
+      #080f1f 50%,
+      #081726 100%
+    );
+}
+
+/* Purple-blue wave on the left */
+
+.app-shell:has(.dp-dashboard-page)::before {
+  content: '';
+  position: absolute;
+
+  top: 70px;
+  left: 0;
+
+  width: 420px;
+  height: 250px;
+
+  background: linear-gradient(
+    135deg,
+    rgba(49, 46, 129, 0.08),
+    rgba(109, 40, 217, 0.55),
+    rgba(79, 70, 229, 0.08)
+  );
+
+  clip-path: ellipse(85% 65% at 0% 0%);
+
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Teal-green wave on the right */
+
+.app-shell:has(.dp-dashboard-page)::after {
+  content: '';
+  position: absolute;
+
+  top: 150px;
+  right: 0;
+
+  width: 380px;
+  height: 300px;
+
+  background: linear-gradient(
+    145deg,
+    rgba(13, 148, 136, 0.45),
+    rgba(8, 145, 178, 0.15),
+    transparent
+  );
+
+  clip-path: ellipse(75% 80% at 100% 80%);
+
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Expand the main dashboard container */
+
+.app-main:has(.dp-dashboard-page) {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+
+  padding-inline: clamp(16px, 4vw, 48px);
+
+  background: transparent;
+}
