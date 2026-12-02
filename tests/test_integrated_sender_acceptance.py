@@ -96,6 +96,7 @@ def integrated_acceptance(
     )
 
     env.db_path = str(database.DATABASE_PATH)
+    env.request_service = service
 
     policy = Mock()
 
@@ -107,8 +108,8 @@ def integrated_acceptance(
         env.get_policy_decision
     )
 
-    policy.record_policy_acceptance.side_effect = (
-        env.record_policy_acceptance
+    policy.record_accepted_policy_decision.side_effect = (
+        env.record_accepted_policy_decision
     )
 
     corroboration = Mock()

@@ -66,6 +66,7 @@ def accept_sender_decision(
     device_id: str,
     decision: str,
     submitted_at: datetime,
+    submission_id: str,
     connection=None,
 ) -> dict:
 
@@ -81,9 +82,8 @@ def accept_sender_decision(
     ):
         raise ValueError("INVALID_SUBMITTED_TIME")
 
-    submitted_at = submitted_at.astimezone(
-        timezone.utc
-    )
+    from backend.app.services.submission_service import SubmissionContext
+    SubmissionContext(submission_id=submission_id, received_at=submitted_at)
 
     with write_connection(
         connection=connection
@@ -239,7 +239,7 @@ def accept_sender_decision(
             require_active=True,
         )
 
-        policy_decision_id = (
+        eligibility_result = (
             verify_sender_eligibility(
                 policy_service=policy_service,
                 circle_id=request["circleId"],
@@ -254,6 +254,9 @@ def accept_sender_decision(
                 request_id=request_id,
                 device_id=device_id,
                 policy_version=request["policyVersion"],
+                decision=decision,
+                submission_id=submission_id,
+                received_at=submitted_at,
                 connection=conn,
             )
         )
@@ -304,16 +307,6 @@ def accept_sender_decision(
             connection=conn,
         )
 
-        verify_policy_decision_record(
-            policy_service=policy_service,
-            policy_decision_id=policy_decision_id,
-            request_id=request_id,
-            circle_id=request["circleId"],
-            member_id=member_id,
-            device_id=device_id,
-            policy_version=request["policyVersion"],
-            connection=conn,
-        )
         # Revalidate authoritative device trust before acceptance.
         if identity_service.is_device_trusted_now(
             device_id,
@@ -350,20 +343,30 @@ def accept_sender_decision(
             raise ValueError(
                 "INVALID_TIMESTAMP_ORDER"
             )
-        policy_service.record_policy_acceptance(
-            policy_decision_id=policy_decision_id,
-            received_at=format_timestamp(
-                evidence_received_at
-            ),
-            accepted_at=format_timestamp(
-                accepted_at
-            ),
+        record = policy_service.record_accepted_policy_decision(
             connection=conn,
+            result=eligibility_result,
+            received_at=submitted_at,
+            accepted_at=accepted_at,
         )
-
+        policy_decision_id = record.policy_decision_id
+        verify_policy_decision_record(
+            policy_service=policy_service,
+            policy_decision_id=policy_decision_id,
+            request_id=request_id,
+            circle_id=request["circleId"],
+            member_id=member_id,
+            device_id=device_id,
+            policy_version=request["policyVersion"],
+            connection=conn,
+            submission_id=submission_id,
+            decision=decision,
+            request_hash=request["requestHash"],
+        )
         verify_policy_acceptance_timestamps(
             policy_service=policy_service,
             policy_decision_id=policy_decision_id,
+            http_received_at=submitted_at,
             issued_at=challenge["issuedAt"],
             signed_at=payload["signedAt"],
             received_at=format_timestamp(

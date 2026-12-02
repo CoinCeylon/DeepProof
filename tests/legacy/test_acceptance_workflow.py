@@ -18,6 +18,7 @@ def arguments():
         "challenge_id": "ch_test",
         "device_id": "device_mum",
         "decision": "CONFIRMED",
+        "submission_id": "sub_550e8400-e29b-41d4-a716-446655440000",
         "submitted_at": datetime.now(
             timezone.utc
         ),

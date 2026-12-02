@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timezone
 
 from contextlib import closing
 from dataclasses import replace
@@ -16,7 +17,7 @@ VALID_RESULT = EligibilityResult(
     reason_code="ELIGIBLE",
     policy_version=1,
     proof_status=None,
-    policy_decision_id="policy_decision_001",
+    policy_decision_id=None,
 )
 
 
@@ -54,6 +55,9 @@ def verify(service, connection, **overrides):
         "device_id": "device_mum",
         "policy_version": 1,
         "connection": connection,
+        "decision": "CONFIRMED",
+        "submission_id": "sub_550e8400-e29b-41d4-a716-446655440000",
+        "received_at": datetime(2026, 11, 23, 12, 4, tzinfo=timezone.utc),
     }
 
     arguments.update(overrides)
@@ -101,9 +105,7 @@ with closing(sqlite3.connect(":memory:")) as connection:
     # Test 1: Eligible direct sender.
     service = MockPolicyService(connection)
 
-    assert verify(service, connection) == (
-        "policy_decision_001"
-    )
+    assert verify(service, connection) is service.result
 
     print("Test 1 passed: Eligible sender accepted")
 
@@ -400,22 +402,15 @@ with closing(sqlite3.connect(":memory:")) as connection:
     print("Test 18 passed: Unexpected proof status rejected")
 
 
-    # Test 19: Missing successful policy decision ID.
-    for invalid_id in ("", " ", None, 123):
-
-        service = MockPolicyService(connection)
-
-        service.result = replace(
-            VALID_RESULT,
-            policy_decision_id=invalid_id,
-        )
-
-        expect_error(
-            "MISSING_POLICY_DECISION_ID",
-            lambda: verify(service, connection),
-        )
-
-    print("Test 19 passed: Missing policy decision ID rejected")
+    # Test 19: Eligibility is read-only; persistence assigns the ID.
+    service = MockPolicyService(connection)
+    result = verify(service, connection)
+    assert result is service.result
+    assert result.policy_decision_id is None
+    assert service.calls[0]["decision"] == "CONFIRMED"
+    assert service.calls[0]["submission_id"] == "sub_550e8400-e29b-41d4-a716-446655440000"
+    assert service.calls[0]["received_at"] == datetime(2026, 11, 23, 12, 4, tzinfo=timezone.utc)
+    print("Test 19 passed: Original eligibility result and submission context preserved")
 
 
     # Test 20: Historical request policy version.
@@ -430,7 +425,7 @@ with closing(sqlite3.connect(":memory:")) as connection:
         service,
         connection,
         policy_version=3,
-    ) == "policy_decision_001"
+    ) is service.result
 
     print("Test 20 passed: Matching request policy version accepted")
 

@@ -247,8 +247,8 @@ class TestEnvironment:
             self.get_policy_decision
         )
 
-        self.policy_service.record_policy_acceptance.side_effect = (
-            self.record_policy_acceptance
+        self.policy_service.record_accepted_policy_decision.side_effect = (
+            self.record_accepted_policy_decision
         )
 
         self.policy_service.get_request_policy_snapshot.return_value = {
@@ -455,85 +455,47 @@ class TestEnvironment:
 
         assert conn.in_transaction
 
-        conn.execute(
-            """
-            INSERT INTO test_policy_records (
-                policy_decision_id
-            )
-            VALUES (?)
-            """,
-            (POLICY_DECISION_ID,),
+        from person5.models.policy_models import EligibilityResult as PolicyResult
+        return PolicyResult(
+            eligible=True, reason_code="ELIGIBLE_SENDER", policy_version=1,
+            action=kwargs["action"], request_id=kwargs["request_id"],
+            circle_id=kwargs["circle_id"], member_id=kwargs["member_id"],
+            device_id=kwargs["device_id"], submission_id=kwargs["submission_id"],
+            decision=kwargs["decision"], received_at=kwargs["received_at"],
+            evaluated_at=parse_time(CURRENT_AT),
+            request_hash=self.request_service.get_request(kwargs["request_id"], connection=conn)["requestHash"],
         )
 
-        return EligibilityResult(
-            eligible=True,
-            reason_code="ELIGIBLE",
-            policy_version=1,
-            proof_status=None,
-            policy_decision_id=POLICY_DECISION_ID,
-        )
-
-
-    def get_policy_decision(
-        self,
-        policy_decision_id,
-        connection=None,
-    ):
-
+    def get_policy_decision(self, policy_decision_id, connection=None):
+        import json
         row = connection.execute(
-            """
-            SELECT received_at, accepted_at
-            FROM test_policy_records
-            WHERE policy_decision_id = ?
-            """,
+            "SELECT received_at, accepted_at FROM test_policy_records WHERE policy_decision_id = ?",
             (policy_decision_id,),
         ).fetchone()
-
         if row is None:
             return None
+        fields = json.loads(row[0])
+        for name in ("received_at", "evaluated_at"):
+            fields[name] = parse_time(fields[name])
+        return SimpleNamespace(**fields, accepted_at=parse_time(row[1]))
 
-        return SimpleNamespace(
-            policy_decision_id=POLICY_DECISION_ID,
-            request_id=REQUEST_ID,
-            circle_id=CIRCLE_ID,
-            member_id="member_perera_mum",
-            device_id=DEVICE_ID,
-            action="DIRECT_SENDER_RESPONSE",
-            eligible=True,
-            reason_code="ELIGIBLE",
-            policy_version=1,
-            proof_status=None,
-            verification_mode=None,
-            evaluated_at=CURRENT_AT,
-            received_at=row[0],
-            accepted_at=row[1],
-        )
-
-
-    def record_policy_acceptance(
-        self,
-        *,
-        policy_decision_id,
-        received_at,
-        accepted_at,
-        connection,
-    ):
-
+    def record_accepted_policy_decision(self, *, result, received_at, accepted_at, connection):
+        import json
         assert connection.in_transaction
-
+        assert result.received_at == received_at
+        fields = {name: getattr(result, name) for name in (
+            "request_id", "circle_id", "member_id", "device_id", "action", "eligible",
+            "reason_code", "policy_version", "proof_status", "verification_mode",
+            "submission_id", "decision", "request_hash", "response", "proof_ref", "proof_digest",
+        )}
+        fields.update(policy_decision_id=POLICY_DECISION_ID,
+                      evaluated_at=result.evaluated_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                      received_at=received_at.strftime("%Y-%m-%dT%H:%M:%SZ"))
         connection.execute(
-            """
-            UPDATE test_policy_records
-            SET received_at = ?,
-                accepted_at = ?
-            WHERE policy_decision_id = ?
-            """,
-            (
-                received_at,
-                accepted_at,
-                policy_decision_id,
-            ),
+            "INSERT INTO test_policy_records (policy_decision_id, received_at, accepted_at) VALUES (?, ?, ?)",
+            (POLICY_DECISION_ID, json.dumps(fields), accepted_at.strftime("%Y-%m-%dT%H:%M:%SZ")),
         )
+        return self.get_policy_decision(POLICY_DECISION_ID, connection=connection)
 
 
     def create_receipt(self, request_id):
@@ -572,6 +534,7 @@ class TestEnvironment:
             "device_id": DEVICE_ID,
             "decision": "CONFIRMED",
             "submitted_at": parse_time(CURRENT_AT),
+            "submission_id": __import__("backend.app.services.submission_service", fromlist=["generate_submission_id"]).generate_submission_id(),
         }
 
         arguments.update(overrides)
@@ -939,7 +902,7 @@ def run_tests():
             str(Path(folder) / "test.db")
         )
 
-        env.policy_service.record_policy_acceptance.side_effect = (
+        env.policy_service.record_accepted_policy_decision.side_effect = (
             RuntimeError(
                 "SIMULATED_POLICY_FAILURE"
             )

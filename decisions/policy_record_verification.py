@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime
 
 from decisions.policy_service import PolicyService
 from decisions.policy_validation import PolicyEligibilityError
@@ -13,6 +14,9 @@ def verify_policy_decision_record(
     member_id: str,
     device_id: str,
     policy_version: int,
+    submission_id: str,
+    decision: str,
+    request_hash: str,
     connection: sqlite3.Connection,
 ) -> bool:
     """
@@ -137,6 +141,11 @@ def verify_policy_decision_record(
             "INVALID_POLICY_RESPONSE"
         )
 
+    if (record.submission_id != submission_id or record.decision != decision
+            or record.request_hash != request_hash or record.response is not None
+            or record.proof_ref is not None or record.proof_digest is not None):
+        raise PolicyEligibilityError("INVALID_POLICY_RESPONSE")
+
     # Direct sender responses do not require Midnight.
     if record.proof_status is not None:
 
@@ -156,6 +165,7 @@ def verify_policy_acceptance_timestamps(
     *,
     policy_service: PolicyService,
     policy_decision_id: str,
+    http_received_at: datetime,
     issued_at: str,
     signed_at: str,
     received_at: str,
@@ -189,12 +199,12 @@ def verify_policy_acceptance_timestamps(
             "POLICY_DECISION_NOT_ELIGIBLE"
         )
 
-    if record.received_at != received_at:
+    if record.received_at != http_received_at:
         raise PolicyEligibilityError(
             "POLICY_RECEIVED_TIME_MISMATCH"
         )
 
-    if record.accepted_at != accepted_at:
+    if record.accepted_at != parse_utc_timestamp(accepted_at):
         raise PolicyEligibilityError(
             "POLICY_ACCEPTED_TIME_MISMATCH"
         )
@@ -205,19 +215,19 @@ def verify_policy_acceptance_timestamps(
     accepted = parse_utc_timestamp(accepted_at)
     expires = parse_utc_timestamp(expires_at)
 
-    evaluated = parse_utc_timestamp(
-        record.evaluated_at
-    )
+    evaluated = record.evaluated_at
+    if not isinstance(evaluated, datetime) or evaluated.utcoffset() is None:
+        raise PolicyEligibilityError("INVALID_POLICY_EVALUATION_TIME")
 
     if not (
-        issued <= signed <= received
+        issued <= http_received_at <= signed <= received
         <= accepted < expires
     ):
         raise PolicyEligibilityError(
             "INVALID_ACCEPTANCE_TIMING"
         )
 
-    if not issued <= evaluated <= accepted:
+    if not http_received_at <= evaluated <= accepted:
         raise PolicyEligibilityError(
             "INVALID_POLICY_EVALUATION_TIME"
         )

@@ -18,9 +18,7 @@ from decisions.acceptance_workflow import (
     accept_sender_decision,
 )
 
-from decisions.clock_service import (
-    get_authoritative_time,
-)
+from backend.app.services.submission_service import create_submission_context
 
 from decisions.receipt_trigger import (
     trigger_receipt_after_commit,
@@ -53,9 +51,7 @@ def submit_decision(
 
     try:
 
-        submitted_at = get_authoritative_time(
-            services.clock_service
-        )
+        submission = create_submission_context()
 
         identity = get_authenticated_identity(
             request=request,
@@ -87,7 +83,8 @@ def submit_decision(
             challenge_id=challengeId,
             device_id=identity.device_id,
             decision=decision,
-            submitted_at=submitted_at,
+            submitted_at=submission.received_at,
+            submission_id=submission.submission_id,
         )
 
     except Exception as error:
