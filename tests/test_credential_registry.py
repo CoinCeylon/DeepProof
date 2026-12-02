@@ -1396,3 +1396,323 @@ def test_historical_lookup_after_multiple_replacements(
     assert registry.get_member_credential(
         MEMBER
     ) == third
+
+
+
+# --------------------------------------------------
+# Midnight-compatible credential issuance v1
+# --------------------------------------------------
+
+from app.credential_commitment import (
+    calculate_credential_commitment,
+)
+
+
+V1_TEST_SECRET = bytes(range(32))
+
+
+def issue_v1(environment, **overrides):
+
+    arguments = {
+        "member_id": MEMBER,
+        "secret": V1_TEST_SECRET,
+        "expires_at": (
+            environment["now"]
+            + timedelta(hours=1)
+        ),
+    }
+
+    arguments.update(overrides)
+
+    return registry.issue_credential_v1(**arguments)
+
+
+def test_v1_issuance_binds_persisted_credential_id(
+    environment,
+):
+
+    record = issue_v1(environment)
+
+    expected = calculate_credential_commitment(
+        member_id=MEMBER,
+        credential_id=record["credentialId"],
+        secret=V1_TEST_SECRET,
+    )
+
+    assert record["credentialCommitment"] == expected
+
+    assert record["commitmentVersion"] == 1
+
+    assert record["credentialVersion"] == 1
+
+    assert record["credentialId"].startswith("cred_")
+
+    assert registry.get_credential_by_id(
+        record["credentialId"]
+    ) == record
+
+
+def test_v1_issuance_preserves_public_record_model(
+    environment,
+):
+
+    record = issue_v1(environment)
+
+    assert set(record) == {
+        "credentialId",
+        "memberId",
+        "credentialCommitment",
+        "commitmentVersion",
+        "credentialVersion",
+        "status",
+        "createdAt",
+        "expiresAt",
+        "revokedAt",
+    }
+
+
+def test_v1_credential_is_currently_valid(
+    environment,
+):
+
+    record = issue_v1(environment)
+
+    assert registry.is_credential_valid_at(
+        record["credentialId"],
+        environment["now"],
+    )
+
+
+def test_v1_duplicate_active_credential_refused(
+    environment,
+):
+
+    original = issue_v1(environment)
+
+    advance(environment)
+
+    with pytest.raises(
+        registry.CredentialConflictError
+    ):
+        issue_v1(environment)
+
+    assert registry.get_member_credential(
+        MEMBER
+    ) == original
+
+    assert registry.get_member_credential_history(
+        MEMBER
+    ) == [original]
+
+
+def test_v1_cannot_bypass_legacy_active_credential(
+    environment,
+):
+
+    original = issue(environment)
+
+    advance(environment)
+
+    with pytest.raises(
+        registry.CredentialConflictError
+    ):
+        issue_v1(environment)
+
+    assert registry.get_member_credential(
+        MEMBER
+    ) == original
+
+
+def test_legacy_cannot_bypass_v1_active_credential(
+    environment,
+):
+
+    original = issue_v1(environment)
+
+    advance(environment)
+
+    with pytest.raises(
+        registry.CredentialConflictError
+    ):
+        issue(environment)
+
+    assert registry.get_member_credential(
+        MEMBER
+    ) == original
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        b"",
+        b"x" * 31,
+        b"x" * 33,
+        None,
+        "invalid",
+    ],
+)
+def test_v1_invalid_secret_creates_no_record(
+    environment,
+    secret,
+):
+
+    with pytest.raises(ValueError):
+
+        issue_v1(
+            environment,
+            secret=secret,
+        )
+
+    assert registry.get_member_credential_history(
+        MEMBER
+    ) == []
+
+
+def test_v1_expired_issuance_refused(
+    environment,
+):
+
+    with pytest.raises(ValueError):
+
+        issue_v1(
+            environment,
+            expires_at=environment["now"],
+        )
+
+    assert registry.get_member_credential_history(
+        MEMBER
+    ) == []
+
+
+def test_v1_suspended_member_refused(
+    environment,
+):
+
+    member = membership_service.get_member_by_id(
+        MEMBER
+    )
+
+    membership_service.update_demo_membership(
+        MEMBER,
+        status="SUSPENDED",
+        roles=member["roles"],
+        permissions=member["permissions"],
+        reason="V1 credential eligibility test",
+    )
+
+    with pytest.raises(
+        registry.CredentialConflictError
+    ):
+        issue_v1(environment)
+
+    assert registry.get_member_credential_history(
+        MEMBER
+    ) == []
+
+
+def test_v1_caller_owned_transaction_rollback(
+    environment,
+):
+
+    with pytest.raises(
+        RuntimeError,
+        match="v1 rollback test",
+    ):
+
+        with database.transaction() as conn:
+
+            record = issue_v1(
+                environment,
+                connection=conn,
+            )
+
+            assert registry.get_credential_by_id(
+                record["credentialId"],
+                connection=conn,
+            ) == record
+
+            assert conn.in_transaction
+
+            raise RuntimeError("v1 rollback test")
+
+    assert registry.get_member_credential_history(
+        MEMBER
+    ) == []
+
+
+def test_v1_caller_owned_transaction_commit(
+    environment,
+):
+
+    with database.transaction() as conn:
+
+        record = issue_v1(
+            environment,
+            connection=conn,
+        )
+
+        assert conn.in_transaction
+
+    assert registry.get_member_credential(
+        MEMBER
+    ) == record
+
+
+def test_v1_reissue_after_revocation(
+    environment,
+):
+
+    original = issue_v1(environment)
+
+    advance(environment)
+
+    registry.revoke_credential(
+        credential_id=original["credentialId"],
+    )
+
+    advance(environment)
+
+    second = issue_v1(
+        environment,
+        secret=bytes([255]) * 32,
+    )
+
+    assert second["credentialVersion"] == 2
+
+    assert second["credentialId"] != (
+        original["credentialId"]
+    )
+
+    assert second["credentialCommitment"] != (
+        original["credentialCommitment"]
+    )
+
+    history = registry.get_member_credential_history(
+        MEMBER
+    )
+
+    assert len(history) == 2
+
+    assert history[0]["status"] == "REVOKED"
+
+    assert history[1]["status"] == "ACTIVE"
+
+
+def test_v1_distinct_members_have_distinct_commitments(
+    environment,
+):
+
+    first = issue_v1(environment)
+
+    second = issue_v1(
+        environment,
+        member_id=OTHER_MEMBER,
+    )
+
+    assert first["credentialId"] != (
+        second["credentialId"]
+    )
+
+    assert first["credentialCommitment"] != (
+        second["credentialCommitment"]
+    )

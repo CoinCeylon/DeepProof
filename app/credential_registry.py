@@ -233,6 +233,10 @@ from uuid import uuid4
 
 from app import database, clock
 from app import membership_service
+from app.credential_commitment import (
+    COMMITMENT_VERSION,
+    calculate_credential_commitment,
+)
 
 
 def _require_text(value, name):
@@ -653,9 +657,11 @@ def _insert_credential(
     credential_version,
     created_at,
     expires_at,
+    credential_id=None,
 ):
 
-    credential_id = "cred_" + str(uuid4())
+    if credential_id is None:
+        credential_id = "cred_" + str(uuid4())
 
     connection.execute(
         """
@@ -716,10 +722,66 @@ def issue_credential(
     connection=None,
 ):
 
-    """Issue a credential through trusted internal code.
+    """Backward-compatible trusted credential issuance."""
 
-    This is not a public provisioning endpoint.
+    return _issue_credential(
+        member_id=member_id,
+        credential_commitment=credential_commitment,
+        commitment_version=commitment_version,
+        expires_at=expires_at,
+        connection=connection,
+    )
+
+
+def issue_credential_v1(
+    *,
+    member_id,
+    secret,
+    expires_at,
+    connection=None,
+):
+
+    """Issue a Midnight-compatible credential.
+
+    Trusted provisioning code supplies a fresh 32-byte
+    private witness and remains responsible for its
+    secure management.
+
+    Only the public commitment and credential metadata
+    are persisted by this registry.
+
+    This function is not a public API endpoint.
     """
+
+    credential_id = "cred_" + str(uuid4())
+
+    commitment = calculate_credential_commitment(
+        member_id=member_id,
+        credential_id=credential_id,
+        secret=secret,
+    )
+
+    return _issue_credential(
+        member_id=member_id,
+        credential_commitment=commitment,
+        commitment_version=COMMITMENT_VERSION,
+        expires_at=expires_at,
+        connection=connection,
+        credential_id=credential_id,
+    )
+
+
+def _issue_credential(
+    *,
+    member_id,
+    credential_commitment,
+    commitment_version,
+    expires_at,
+    connection=None,
+    credential_id=None,
+):
+
+    """Shared authoritative issuance implementation."""
 
     expiry = _validate_issuance(
         member_id,
@@ -777,6 +839,7 @@ def issue_credential(
             credential_version=len(history) + 1,
             created_at=created,
             expires_at=expiry,
+            credential_id=credential_id,
         )
 
 
