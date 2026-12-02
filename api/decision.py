@@ -103,3 +103,20 @@ def submit_decision(
     )
 
     return result
+
+@router.get("/{challengeId}/decision-status")
+def decision_status(challengeId: str, request: Request):
+    from decisions.decision_status import get_decision_status
+    from decisions.decision_store import read_connection
+    from fastapi.responses import JSONResponse
+    services = get_services(request=request)
+    try:
+        identity = get_authenticated_identity(request=request, services=services)
+        with read_connection() as conn:
+            conn.execute("PRAGMA query_only = ON")
+            conn.execute("BEGIN")
+            result = get_decision_status(services=services, identity=identity,
+                challenge_id=challengeId, connection=conn)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+    except Exception as error:
+        raise convert_service_error(error) from error
