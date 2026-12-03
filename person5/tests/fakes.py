@@ -7,6 +7,7 @@ expected by policy_service.eligibility.
 
 import dataclasses
 import time
+import uuid
 
 from datetime import datetime, timedelta, timezone
 
@@ -565,7 +566,7 @@ class FakeVerifier:
         status, reason = outcomes[self.mode]
 
         proof_ref = (
-            "ref_1"
+            f"ref_{uuid.uuid4().hex[:12]}"
             if status == VERIFIED
             else None
         )
@@ -578,7 +579,7 @@ class FakeVerifier:
             submission,
             binding,
             verification_mode=self.verification_mode,
-            verified_at=self.clock().replace(microsecond=0),
+            verified_at=verified_at.replace(microsecond=0),
             proof_ref=proof_ref,
         )
 
@@ -632,3 +633,15 @@ def make_request(
     values.update(overrides)
 
     return RequestContext(**values)
+
+def store_proof(env, stage1_result, connection=None):
+    """Persist the Stage 1 proof, as Person 4 does between Stage 1 and Stage 2."""
+    from person5.services.eligibility_service import save_proof_record
+
+    return save_proof_record(
+        submission_id=stage1_result.submission_id,
+        received_at=stage1_result.received_at,
+        proof=env.proof,
+        verification=stage1_result.verification,
+        connection=connection,
+    )

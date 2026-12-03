@@ -186,6 +186,26 @@ class Permission:
     MANAGE_MEMBER_ROLES = "MANAGE_MEMBER_ROLES"
     MANAGE_CIRCLE_POLICY = "MANAGE_CIRCLE_POLICY"
 
+VALID_ROLES = frozenset({
+    Role.CIRCLE_ADMIN,
+    Role.MEMBER,
+    Role.CORROBORATOR,
+})
+
+
+VALID_PERMISSIONS = frozenset({
+    Permission.INVITE_MEMBER,
+    Permission.APPROVE_MEMBER,
+    Permission.REMOVE_MEMBER,
+    Permission.SUSPEND_MEMBER,
+    Permission.DESIGNATE_CORROBORATOR,
+    Permission.MODIFY_CIRCLE_POLICY,
+    Permission.CORROBORATE_REQUEST,
+    Permission.APPROVE_MEMBERSHIP,
+    Permission.MANAGE_MEMBER_ROLES,
+    Permission.MANAGE_CIRCLE_POLICY,
+})
+
 
 class Reason:
     # Success
@@ -309,29 +329,10 @@ class MemberRecord:
         if not isinstance(self.permissions, frozenset):
             raise ValueError("permissions must be a frozenset")
 
-        valid_roles = {
-            Role.CIRCLE_ADMIN,
-            Role.MEMBER,
-            Role.CORROBORATOR,
-        }
-
-        valid_permissions = {
-            Permission.INVITE_MEMBER,
-            Permission.APPROVE_MEMBER,
-            Permission.REMOVE_MEMBER,
-            Permission.SUSPEND_MEMBER,
-            Permission.DESIGNATE_CORROBORATOR,
-            Permission.MODIFY_CIRCLE_POLICY,
-            Permission.CORROBORATE_REQUEST,
-            Permission.APPROVE_MEMBERSHIP,
-            Permission.MANAGE_MEMBER_ROLES,
-            Permission.MANAGE_CIRCLE_POLICY,
-        }
-
-        if not self.roles.issubset(valid_roles):
+        if not self.roles.issubset(VALID_ROLES):
             raise ValueError("Member record contains an invalid role")
 
-        if not self.permissions.issubset(valid_permissions):
+        if not self.permissions.issubset(VALID_PERMISSIONS):
             raise ValueError("Member record contains an invalid permission")
 
 class EvaluationStage:
@@ -614,8 +615,10 @@ class StoredProofRecord:
     # Immutable. The verification outcome is kept as ordinary historical fields, NOT as a
     # ProofVerificationResult. That type carries a process-local issuer token, so an instance
     # can't be rebuilt from the database after a restart, and a loaded record is history
-    # only. Stage 2 has to fetch the original proof and verify it again with the real
-    # verifier against freshly checked authoritative context.
+    # only. Stage 2 does not call the verifier again. It reuses the Stage 1 result held in
+    # memory by the policy service and re-checks every other condition inside the acceptance
+    # transaction. If that result is missing (for example after a restart) or too old, Stage 2
+    # returns PROOF_STALE and the member retries.
     #
     # Only successful Stage 1 verifications are stored.
     submission_id: str
@@ -627,6 +630,8 @@ class StoredProofRecord:
     verification_mode: str
     verified_at: datetime
     context_binding: ProofContextBinding
+    context_digest: Optional[str] = None
+    verifier_key_sha256: Optional[str] = None
 
     def __post_init__(self) -> None:
         if not _is_submission_id(self.submission_id):
@@ -646,11 +651,39 @@ class StoredProofRecord:
             raise ValueError("proof_digest must be a SHA-256 hex digest")
 
         # The digest has to be the one for the exact stored proof string.
-        if self.proof_digest != _compute_proof_digest(self.proof):
+        from .proof import bound_proof_digest
+
+        if not isinstance(self.context_binding, ProofContextBinding):
+            raise ValueError("Invalid proof context binding")
+
+        if self.proof_digest != bound_proof_digest(
+            self.proof, self.context_binding
+        ):
             raise ValueError("proof_digest does not match the stored proof")
 
         if not isinstance(self.context_binding, ProofContextBinding):
             raise ValueError("context_binding must be a ProofContextBinding")
+
+        if self.context_binding.context_version == 1:
+            from ..midnight.context import context_digest
+            from ..midnight.proof_engine import VERIFIER_KEY_SHA256
+
+            if self.context_digest != context_digest(
+                self.context_binding.as_context()
+            ):
+                raise ValueError("Stored context digest mismatch")
+
+            if self.verifier_key_sha256 != VERIFIER_KEY_SHA256:
+                raise ValueError("Untrusted verifier key")
+
+            if self.verification_mode != "REAL_MIDNIGHT":
+                raise ValueError("Invalid native verification mode")
+
+        elif (
+            self.context_digest is not None
+            or self.verifier_key_sha256 is not None
+        ):
+            raise ValueError("Unexpected legacy verification metadata")
 
         for name in ("received_at", "verified_at"):
             value = getattr(self, name)

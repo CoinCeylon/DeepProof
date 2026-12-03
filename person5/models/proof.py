@@ -46,6 +46,19 @@ def proof_digest(proof: str) -> str:
     return hashlib.sha256(proof.encode("utf-8")).hexdigest()
 
 
+def bound_proof_digest(proof: str, binding) -> str:
+    """Select the digest format from the authoritative binding."""
+    if binding.context_version == 1:
+        from ..midnight.context import decoded_proof_digest
+
+        return decoded_proof_digest(proof)
+
+    if binding.context_version == 0:
+        return proof_digest(proof)
+
+    raise ValueError("Unsupported proof context version")
+
+
 @dataclass(frozen=True)
 class MidnightProofSubmission:
     proof: str
@@ -132,7 +145,44 @@ class ProofContextBinding:
     policy_version: int
     response: str
 
+    # Versioned authoritative context. Legacy test bindings
+    # retain version zero until native verification is wired.
+    context_version: int = 0
+    requester_id: Optional[str] = None
+    expected_sender_id: Optional[str] = None
+    expires_at: Optional[str] = None
+    credential_id: Optional[str] = None
+    credential_commitment: Optional[str] = None
+    commitment_version: Optional[int] = None
+    credential_version: Optional[int] = None
+
     def __post_init__(self) -> None:
+        if type(self.context_version) is not int:
+            raise ValueError("Invalid context version")
+
+        fields = (
+            self.requester_id,
+            self.expected_sender_id,
+            self.expires_at,
+            self.credential_id,
+            self.credential_commitment,
+            self.commitment_version,
+            self.credential_version,
+        )
+
+        if self.context_version == 0:
+            if any(value is not None for value in fields):
+                raise ValueError("Unexpected legacy context fields")
+        elif self.context_version == 1:
+            from ..midnight.context import canonical_context
+
+            canonical_context(self.as_context())
+
+            if not _is_sha256_hex(self.credential_commitment):
+                raise ValueError("Invalid credential commitment")
+        else:
+            raise ValueError("Unsupported context version")
+
         for name in (
             "circle_id",
             "action",
@@ -175,6 +225,32 @@ class ProofContextBinding:
 
         if type(self.policy_version) is not int or self.policy_version <= 0:
             raise ValueError("policy_version must be a positive integer")
+
+
+
+    def as_context(self) -> dict:
+        if self.context_version != 1:
+            raise ValueError("Versioned proof context required")
+
+        return {
+            "circleId": self.circle_id,
+            "requestId": self.request_id,
+            "requestHash": self.request_hash,
+            "requesterId": self.requester_id,
+            "expectedSenderId": self.expected_sender_id,
+            "corroboratorId": self.member_id,
+            "deviceId": self.device_id,
+            "action": self.action,
+            "decision": "CORROBORATED",
+            "response": self.response,
+            "challengeId": self.challenge_id,
+            "challengeCommitment": self.challenge_commitment,
+            "policyVersion": self.policy_version,
+            "expiresAt": self.expires_at,
+            "credentialId": self.credential_id,
+            "commitmentVersion": self.commitment_version,
+            "credentialVersion": self.credential_version,
+        }
 
 
 def _validate_submission_binding(
@@ -306,7 +382,7 @@ def issue_result(
         proof_ref=proof_ref,
         verification_mode=verification_mode,
         context_binding=binding,
-        proof_digest=proof_digest(submission.proof),
+        proof_digest=bound_proof_digest(submission.proof, binding),
         verified_at=verified_at,
         _token=_ISSUER,
     )
@@ -330,7 +406,7 @@ def validate_verification_result(
             "Verifier result has an unexpected context binding"
         )
 
-    if result.proof_digest != proof_digest(submission.proof):
+    if result.proof_digest != bound_proof_digest(submission.proof, binding):
         raise ValueError(
             "Verifier result is bound to a different proof"
         )

@@ -52,6 +52,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import hmac
+import logging
 import os
 import sqlite3
 import threading
@@ -72,14 +73,17 @@ from ..models.policy_models import (
     MemberRecord,
     PolicyDecisionRecord, PolicyRefusalRecord, Reason, RequestContext,
     PolicyPreliminaryEvaluationRecord, validate_action_outcome,
+    StoredProofRecord,
 )
 from ..models.proof import (
     REJECTED, UNAVAILABLE, VERIFIED, MidnightProofSubmission, ProofContextBinding,
-    ProofVerificationResult, ProofVerifier, proof_digest, validate_verification_result
+    ProofVerificationResult, ProofVerifier, proof_digest, validate_verification_result,
+    _validate_submission_binding,
 )
 
 from ..services.policy_config_service import Policy
 
+logger = logging.getLogger(__name__)
 
 def _utc_datetime(value: datetime) -> datetime:
     # Convert a timezone-aware datetime to UTC, keeping full precision.
@@ -236,7 +240,13 @@ def _read_connection(connection: Optional[sqlite3.Connection]) -> Iterator[sqlit
         yield connection
     else:
         with closing(get_dependencies().get_connection()) as owned:
-            yield owned
+            if not owned.in_transaction:
+                owned.execute("BEGIN")
+            try:
+                yield owned
+            finally:
+                if owned.in_transaction:
+                    owned.rollback()
 
 
 def _parse_request_timestamp(value: Optional[str], field_name: str) -> Optional[datetime]:
@@ -429,6 +439,14 @@ def _verification_parts(v: Optional[ProofVerificationResult]) -> tuple:
         b.challenge_commitment,
         b.policy_version,
         b.response,
+        b.context_version,
+        b.requester_id,
+        b.expected_sender_id,
+        b.expires_at,
+        b.credential_id,
+        b.credential_commitment,
+        b.commitment_version,
+        b.credential_version,
     )
 
 
@@ -798,9 +816,11 @@ def _call_verifier_bounded(deps, proof: MidnightProofSubmission, binding: ProofC
     executor = _executor
 
     if slots is None or executor is None:
+        logger.error("Proof verifier is not configured; failing closed")
         return None
 
     if not slots.acquire(blocking=False):
+        logger.warning("All proof verification slots are busy; failing closed")
         return None
 
     try:
@@ -811,6 +831,7 @@ def _call_verifier_bounded(deps, proof: MidnightProofSubmission, binding: ProofC
         )
     except Exception:
         slots.release()
+        logger.exception("Could not start proof verification")
         return None
 
     future.add_done_callback(
@@ -822,6 +843,7 @@ def _call_verifier_bounded(deps, proof: MidnightProofSubmission, binding: ProofC
             timeout=deps.verifier_timeout_seconds
         )
     except Exception:
+        logger.exception("Proof verification failed or timed out")
         return None
 
 def _normalised_verified_at(result) -> Optional[datetime]:
@@ -859,7 +881,7 @@ def _verification_is_complete(result: ProofVerificationResult) -> bool:
         return False
 
 
-def _proof_stage(deps, ctx: RequestContext, policy: Policy, record: MemberRecord, device_id: str, proof: Optional[MidnightProofSubmission],
+def _proof_stage(deps, conn, ctx: RequestContext, policy: Policy, record: MemberRecord, device_id: str, proof: Optional[MidnightProofSubmission],
                  verified_proof: Optional[ProofVerificationResult], require_preverified_proof: bool, now: datetime, base: dict) -> _Outcome:
     pv = policy.policy_version
 
@@ -883,6 +905,56 @@ def _proof_stage(deps, ctx: RequestContext, policy: Policy, record: MemberRecord
     ):
         return refuse(Reason.PROOF_WRONG_CONTEXT)
 
+    context_fields = {}
+
+    from person5.midnight.policy_verifier import NativePolicyVerifier
+    from person5.midnight.native_verifier import NativeMidnightVerifier
+    from person5.models.proof import bound_proof_digest
+
+    if isinstance(deps.verifier, NativePolicyVerifier):
+        if conn is None or not conn.in_transaction:
+            return refuse(
+                Reason.VERIFIER_UNAVAILABLE,
+                proof_status=UNAVAILABLE,
+            )
+
+        if deps.verifier.credential_registry is None:
+            return refuse(
+                Reason.VERIFIER_UNAVAILABLE,
+                proof_status=UNAVAILABLE,
+            )
+
+        adapter = NativeMidnightVerifier(
+            engine=deps.verifier.engine,
+            credential_registry=deps.verifier.credential_registry,
+        )
+
+        try:
+            credential = adapter.load_credential(
+                member_id=record.member_id,
+                checked_at=now,
+                connection=conn,
+            )
+
+            context_fields = {
+                "context_version": 1,
+                "requester_id": ctx.requester_id,
+                "expected_sender_id": ctx.expected_sender_id,
+                "expires_at": ctx.expires_at.astimezone(
+                    timezone.utc
+                ).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "credential_id": credential["credentialId"],
+                "credential_commitment": credential["credentialCommitment"],
+                "commitment_version": credential["commitmentVersion"],
+                "credential_version": credential["credentialVersion"],
+            }
+
+        except (ValueError, KeyError, TypeError):
+            return refuse(
+                Reason.PROOF_INVALID,
+                proof_status=REJECTED,
+            )
+
     binding = ProofContextBinding(
         circle_id=ctx.circle_id,
         action=Action.CORROBORATE,
@@ -894,7 +966,16 @@ def _proof_stage(deps, ctx: RequestContext, policy: Policy, record: MemberRecord
         challenge_commitment=ctx.challenge_commitment,
         policy_version=pv,
         response=proof.response,
+        **context_fields,
     )
+
+    try:
+        digest = bound_proof_digest(proof.proof, binding)
+    except ValueError:
+        return refuse(
+            Reason.PROOF_INVALID,
+            proof_status=REJECTED,
+        )
 
     if verified_proof is None:
         if require_preverified_proof:
@@ -947,7 +1028,7 @@ def _proof_stage(deps, ctx: RequestContext, policy: Policy, record: MemberRecord
             Reason.PROOF_WRONG_CONTEXT,
             proof_status=REJECTED,
             verification_mode=result.verification_mode,
-            proof_digest=proof_digest(proof.proof),
+            proof_digest=digest,
         )
 
     if verified_proof is not None:
@@ -967,7 +1048,6 @@ def _proof_stage(deps, ctx: RequestContext, policy: Policy, record: MemberRecord
     if mode not in deps.allowed_verification_modes:
         return refuse(Reason.VERIFIER_UNAVAILABLE, proof_status=UNAVAILABLE, verification_mode=mode)
 
-    digest = proof_digest(proof.proof)
     if result.context_binding != binding or result.proof_digest != digest:
         return refuse(Reason.PROOF_WRONG_CONTEXT, verification_mode=mode, proof_digest=digest)
 
@@ -983,7 +1063,8 @@ def _proof_stage(deps, ctx: RequestContext, policy: Policy, record: MemberRecord
 
 def _evaluate(deps, conn, circle_id, member_id, action, requester_id, request_id, expected_sender_id,
               device_id, proof, verified_proof, require_preverified_proof, expected_policy_version,
-              received_at, now) -> _Outcome:
+              received_at, now, *,
+              generation_preflight=False) -> _Outcome:
     # ---- selecting an expected sender (before any request exists) ----
     if action == Action.SELECT_EXPECTED_SENDER:
         policy = repo.get_current_policy(conn, circle_id)
@@ -1264,9 +1345,31 @@ def _evaluate(deps, conn, circle_id, member_id, action, requester_id, request_id
             "The timing service reports corroboration unavailable despite the submission time"
         )
 
+    # Generation preflight is internal and never produces
+    # a sealed acceptance result or a verified proof.
+    if generation_preflight:
+        if action != Action.CORROBORATE:
+            raise ValueError("Invalid generation preflight")
+
+        finalisation = deps.finalisations.get_finalisation_record(
+            request_id,
+            connection=conn,
+        )
+
+        if finalisation is not None:
+            return refuse(Reason.DECISION_ALREADY_ACCEPTED, pv)
+
+        return _Outcome(
+            True,
+            "GENERATION_AUTHORISED",
+            pv,
+            **base,
+        )
+
     # All the off-chain eligibility checks passed. Next, verify the Midnight proof.
     return _proof_stage(
         deps,
+        conn,
         ctx,
         policy,
         record,
@@ -1277,6 +1380,73 @@ def _evaluate(deps, conn, circle_id, member_id, action, requester_id, request_id
         now,
         base,
     )
+
+
+def authorize_proof_generation(
+    *,
+    connection,
+    request,
+    member,
+    device_id,
+    response,
+    checked_at,
+):
+    """Read-only authorization for generating a corroboration proof.
+
+    This does not authorize acceptance or issue a policy result.
+    The normal two-stage verification remains mandatory.
+    """
+    if connection is None or not connection.in_transaction:
+        raise RuntimeError("Active transaction required")
+
+    if response not in (
+        "SUPPORTS_REQUEST",
+        "RAISES_CONCERN",
+    ):
+        return False
+
+    deps = get_dependencies()
+
+    try:
+        checked_at = _utc_datetime(checked_at)
+        now = _utc_datetime(deps.now())
+
+        if checked_at > now:
+            return False
+
+        out = _evaluate(
+            deps,
+            connection,
+            request["circleId"],
+            member["memberId"],
+            Action.CORROBORATE,
+            request["requesterId"],
+            request["requestId"],
+            request["expectedSenderId"],
+            device_id,
+            None,
+            None,
+            False,
+            None,
+            checked_at,
+            now,
+            generation_preflight=True,
+        )
+
+        return (
+            out.eligible is True
+            and out.reason == "GENERATION_AUTHORISED"
+            and out.request_hash == request["requestHash"]
+            and out.policy_version == request["policyVersion"]
+        )
+
+    except (
+        DependencyUnavailable,
+        ValueError,
+        KeyError,
+        TypeError,
+    ):
+        return False
 
 
 def check_eligibility(circle_id: str, member_id: str, action: str, requester_id: Optional[str] = None,
@@ -1605,6 +1775,22 @@ def record_accepted_policy_decision(
             "eligibility result is too old to record; re-evaluate inside the acceptance transaction"
         )
 
+    if result.action == Action.CORROBORATE:
+        stored = repo.get_proof_by_submission_id(result.submission_id, connection)
+        if stored is None:
+            raise ValueError("the original proof must be saved with save_proof_record first")
+        if (
+            stored.proof_ref != result.proof_ref
+            or stored.proof_digest != result.proof_digest
+            or stored.context_binding.member_id != result.member_id
+            or stored.context_binding.device_id != result.device_id
+            or stored.context_binding.response != result.response
+            or result.verification is None
+            or stored.context_binding != result.verification.context_binding
+            or stored.verification_mode != result.verification_mode
+        ):
+            raise ValueError("the stored proof does not match the eligibility result")
+
     record = PolicyDecisionRecord(
         policy_decision_id="decision_" + uuid.uuid4().hex,
         request_id=result.request_id,
@@ -1630,6 +1816,108 @@ def record_accepted_policy_decision(
 
     repo.insert_policy_decision(connection, record)
     return record
+
+
+def _same_stored_identity(a: StoredProofRecord, b: StoredProofRecord) -> bool:
+    # verified_at is deliberately not compared: a retry may re-verify the same proof.
+    return (
+        a.submission_id == b.submission_id
+        and a.proof_ref == b.proof_ref
+        and a.received_at == b.received_at
+        and a.proof == b.proof
+        and a.proof_digest == b.proof_digest
+        and a.verification_mode == b.verification_mode
+        and a.context_binding == b.context_binding
+        and a.context_digest == b.context_digest
+        and a.verifier_key_sha256 == b.verifier_key_sha256
+    )
+
+
+def save_proof_record(
+    *,
+    submission_id: str,
+    received_at: datetime,
+    proof: MidnightProofSubmission,
+    verification: ProofVerificationResult,
+    connection: Optional[sqlite3.Connection] = None,
+) -> StoredProofRecord:
+    # Durably store the original proof and its Stage 1 result. Call after Stage 1
+    # succeeded and BEFORE the acceptance transaction starts. Idempotent per submission_id.
+    deps = get_dependencies()
+
+    if not _is_submission_id(submission_id):
+        raise ValueError("submission_id must be a valid submission ID")
+    if not isinstance(proof, MidnightProofSubmission):
+        raise ValueError("proof must be a MidnightProofSubmission")
+    if not isinstance(verification, ProofVerificationResult):
+        raise ValueError("verification must be a ProofVerificationResult")
+    if verification.status != VERIFIED:
+        raise ValueError("only a VERIFIED result can be stored")
+    if not _was_issued_by_service(verification):
+        raise ValueError("verification was not issued by this service")
+    if verification.verification_mode not in deps.allowed_verification_modes:
+        raise ValueError("verification mode is not allowed")
+    _validate_submission_binding(proof, verification.context_binding)
+    from person5.models.proof import bound_proof_digest
+
+    if verification.proof_digest != bound_proof_digest(
+        proof.proof, verification.context_binding
+    ):
+        raise ValueError("verification belongs to a different proof")
+
+    metadata = {}
+
+    if verification.context_binding.context_version == 1:
+        from person5.midnight.policy_verifier import NativePolicyVerifier
+        from person5.midnight.context import context_digest
+        from person5.midnight.proof_engine import VERIFIER_KEY_SHA256
+
+        if not isinstance(deps.verifier, NativePolicyVerifier):
+            raise ValueError("Native verifier required")
+
+        metadata = {
+            "context_digest": context_digest(
+                verification.context_binding.as_context()
+            ),
+            "verifier_key_sha256": VERIFIER_KEY_SHA256,
+        }
+
+    record = StoredProofRecord(
+        submission_id=submission_id,
+        proof_ref=verification.proof_ref,
+        received_at=_timestamp_to_seconds(received_at),
+        proof=proof.proof,
+        proof_digest=verification.proof_digest,
+        verification_status=VERIFIED,
+        verification_mode=verification.verification_mode,
+        verified_at=verification.verified_at,
+        context_binding=verification.context_binding,
+        **metadata,
+    )
+
+    def _save(conn: sqlite3.Connection) -> StoredProofRecord:
+        existing = repo.get_proof_by_submission_id(submission_id, conn)
+        if existing is None:
+            try:
+                return repo.save_stored_proof(conn, record)
+            except sqlite3.IntegrityError:
+                existing = repo.get_proof_by_submission_id(submission_id, conn)
+                if existing is None:
+                    raise  # e.g. proof_ref already used by another submission
+        if not _same_stored_identity(existing, record):
+            raise sqlite3.IntegrityError(
+                "submission_id already has a different stored proof"
+            )
+        return existing
+
+    if connection is not None:
+        return _save(connection)
+
+    with deps.transaction() as conn:
+        return _save(conn)
+
+
+record_verified_proof = save_proof_record  # the other name used in the thread
 
 
 def record_policy_refusal(connection: sqlite3.Connection, result: EligibilityResult) -> PolicyRefusalRecord:
@@ -1674,6 +1962,8 @@ def record_policy_refusal(connection: sqlite3.Connection, result: EligibilityRes
         submission_id=result.submission_id,
         decision=result.decision,
         response=result.response,
+        proof_ref=result.proof_ref,
+        proof_digest=result.proof_digest,
     )
 
     return repo.insert_policy_refusal(connection, record)

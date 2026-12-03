@@ -149,3 +149,51 @@ def test_missing_trust_history_is_unavailable(person1_adapter):
 def test_unknown_device_is_reported_as_inconsistent(person1_adapter):
     with pytest.raises(InconsistentRecord):
         person1_adapter.is_device_trusted_now("missing_device")
+
+import sqlite3
+from person5.adapters.person1_adapter import _to_member_record
+
+GOOD = {"memberId": "m1", "circleId": "c1", "userId": "u1", "status": "ACTIVE",
+        "roles": ["MEMBER"], "permissions": []}
+
+
+def test_get_membership_by_circle_and_user(person1_adapter):
+    # Needs Oushi's membership_service.get_membership(circle_id=, user_id=, connection=)
+    member = person1_adapter.get_membership("circle_perera", "dilini")
+    assert member.member_id == "member_perera_dilini"
+    assert person1_adapter.get_membership("circle_perera", "nobody") is None
+
+
+def test_member_record_conversion_rules():
+    assert _to_member_record(GOOD).member_id == "m1"
+    assert "BOGUS" not in _to_member_record({**GOOD, "roles": ["MEMBER", "BOGUS"]}).roles
+    for bad in (None, "x", {k: v for k, v in GOOD.items() if k != "userId"},
+                {**GOOD, "roles": "MEMBER"}, {**GOOD, "status": "UNKNOWN"},
+                {**GOOD, "permissions": [5]}):
+        with pytest.raises(InconsistentRecord):
+            _to_member_record(bad)
+
+
+def test_returned_member_must_be_the_requested_one(person1_adapter, monkeypatch):
+    monkeypatch.setattr(membership_service, "get_member_by_id",
+                        lambda member_id, connection=None: {**GOOD, "memberId": "other"})
+    with pytest.raises(InconsistentRecord):
+        person1_adapter.get_member_by_id("m1")
+
+
+def test_device_errors_are_mapped_and_sqlite_errors_propagate(person1_adapter, monkeypatch):
+    def registry_error(*a, **k):
+        raise device_registry.DeviceRegistryError("down")
+
+    def db_error(*a, **k):
+        raise sqlite3.OperationalError("locked")
+
+    monkeypatch.setattr(device_registry, "is_device_trusted_now", registry_error)
+    with pytest.raises(DependencyUnavailable):
+        person1_adapter.is_device_trusted_now("d")
+    monkeypatch.setattr(device_registry, "is_device_trusted_now", db_error)
+    with pytest.raises(sqlite3.OperationalError):
+        person1_adapter.is_device_trusted_now("d")
+    monkeypatch.setattr(device_registry, "is_device_trusted_now", lambda *a, **k: "yes")
+    with pytest.raises(DependencyUnavailable):
+        person1_adapter.is_device_trusted_now("d")

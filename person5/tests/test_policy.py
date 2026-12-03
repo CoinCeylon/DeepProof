@@ -22,7 +22,7 @@ from person5.services.policy_config_service import PolicyConfigError, default_po
 from person5.models.proof import ProofVerificationResult, issue_result
 from person5.repositories.policy_repository import PolicyVersionExists, init_policy_tables, save_policy_snapshot
 
-from .fakes import CIRCLE, T0, UTC, make_request, mid
+from .fakes import CIRCLE, T0, UTC, make_request, mid, store_proof
 
 
 def corroborate(env, user="dilini", device=None, **kw):
@@ -331,6 +331,9 @@ def accept(env, conn, user="dilini", s1=None, accepted_at=None):
         s1 = stage1(env, user=user)
 
     received_at = require_received_at(s1)
+
+    # The original proof must be saved before it is accepted (idempotent per submission).
+    store_proof(env, s1, conn)
 
     r = check_eligibility(
         CIRCLE,
@@ -848,6 +851,7 @@ def test_hand_built_or_edited_results_cannot_be_persisted(env):
                     accepted_at=env.clock(),
                 )
 
+        store_proof(env, stage_one, conn)
         record_accepted_policy_decision(
             connection=conn,
             result=real,
@@ -861,6 +865,7 @@ def _good_record(env):
     at(env, 6)
     s1 = stage1(env)
     with env.transaction() as conn:
+        store_proof(env, s1, conn)
         r = stage2(env, conn, s1)
         return record_accepted_policy_decision(
             connection=conn,
@@ -987,6 +992,7 @@ def test_two_simultaneous_acceptances_only_one_succeeds(env):
             stage_one_result = stage1(env)
             barrier.wait()
             with env.transaction() as conn:
+                store_proof(env, stage_one_result, conn)
                 r = stage2(env, conn, stage_one_result)
                 record_accepted_policy_decision(
                     connection=conn,

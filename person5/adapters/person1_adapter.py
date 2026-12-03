@@ -2,6 +2,7 @@
 """Connect Person 1's membership and device services to Person 5's policy layer."""
 
 import sqlite3
+import logging
 from collections.abc import Mapping, Iterable
 
 from app import device_registry, membership_service
@@ -11,10 +12,14 @@ from app.integration_adapters import (
 )
 
 from ..models.policy_models import (
+    VALID_PERMISSIONS,
+    VALID_ROLES,
     DependencyUnavailable,
     InconsistentRecord,
     MemberRecord,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _to_member_record(record: object) -> MemberRecord:
@@ -54,14 +59,25 @@ def _to_member_record(record: object) -> MemberRecord:
     if not all(isinstance(value, str) for value in permissions):
         raise InconsistentRecord("Membership contains an invalid permission")
 
+    unknown_roles = set(roles) - VALID_ROLES
+    unknown_permissions = set(permissions) - VALID_PERMISSIONS
+
+    if unknown_roles or unknown_permissions:
+        logger.warning(
+            "Ignoring unknown membership values for %s: roles=%s permissions=%s",
+            record["memberId"],
+            sorted(unknown_roles),
+            sorted(unknown_permissions),
+        )
+
     try:
         return MemberRecord(
             member_id=record["memberId"],
             circle_id=record["circleId"],
             user_id=record["userId"],
             status=record["status"],
-            roles=frozenset(roles),
-            permissions=frozenset(permissions),
+            roles=frozenset(roles) & VALID_ROLES,
+            permissions=frozenset(permissions) & VALID_PERMISSIONS,
         )
     except (TypeError, ValueError) as exc:
         raise InconsistentRecord(
@@ -132,6 +148,29 @@ class Person1PolicyAdapter(IdentityServiceAdapter, MembershipServiceAdapter):
             )
 
         return member
+
+    def get_membership(self, circle_id, user_id, connection=None):
+        """Return the user's membership in a circle as a MemberRecord, or None."""
+
+        record = membership_service.get_membership(
+            circle_id=circle_id,
+            user_id=user_id,
+            connection=connection,
+        )
+
+        if record is None:
+            return None
+
+        member = _to_member_record(record)
+
+        if member.circle_id != circle_id or member.user_id != user_id:
+            raise InconsistentRecord(
+                "Membership does not match the requested circle and user"
+            )
+
+        return member
+
+
 
     def get_circle_members(self, circle_id, connection=None):
         """Return all memberships in a circle without filtering their statuses."""

@@ -21,7 +21,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Any, Iterator, List, Optional
 
-from person5.models.policy_models import (
+from ..models.policy_models import (
     Action,
     PolicyAuditRecord,
     PolicyDecisionRecord,
@@ -35,7 +35,7 @@ from person5.models.policy_models import (
 )
 
 from ..services.policy_config_service import Policy, validate_policy
-from ..models.proof import ProofContextBinding, proof_digest
+from ..models.proof import ProofContextBinding, bound_proof_digest
 
 
 @contextmanager
@@ -48,9 +48,10 @@ def _read_connection(
         yield connection
         return
 
-    from app.database import get_connection # comes from Person 1's code
+    # Imported here to avoid a circular import (the policy service imports this module).
+    from ..services.eligibility_service import get_dependencies
 
-    owned = get_connection()
+    owned = get_dependencies().get_connection()
     try:
         yield owned
     finally:
@@ -328,6 +329,22 @@ def init_policy_tables(connection: sqlite3.Connection) -> None:
 
     missing_preliminary_columns = (
         required_preliminary_columns - prelim_columns
+    )
+
+    _add_column_if_missing(connection, "stored_proofs", "context_version", "INTEGER NOT NULL DEFAULT 0")
+    _add_column_if_missing(connection, "stored_proofs", "requester_id", "TEXT")
+    _add_column_if_missing(connection, "stored_proofs", "expected_sender_id", "TEXT")
+    _add_column_if_missing(connection, "stored_proofs", "expires_at", "TEXT")
+    _add_column_if_missing(connection, "stored_proofs", "credential_id", "TEXT")
+    _add_column_if_missing(connection, "stored_proofs", "credential_commitment", "TEXT")
+    _add_column_if_missing(connection, "stored_proofs", "commitment_version", "INTEGER")
+    _add_column_if_missing(connection, "stored_proofs", "credential_version", "INTEGER")
+
+    _add_column_if_missing(
+        connection, "stored_proofs", "context_digest", "TEXT"
+    )
+    _add_column_if_missing(
+        connection, "stored_proofs", "verifier_key_sha256", "TEXT"
     )
 
     stored_proof_columns = {
@@ -1241,7 +1258,10 @@ _STORED_PROOF_COLUMNS = (
     "verification_status, verification_mode, verified_at, "
     "circle_id, action, request_id, request_hash, member_id, "
     "device_id, challenge_id, challenge_commitment, policy_version, "
-    "response"
+    "response, context_version, requester_id, expected_sender_id, "
+    "expires_at, credential_id, credential_commitment, "
+    "commitment_version, credential_version, "
+    "context_digest, verifier_key_sha256"
 )
 
 
@@ -1259,7 +1279,7 @@ def _stored_proof_values(record: StoredProofRecord) -> tuple:
     if not isinstance(record.proof, str) or not record.proof:
         raise ValueError("proof must be a non-empty string")
 
-    expected_digest = proof_digest(record.proof)
+    expected_digest = bound_proof_digest(record.proof, record.context_binding)
 
     if record.proof_digest != expected_digest:
         raise ValueError(
@@ -1290,6 +1310,16 @@ def _stored_proof_values(record: StoredProofRecord) -> tuple:
         binding.challenge_commitment,
         binding.policy_version,
         binding.response,
+        binding.context_version,
+        binding.requester_id,
+        binding.expected_sender_id,
+        binding.expires_at,
+        binding.credential_id,
+        binding.credential_commitment,
+        binding.commitment_version,
+        binding.credential_version,
+        record.context_digest,
+        record.verifier_key_sha256,
     )
 
 
@@ -1305,6 +1335,14 @@ def _row_to_stored_proof(row) -> StoredProofRecord:
         challenge_commitment=row[15],
         policy_version=row[16],
         response=row[17],
+        context_version=row[18],
+        requester_id=row[19],
+        expected_sender_id=row[20],
+        expires_at=row[21],
+        credential_id=row[22],
+        credential_commitment=row[23],
+        commitment_version=row[24],
+        credential_version=row[25],
     )
 
     return StoredProofRecord(
@@ -1317,6 +1355,8 @@ def _row_to_stored_proof(row) -> StoredProofRecord:
         verification_mode=row[6],
         verified_at=_parse_required(row[7], "verified_at"),
         context_binding=binding,
+        context_digest=row[26],
+        verifier_key_sha256=row[27],
     )
 
 
@@ -1343,7 +1383,7 @@ def save_stored_proof(
     connection.execute(
         f"""
         INSERT INTO stored_proofs ({_STORED_PROOF_COLUMNS})
-        VALUES ({', '.join('?' * 18)})
+        VALUES ({', '.join('?' * len(values))})
         ON CONFLICT(submission_id) DO NOTHING
         """,
         values,

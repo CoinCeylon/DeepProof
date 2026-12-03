@@ -15,7 +15,7 @@ from person5.models.policy_models import Action, Reason
 from person5.services.policy_config_service import default_policy
 from person5.repositories.policy_repository import save_policy_snapshot
 
-from .fakes import CIRCLE, T0, mid
+from .fakes import CIRCLE, T0, mid, store_proof
 
 
 def _stage_one(env):
@@ -42,6 +42,7 @@ def _accepted_decision(env):
     assert stage_one.received_at is not None
 
     with env.transaction() as connection:
+        store_proof(env, stage_one, connection)
         stage_two = check_eligibility(
             CIRCLE,
             mid("dilini"),

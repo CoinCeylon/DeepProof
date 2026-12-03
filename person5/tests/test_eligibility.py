@@ -12,6 +12,7 @@ from person5.services.eligibility_service import (
     get_family_policy_version,
     get_request_policy_snapshot,
     record_accepted_policy_decision,
+    save_proof_record,
 )
 from person5.models.policy_models import Action, MembershipStatus, Reason
 from person5.services.policy_config_service import default_policy
@@ -27,6 +28,16 @@ def require_received_at(result):
     received_at = result.received_at
     assert received_at is not None
     return received_at
+
+def require_submission_id(result):
+    submission_id = result.submission_id
+    assert submission_id is not None
+    return submission_id
+
+def require_verification(result):
+    verification = result.verification
+    assert verification is not None
+    return verification
 
 def corroborate(env, user="dilini", **kwargs):
     kwargs.setdefault("received_at", env.clock())
@@ -238,7 +249,7 @@ def test_stage_two_reuses_stage_one_verification(env):
     with env.transaction() as connection:
         stage_two = corroborate(
             env,
-            verified_proof=stage_one.verification,
+            verified_proof=require_verification(stage_one),
             received_at=require_received_at(stage_one),
             connection=connection,
             require_preverified_proof=True,
@@ -256,7 +267,7 @@ def test_stage_two_rechecks_membership(env):
     with env.transaction() as connection:
         stage_two = corroborate(
             env,
-            verified_proof=stage_one.verification,
+            verified_proof=require_verification(stage_one),
             received_at=require_received_at(stage_one),
             connection=connection,
             require_preverified_proof=True,
@@ -273,7 +284,7 @@ def test_stage_two_rechecks_device_trust(env):
     with env.transaction() as connection:
         stage_two = corroborate(
             env,
-            verified_proof=stage_one.verification,
+            verified_proof=require_verification(stage_one),
             received_at=require_received_at(stage_one),
             connection=connection,
             require_preverified_proof=True,
@@ -292,7 +303,7 @@ def test_stage_two_rechecks_duplicate_corroboration(env):
     with env.transaction() as connection:
         stage_two = corroborate(
             env,
-            verified_proof=stage_one.verification,
+            verified_proof=require_verification(stage_one),
             received_at=require_received_at(stage_one),
             connection=connection,
             require_preverified_proof=True,
@@ -319,7 +330,7 @@ def test_stage_two_rechecks_accepted_sender_decision(env):
     with env.transaction() as connection:
         stage_two = corroborate(
             env,
-            verified_proof=stage_one.verification,
+            verified_proof=require_verification(stage_one),
             received_at=require_received_at(stage_one),
             connection=connection,
             require_preverified_proof=True,
@@ -336,7 +347,7 @@ def test_stage_two_rejects_stale_verification(env):
     with env.transaction() as connection:
         stage_two = corroborate(
             env,
-            verified_proof=stage_one.verification,
+            verified_proof=require_verification(stage_one),
             received_at=require_received_at(stage_one),
             connection=connection,
             require_preverified_proof=True,
@@ -417,14 +428,25 @@ def test_accepted_decision_is_persisted_in_caller_transaction(env):
     move_clock(env, 6)
     stage_one = corroborate(env)
 
+    assert stage_one.eligible
+
     with env.transaction() as connection:
+        save_proof_record(
+            submission_id=require_submission_id(stage_one),
+            received_at=require_received_at(stage_one),
+            proof=env.proof,
+            verification=require_verification(stage_one),
+            connection=connection,
+        )
+
         result = corroborate(
             env,
-            verified_proof=stage_one.verification,
+            verified_proof=require_verification(stage_one),
             received_at=require_received_at(stage_one),
             connection=connection,
             require_preverified_proof=True,
         )
+
         record = record_accepted_policy_decision(
             connection=connection,
             result=result,
@@ -438,6 +460,7 @@ def test_accepted_decision_is_persisted_in_caller_transaction(env):
             "SELECT COUNT(*) FROM policy_decisions WHERE policy_decision_id=?",
             (record.policy_decision_id,),
         ).fetchone()[0]
+
         assert row == 1
     finally:
         connection.close()

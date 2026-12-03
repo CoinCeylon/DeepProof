@@ -1,5 +1,5 @@
-
 import sqlite3
+from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -458,3 +458,85 @@ def test_user_without_devices_is_not_trusted(
         "unknown_user",
         person1_clock.now(),
     ) is False
+
+
+def test_full_two_stage_flow_on_the_shared_database(person1_eligibility_env):
+    env = person1_eligibility_env
+    person1_clock.advance_time(360)
+
+    sub = "sub_00000000-0000-4000-8000-0000000000d1"
+
+    # Stage 1: Verify the submitted Midnight proof.
+    s1 = eligibility.check_eligibility(
+        CIRCLE,
+        "member_perera_dilini",
+        Action.CORROBORATE,
+        request_id="req_1",
+        device_id="device_dilini_01",
+        proof=env.proof,
+        response="SUPPORTS_REQUEST",
+        submission_id=sub,
+        received_at=person1_clock.now(),
+    )
+
+    assert s1.eligible
+
+    # Narrow optional fields before passing them to service functions.
+    assert s1.received_at is not None
+    assert s1.verification is not None
+
+    stage_one_received_at = s1.received_at
+    stage_one_verification = s1.verification
+
+    # Persist the verified proof.
+    eligibility.save_proof_record(
+        submission_id=sub,
+        received_at=stage_one_received_at,
+        proof=env.proof,
+        verification=stage_one_verification,
+    )
+
+    # Stage 2: Recheck eligibility and accept the corroboration
+    # within the shared database transaction.
+    with database.transaction() as conn:
+        s2 = eligibility.check_eligibility(
+            CIRCLE,
+            "member_perera_dilini",
+            Action.CORROBORATE,
+            request_id="req_1",
+            device_id="device_dilini_01",
+            proof=env.proof,
+            response="SUPPORTS_REQUEST",
+            submission_id=sub,
+            verified_proof=stage_one_verification,
+            require_preverified_proof=True,
+            received_at=stage_one_received_at,
+            connection=conn,
+        )
+
+        assert s2.eligible
+
+        assert s2.received_at is not None
+
+        record = eligibility.record_accepted_policy_decision(
+            connection=conn,
+            result=s2,
+            received_at=stage_one_received_at,
+            accepted_at=person1_clock.now(),
+        )
+
+    # Database timestamps are stored at whole-second precision.
+    stored_record = eligibility.get_policy_decision(
+        record.policy_decision_id
+    )
+
+    assert stored_record is not None
+
+    expected_record = replace(
+        record,
+        evaluated_at=record.evaluated_at.replace(microsecond=0),
+        received_at=record.received_at.replace(microsecond=0),
+        accepted_at=record.accepted_at.replace(microsecond=0),
+    )
+
+    assert stored_record == expected_record
