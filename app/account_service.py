@@ -352,6 +352,67 @@ def login_account(*, email, password):
         }
 
 
+def _validate_session_device(connection, token_hash, user_id):
+    """Reject unavailable or inconsistent bound devices."""
+
+    binding = connection.execute(
+        """
+        SELECT
+            b.device_id AS bound_device_id,
+            a.device_id AS registered_device_id,
+            d.id AS existing_device_id,
+            d.owner_id,
+            d.trust_status,
+            d.compromised_at,
+            c.device_id AS recognition_device_id,
+            c.revoked_at
+
+        FROM account_session_devices AS b
+
+        LEFT JOIN account_devices AS a
+            ON a.device_id = b.device_id
+
+        LEFT JOIN devices AS d
+            ON d.id = b.device_id
+
+        LEFT JOIN account_device_credentials AS c
+            ON c.device_id = b.device_id
+
+        WHERE b.token_hash = ?
+        """,
+        (token_hash,),
+    ).fetchone()
+
+    if binding is None:
+        return
+
+    if (
+        binding["registered_device_id"] is None
+        or binding["existing_device_id"] is None
+        or binding["owner_id"] != user_id
+    ):
+        raise AccountError(
+            "DEVICE_BINDING_INVALID",
+            "Invalid device association.",
+            403,
+        )
+
+    if (
+        binding["recognition_device_id"] is None
+        or binding["revoked_at"] is not None
+        or binding["trust_status"] not in (
+            "active",
+            "suspended",
+        )
+        or binding["compromised_at"] is not None
+    ):
+        raise AccountError(
+            "DEVICE_UNAVAILABLE",
+            "This device cannot be used.",
+            403,
+        )
+
+
 def _session_account(connection, token):
     digest = _token_hash(token)
 
@@ -377,6 +438,12 @@ def _session_account(connection, token):
             "Session missing, expired or revoked.",
             401,
         )
+
+    _validate_session_device(
+        connection,
+        digest,
+        row["user_id"],
+    )
 
     return row
 

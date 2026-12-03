@@ -763,3 +763,430 @@ def test_http_circle_api_refuses_demo_mode(circle_env, monkeypatch):
     assert response.status_code == 503
 
     assert error_code(response) == "ACCOUNT_MODE_UNAVAILABLE"
+
+
+def test_http_same_second_circle_creation(client):
+    http, advance = client
+
+    device = new_device(
+        http,
+        "same-second-creator@example.test",
+    )
+
+    token = device["accessToken"]
+
+    response = http.post(
+        "/api/circles",
+        headers=headers(token),
+        json={
+            "circleName": "Synthetic Timing Circle",
+        },
+    )
+
+    assert response.status_code == 409
+
+    assert error_code(response) == (
+        "TRUST_EVENT_TIME_CONFLICT"
+    )
+
+    current = status(http, device)
+
+    assert current["state"] == "CIRCLE_REQUIRED"
+    assert current["circle"] is None
+    assert current["membership"] is None
+    assert current["verificationAccessGranted"] is False
+
+    from contextlib import closing
+
+    with closing(database.get_connection()) as conn:
+        for table in (
+            "circles",
+            "circle_members",
+            "circle_device_trust",
+            "circle_device_trust_history",
+        ):
+            assert conn.execute(
+                f"SELECT COUNT(*) FROM {table}"
+            ).fetchone()[0] == 0
+
+    result = create_circle(
+        http,
+        advance,
+        device,
+    )
+
+    assert result["membership"]["status"] == "ACTIVE"
+
+    assert status(
+        http,
+        device,
+    )["state"] == "VERIFICATION_READY"
+
+
+def test_http_same_second_device_approval(application_env):
+    http, advance, admin, result, applicant, _, _ = (
+        application_env
+    )
+
+    circle_id = result["circle"]["circleId"]
+    device_id = applicant["deviceId"]
+
+    assert decide_application(
+        application_env
+    ).status_code == 200
+
+    advance()
+
+    pending = http.post(
+        f"/api/circles/{circle_id}/devices/approval-request",
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert pending.status_code == 200
+
+    payload = {
+        "decision": "APPROVE",
+        "expectedUpdatedAt": pending.json()["updatedAt"],
+    }
+
+    endpoint = (
+        f"/api/circles/{circle_id}/devices/"
+        f"{device_id}/approval-decision"
+    )
+
+    conflict = http.post(
+        endpoint,
+        headers=headers(admin["accessToken"]),
+        json=payload,
+    )
+
+    assert conflict.status_code == 409
+
+    assert error_code(conflict) == (
+        "TRUST_EVENT_TIME_CONFLICT"
+    )
+
+    current = status(http, applicant)
+
+    assert current["state"] == "DEVICE_APPROVAL_PENDING"
+    assert current["verificationAccessGranted"] is False
+
+    advance()
+
+    approved = http.post(
+        endpoint,
+        headers=headers(admin["accessToken"]),
+        json=payload,
+    )
+
+    assert approved.status_code == 200
+
+    assert status(
+        http,
+        applicant,
+    )["state"] == "VERIFICATION_READY"
+
+
+def test_http_same_second_compromise_report(client):
+    http, advance = client
+
+    device = new_device(
+        http,
+        "same-second-compromise@example.test",
+    )
+
+    token = device["accessToken"]
+
+    endpoint = (
+        f"/api/account/devices/"
+        f"{device['deviceId']}/compromise"
+    )
+
+    conflict = http.post(
+        endpoint,
+        headers=headers(token),
+    )
+
+    assert conflict.status_code == 409
+
+    assert error_code(conflict) == (
+        "TRUST_EVENT_TIME_CONFLICT"
+    )
+
+    current = status(http, device)
+
+    assert current["identity"]["deviceStatus"] == "SUSPENDED"
+    assert current["verificationAccessGranted"] is False
+
+    advance()
+
+    reported = http.post(
+        endpoint,
+        headers=headers(token),
+    )
+
+    assert reported.status_code == 200
+
+    assert reported.json()["device"]["status"] == (
+        "COMPROMISED"
+    )
+
+    assert reported.json()["sessionInvalidated"] is True
+
+    refused = http.get(
+        "/api/account/onboarding-status",
+        headers=headers(token),
+    )
+
+    assert refused.status_code == 401
+
+    assert error_code(refused) == "UNAUTHENTICATED"
+
+
+def test_http_same_second_device_approval_retry(
+    application_env,
+):
+    http, advance, admin, result, applicant, _, _ = (
+        application_env
+    )
+
+    circle_id = result["circle"]["circleId"]
+    device_id = applicant["deviceId"]
+
+    assert decide_application(
+        application_env
+    ).status_code == 200
+
+    advance()
+
+    request_endpoint = (
+        f"/api/circles/{circle_id}/devices/approval-request"
+    )
+
+    pending = http.post(
+        request_endpoint,
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert pending.status_code == 200
+
+    advance()
+
+    rejected = http.post(
+        f"/api/circles/{circle_id}/devices/"
+        f"{device_id}/approval-decision",
+        headers=headers(admin["accessToken"]),
+        json={
+            "decision": "REJECT",
+            "expectedUpdatedAt": pending.json()["updatedAt"],
+        },
+    )
+
+    assert rejected.status_code == 200
+
+    conflict = http.post(
+        request_endpoint,
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert conflict.status_code == 409
+
+    assert error_code(conflict) == (
+        "TRUST_EVENT_TIME_CONFLICT"
+    )
+
+    assert status(
+        http,
+        applicant,
+    )["state"] == "DEVICE_APPROVAL_REJECTED"
+
+    advance()
+
+    retried = http.post(
+        request_endpoint,
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert retried.status_code == 200
+
+    assert retried.json()["status"] == "PENDING_APPROVAL"
+
+    assert status(
+        http,
+        applicant,
+    )["state"] == "DEVICE_APPROVAL_PENDING"
+
+
+def test_new_circle_credential_compatibility(circle_env):
+    from app import credential_registry as registry
+
+    from app.credential_commitment import (
+        calculate_credential_commitment,
+    )
+
+    http, advance, admin, result = circle_env
+
+    member_id = result["membership"]["memberId"]
+
+    assert member_id.startswith("member_")
+
+    assert status(
+        http,
+        admin,
+    )["verificationAccessGranted"] is True
+
+    assert registry.get_member_credential(
+        member_id
+    ) is None
+
+    advance()
+
+    secret = bytes(range(32))
+
+    credential = registry.issue_credential_v1(
+        member_id=member_id,
+        secret=secret,
+        expires_at=clock.now() + timedelta(days=30),
+    )
+
+    assert credential["memberId"] == member_id
+    assert credential["status"] == "ACTIVE"
+
+    expected = calculate_credential_commitment(
+        member_id=member_id,
+        credential_id=credential["credentialId"],
+        secret=secret,
+    )
+
+    assert credential["credentialCommitment"] == expected
+
+    stored = registry.get_member_credential(
+        member_id
+    )
+
+    assert stored == credential
+
+    assert "secret" not in stored
+    assert "privateWitness" not in stored
+
+
+def test_approved_member_credential_compatibility(application_env):
+    from app import credential_registry as registry
+
+    http, advance, admin, result, applicant, _, _ = (
+        application_env
+    )
+
+    circle_id = result["circle"]["circleId"]
+    device_id = applicant["deviceId"]
+
+    approved = decide_application(
+        application_env
+    )
+
+    assert approved.status_code == 200
+
+    member_id = approved.json()["membership"]["memberId"]
+
+    assert registry.get_member_credential(
+        member_id
+    ) is None
+
+    assert status(
+        http,
+        applicant,
+    )["verificationAccessGranted"] is False
+
+    advance()
+
+    pending = http.post(
+        f"/api/circles/{circle_id}/devices/approval-request",
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert pending.status_code == 200
+
+    advance()
+
+    trusted = http.post(
+        f"/api/circles/{circle_id}/devices/"
+        f"{device_id}/approval-decision",
+        headers=headers(admin["accessToken"]),
+        json={
+            "decision": "APPROVE",
+            "expectedUpdatedAt": pending.json()["updatedAt"],
+        },
+    )
+
+    assert trusted.status_code == 200
+
+    assert status(
+        http,
+        applicant,
+    )["verificationAccessGranted"] is True
+
+    advance()
+
+    credential = registry.issue_credential_v1(
+        member_id=member_id,
+        secret=bytes(range(32)),
+        expires_at=clock.now() + timedelta(days=30),
+    )
+
+    assert credential["memberId"] == member_id
+
+    assert registry.get_member_credential(
+        member_id
+    ) == credential
+
+    assert registry.get_member_credential(
+        result["membership"]["memberId"]
+    ) is None
+
+
+def test_account_credential_transaction_rollback(circle_env):
+    from app import credential_registry as registry
+
+    http, advance, admin, result = circle_env
+
+    member_id = result["membership"]["memberId"]
+
+    advance()
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic provisioning rollback",
+    ):
+        with database.transaction() as conn:
+            credential = registry.issue_credential_v1(
+                member_id=member_id,
+                secret=bytes(range(32)),
+                expires_at=clock.now() + timedelta(days=30),
+                connection=conn,
+            )
+
+            assert credential["memberId"] == member_id
+
+            raise RuntimeError(
+                "Synthetic provisioning rollback"
+            )
+
+    assert registry.get_member_credential(
+        member_id
+    ) is None
+
+
+def test_account_credential_issuance_is_internal(client):
+    http, _ = client
+
+    response = http.get("/openapi.json")
+
+    assert response.status_code == 200
+
+    paths = response.json()["paths"]
+
+    assert not any(
+        "credential" in path.lower()
+        or "witness" in path.lower()
+        for path in paths
+    )
