@@ -147,7 +147,16 @@ def test_login_and_session(account_db):
         session["accessToken"]
     )
 
-    assert identity == account
+    expected_identity = {
+        **account,
+        "memberId": None,
+        "membershipStatus": None,
+        "deviceStatus": None,
+        "circleTrustStatus": None,
+        "verificationAccessGranted": False,
+    }
+
+    assert identity == expected_identity
     assert "accessToken" not in identity
 
 

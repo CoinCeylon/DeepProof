@@ -12,6 +12,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app import account_service as accounts
+from app import circle_device_trust
+from app import device_registry
+from app import membership_service
 from app.auth_rate_limit import AuthRateLimiter
 
 
@@ -100,7 +103,13 @@ def _account_endpoint(function):
                 headers={"Cache-Control": "no-store"},
             ) from None
 
-        except (sqlite3.Error, Argon2Error):
+        except (
+            sqlite3.Error,
+            Argon2Error,
+            circle_device_trust.CircleDeviceTrustError,
+            device_registry.DeviceRegistryError,
+            membership_service.MembershipError,
+        ):
             raise HTTPException(
                 status_code=503,
                 detail={

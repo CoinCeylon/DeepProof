@@ -384,10 +384,22 @@ def _session_account(connection, token):
 def get_account_session(token):
     _require_account_mode()
 
+    from app import account_identity_service
+
     with closing(database.get_connection()) as conn:
-        return _account_record(
-            _session_account(conn, token)
+        conn.execute("BEGIN")
+
+        account = _session_account(conn, token)
+
+        identity = account_identity_service.resolve_account_identity(
+            token=token,
+            connection=conn,
         )
+
+        return {
+            **_account_record(account),
+            **identity,
+        }
 
 
 def logout_account(token):
