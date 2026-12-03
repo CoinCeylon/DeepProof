@@ -1884,3 +1884,12 @@ def test_extended_workflow_cardano_unavailable(
     assert result["cardanoCommitmentValid"] is None
 
     assert len(requests) == 1
+
+
+# Authentication configuration for mocked Cardano service tests.
+@pytest.fixture(autouse=True)
+def configure_mock_cardano_authentication(monkeypatch):
+    monkeypatch.setenv(
+        "DEEPPROOF_CARDANO_SERVICE_TOKEN",
+        "DeepProof_Mock_Test_Token_0123456789",
+    )

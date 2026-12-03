@@ -172,7 +172,7 @@ def test_configurable_base_url(
         )
 
     client = CardanoVerificationClient(
-        base_url="http://cardano.test:4000/",
+        base_url="https://cardano.test:4000/",
         transport=httpx.MockTransport(handler),
     )
 
@@ -435,3 +435,34 @@ def test_cardano_response_commitment_mismatch(
         asyncio.run(
             client.verify_commitment(receipt_envelope)
         )
+
+
+# Authentication configuration for mocked Cardano service tests.
+@pytest.fixture(autouse=True)
+def configure_mock_cardano_authentication(monkeypatch):
+    monkeypatch.setenv(
+        "DEEPPROOF_CARDANO_SERVICE_TOKEN",
+        "DeepProof_Mock_Test_Token_0123456789",
+    )
+
+
+@pytest.mark.parametrize("url", ["http://remote.example", "https://user:password@remote.example", "ftp://localhost"])
+def test_unsafe_cardano_url_refused(url):
+    with pytest.raises(ValueError, match="Unsafe Cardano service URL"):
+        CardanoVerificationClient(base_url=url)
+
+
+def test_missing_cardano_token_fails_before_transport(monkeypatch, receipt_envelope):
+    monkeypatch.delenv("DEEPPROOF_CARDANO_SERVICE_TOKEN", raising=False)
+    def handler(request):
+        pytest.fail("Transport must not be called")
+    client = CardanoVerificationClient(transport=httpx.MockTransport(handler))
+    with pytest.raises(CardanoServiceUnavailable):
+        asyncio.run(client.verify_commitment(receipt_envelope))
+
+
+def test_cardano_bearer_header(receipt_envelope, cardano_response):
+    def handler(request):
+        assert request.headers["Authorization"] == "Bearer DeepProof_Mock_Test_Token_0123456789"
+        return httpx.Response(200, json=cardano_response)
+    asyncio.run(CardanoVerificationClient(transport=httpx.MockTransport(handler)).verify_commitment(receipt_envelope))

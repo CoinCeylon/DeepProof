@@ -94,7 +94,13 @@ CANCELLATION_SUCCESS_REASON = (
 )
 
 CANCELLATION_ORDINARY_REFUSAL_REASONS: frozenset[str] = (
-    frozenset()
+    frozenset({
+        "NOT_A_MEMBER",
+        "WRONG_CIRCLE",
+        "MEMBER_NOT_ACTIVE",
+        "DEVICE_NOT_TRUSTED",
+        "CANCELLATION_NOT_ALLOWED",
+    })
 )
 
 
