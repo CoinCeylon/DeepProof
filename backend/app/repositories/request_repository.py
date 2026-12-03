@@ -19,6 +19,7 @@ from typing import Any
 from backend.app.models.request import (
     LockedRequest,
     StoredRequest,
+    RequestCancellation,
 )
 
 from backend.app.services.request_locking_service import (
@@ -38,6 +39,8 @@ class RequestIntegrityError(ValueError):
 class RequestRepositoryConfigurationError(RuntimeError):
     """Raised when no read connection is available."""
 
+class CancellationIntegrityError(ValueError):
+    """Raised when cancellation metadata binding fails."""
 
 # --------------------------------------------------
 # 2. Database connection configuration
@@ -114,6 +117,16 @@ IMMUTABLE_REQUEST_COLUMNS = (
     "requestHash",
 )
 
+# --------------------------------------------------
+# 3.1 Cancellation metadata field mapping
+# --------------------------------------------------
+
+CANCELLATION_COLUMNS = (
+    "requestId",
+    "cancelledAt",
+    "cancelledBy",
+    "cancellationPolicyDecisionId",
+)
 
 # --------------------------------------------------
 # 4. Request table schema
@@ -192,6 +205,38 @@ CREATE TABLE IF NOT EXISTS requests (
         ),
 
     earlyCorroborationRequestedAt TEXT
+
+) STRICT
+"""
+
+# --------------------------------------------------
+# 4.1 Cancellation metadata table
+# --------------------------------------------------
+
+CREATE_REQUEST_CANCELLATIONS_TABLE = """
+CREATE TABLE IF NOT EXISTS request_cancellations (
+
+    requestId TEXT PRIMARY KEY NOT NULL,
+
+    cancelledAt TEXT NOT NULL
+        CHECK (
+            length(cancelledAt) = 20
+            AND cancelledAt GLOB
+                '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z'
+        ),
+
+    cancelledBy TEXT NOT NULL
+        CHECK (length(trim(cancelledBy)) > 0),
+
+    cancellationPolicyDecisionId TEXT NOT NULL UNIQUE
+        CHECK (
+            length(trim(cancellationPolicyDecisionId)) > 0
+        ),
+
+    FOREIGN KEY (requestId)
+        REFERENCES requests (requestId)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT
 
 ) STRICT
 """
@@ -293,6 +338,100 @@ BEGIN
 END
 """
 
+# --------------------------------------------------
+# 6.1 Cancellation metadata protection
+# --------------------------------------------------
+
+CREATE_CANCELLATION_UPDATE_TRIGGER = """
+CREATE TRIGGER IF NOT EXISTS
+    prevent_cancellation_update
+
+BEFORE UPDATE ON request_cancellations
+
+FOR EACH ROW
+
+BEGIN
+
+    SELECT RAISE(
+        ABORT,
+        'Cancellation metadata cannot be modified.'
+    );
+
+END
+"""
+
+
+CREATE_CANCELLATION_DELETE_TRIGGER = """
+CREATE TRIGGER IF NOT EXISTS
+    prevent_cancellation_delete
+
+BEFORE DELETE ON request_cancellations
+
+FOR EACH ROW
+
+BEGIN
+
+    SELECT RAISE(
+        ABORT,
+        'Cancellation metadata cannot be deleted.'
+    );
+
+END
+"""
+
+
+CREATE_CANCELLATION_REPLACEMENT_TRIGGER = """
+CREATE TRIGGER IF NOT EXISTS
+    prevent_cancellation_replacement
+
+BEFORE INSERT ON request_cancellations
+
+FOR EACH ROW
+
+WHEN EXISTS (
+    SELECT 1
+    FROM request_cancellations
+    WHERE requestId = NEW.requestId
+       OR cancellationPolicyDecisionId =
+          NEW.cancellationPolicyDecisionId
+)
+
+BEGIN
+
+    SELECT RAISE(
+        ABORT,
+        'Cancellation metadata already exists.'
+    );
+
+END
+"""
+
+
+CREATE_CANCELLATION_BINDING_TRIGGER = """
+CREATE TRIGGER IF NOT EXISTS
+    enforce_cancellation_request_binding
+
+BEFORE INSERT ON request_cancellations
+
+FOR EACH ROW
+
+WHEN NOT EXISTS (
+    SELECT 1
+    FROM requests
+    WHERE requestId = NEW.requestId
+      AND requesterId = NEW.cancelledBy
+      AND createdAt <= NEW.cancelledAt
+)
+
+BEGIN
+
+    SELECT RAISE(
+        ABORT,
+        'Invalid cancellation request binding.'
+    );
+
+END
+"""
 
 # --------------------------------------------------
 # 7. Initialise request persistence
@@ -302,8 +441,9 @@ def initialize_request_tables(
     connection: sqlite3.Connection,
 ) -> None:
     """
-    Create request storage, indexes and protection
-    triggers using the supplied connection.
+    Create request storage, cancellation metadata,
+    indexes and protection triggers using the
+    supplied connection.
 
     The caller owns the transaction.
     """
@@ -316,12 +456,16 @@ def initialize_request_tables(
         CREATE_IMMUTABILITY_TRIGGER,
         CREATE_REQUEST_DELETE_TRIGGER,
         CREATE_REQUEST_REPLACEMENT_TRIGGER,
+        CREATE_REQUEST_CANCELLATIONS_TABLE,
+        CREATE_CANCELLATION_UPDATE_TRIGGER,
+        CREATE_CANCELLATION_DELETE_TRIGGER,
+        CREATE_CANCELLATION_REPLACEMENT_TRIGGER,
+        CREATE_CANCELLATION_BINDING_TRIGGER,
     )
 
     for statement in statements:
 
         connection.execute(statement)
-
 
 # --------------------------------------------------
 # 8. Convert locked request to stored request
@@ -569,3 +713,309 @@ def update_request_status(*, request_id: str, status: str,
         (status, request_id, old),
     )
     return cursor.rowcount == 1
+
+# --------------------------------------------------
+# 13. Cancellation metadata binding validation
+# --------------------------------------------------
+
+def validate_cancellation_request_binding(
+    cancellation: RequestCancellation,
+    *,
+    connection: sqlite3.Connection,
+) -> None:
+
+    request = get_request(
+        cancellation.requestId,
+        connection=connection,
+    )
+
+    if request is None:
+
+        raise CancellationIntegrityError(
+            "Associated request does not exist."
+        )
+
+    if cancellation.cancelledBy != request["requesterId"]:
+
+        raise CancellationIntegrityError(
+            "Cancellation requester binding mismatch."
+        )
+
+    if cancellation.cancelledAt < request["createdAt"]:
+
+        raise CancellationIntegrityError(
+            "Cancellation timestamp precedes request creation."
+        )
+
+  # --------------------------------------------------
+# 14. Insert cancellation metadata
+# --------------------------------------------------
+
+def insert_request_cancellation(
+    cancellation: RequestCancellation,
+    *,
+    connection: sqlite3.Connection,
+) -> RequestCancellation:
+    """
+    Persist validated cancellation metadata.
+
+    The caller owns the transaction.
+
+    Policy eligibility and lifecycle checks must
+    be performed by the cancellation workflow.
+    """
+
+    if not connection.in_transaction:
+
+        raise RuntimeError(
+            "An active caller transaction is required."
+        )
+
+    if not isinstance(
+        cancellation,
+        RequestCancellation,
+    ):
+
+        raise TypeError(
+            "A RequestCancellation model is required."
+        )
+
+    validated = RequestCancellation.model_validate(
+        cancellation.model_dump(mode="python")
+    )
+
+    validate_cancellation_request_binding(
+        validated,
+        connection=connection,
+    )
+
+    payload = validated.model_dump(
+        mode="python"
+    )
+
+    columns = ", ".join(
+        f'"{column}"'
+        for column in CANCELLATION_COLUMNS
+    )
+
+    placeholders = ", ".join(
+        "?" for _ in CANCELLATION_COLUMNS
+    )
+
+    values = tuple(
+        payload[column]
+        for column in CANCELLATION_COLUMNS
+    )
+
+    connection.execute(
+        f"""
+        INSERT INTO request_cancellations ({columns})
+        VALUES ({placeholders})
+        """,
+        values,
+    )
+
+    return validated
+ # --------------------------------------------------
+# 15. Internal cancellation metadata retrieval
+# --------------------------------------------------
+
+def _get_cancellation_with_connection(
+    request_id: str,
+    connection: sqlite3.Connection,
+) -> dict[str, Any] | None:
+
+    columns = ", ".join(
+        f'"{column}"'
+        for column in CANCELLATION_COLUMNS
+    )
+
+    cursor = connection.execute(
+        f"""
+        SELECT {columns}
+        FROM request_cancellations
+        WHERE requestId = ?
+        """,
+        (request_id,),
+    )
+
+    try:
+
+        row = cursor.fetchone()
+
+    finally:
+
+        cursor.close()
+
+    if row is None:
+
+        return None
+
+    payload = dict(
+        zip(
+            CANCELLATION_COLUMNS,
+            row,
+            strict=True,
+        )
+    )
+
+    cancellation = RequestCancellation.model_validate(
+        payload
+    )
+
+    validate_cancellation_request_binding(
+        cancellation,
+        connection=connection,
+    )
+
+    return cancellation.model_dump(
+        mode="python"
+    )
+   # --------------------------------------------------
+# 16. Public cancellation metadata retrieval
+# --------------------------------------------------
+
+def get_request_cancellation(
+    request_id: str,
+    connection: sqlite3.Connection | None = None,
+) -> dict[str, Any] | None:
+    """
+    Retrieve immutable cancellation metadata.
+
+    None means no cancellation metadata exists.
+
+    Validation, integrity and database failures
+    are propagated to the caller.
+
+    Supplied connections remain caller-owned.
+    """
+
+    if (
+        not isinstance(request_id, str)
+        or not request_id.strip()
+    ):
+
+        raise ValueError(
+            "A valid request ID is required."
+        )
+
+    if connection is not None:
+
+        return _get_cancellation_with_connection(
+            request_id,
+            connection,
+        )
+
+    if _read_connection_factory is None:
+
+        raise RequestRepositoryConfigurationError(
+            "Request repository read connection "
+            "factory has not been configured."
+        )
+
+    with closing(
+        _read_connection_factory()
+    ) as owned_connection:
+
+        return _get_cancellation_with_connection(
+            request_id,
+            owned_connection,
+        )
+# --------------------------------------------------
+# 17. Internal request cancellation transition
+# --------------------------------------------------
+
+def _cancel_request(
+    *,
+    request_id: str,
+    cancelled_at: str,
+    connection: sqlite3.Connection,
+) -> bool:
+    """
+    Transition a delivered request to cancelled.
+
+    This internal persistence operation must only
+    be called by the atomic cancellation workflow.
+
+    The associated challenge must already have
+    been transitioned to cancelled within the
+    same caller-managed transaction.
+
+    Authoritative policy and evidence checks are
+    the responsibility of the cancellation service.
+    """
+
+    from backend.app.repositories.challenge_repository import (
+        get_challenge_for_request,
+    )
+
+    if not connection.in_transaction:
+
+        raise RuntimeError(
+            "An active caller transaction is required."
+        )
+
+    request = get_request(
+        request_id,
+        connection=connection,
+    )
+
+    if request is None:
+
+        return False
+
+    if request["status"] != "delivered":
+
+        return False
+
+    challenge = get_challenge_for_request(
+        request_id,
+        connection=connection,
+    )
+
+    if challenge is None:
+
+        return False
+
+    if challenge["state"] != "cancelled":
+
+        return False
+
+    metadata = get_request_cancellation(
+        request_id,
+        connection=connection,
+    )
+
+    if metadata is None:
+
+        return False
+
+    if metadata["cancelledAt"] != cancelled_at:
+
+        return False
+
+    if not (
+        challenge["issuedAt"]
+        <= cancelled_at
+        < challenge["expiresAt"]
+    ):
+
+        return False
+
+    cursor = connection.execute(
+        """
+        UPDATE requests
+        SET status = 'cancelled'
+        WHERE requestId = ?
+          AND status = 'delivered'
+        """,
+        (request_id,),
+    )
+
+    try:
+
+        return cursor.rowcount == 1
+
+    finally:
+
+        cursor.close()

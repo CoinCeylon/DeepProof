@@ -84,6 +84,8 @@ def has_accepted_direct_decision(
     connection: sqlite3.Connection,
 ) -> bool:
 
+    require_transaction(connection)
+
     if _accepted_decision_lookup is None:
 
         raise LifecycleDependencyError(
@@ -151,6 +153,24 @@ def load_lifecycle_context(
         raise LifecycleIntegrityError(
             "Associated challenge is missing."
         )
+
+    binding_fields = (
+        ("requestId", "requestId"),
+        ("requestHash", "requestHash"),
+        ("requesterId", "requesterId"),
+        ("expectedSenderId", "expectedSenderId"),
+        ("createdAt", "issuedAt"),
+    )
+
+    for request_field, challenge_field in binding_fields:
+        if (
+            request_field not in request
+            or challenge_field not in challenge
+            or request[request_field] != challenge[challenge_field]
+        ):
+            raise LifecycleIntegrityError(
+                "Request and challenge binding mismatch."
+            )
 
     return request, challenge
 
@@ -230,11 +250,18 @@ def calculate_effective_unlock_at(
 # 6. Validate lifecycle consistency
 # --------------------------------------------------
 
+
 def validate_lifecycle_consistency(
     request: dict[str, Any],
     challenge: dict[str, Any],
     accepted_direct_decision: bool,
 ) -> None:
+
+    if type(accepted_direct_decision) is not bool:
+
+        raise LifecycleDependencyError(
+            "Accepted decision state must be boolean."
+        )
 
     valid_pairs = {
         ("created", "issued"),
@@ -242,6 +269,7 @@ def validate_lifecycle_consistency(
         ("confirmed", "used"),
         ("rejected", "used"),
         ("expired", "expired"),
+        ("cancelled", "cancelled"),
     }
 
     pair = (
@@ -267,6 +295,7 @@ def validate_lifecycle_consistency(
             "Accepted decision and lifecycle "
             "states are inconsistent."
         )
+
 
 
 # --------------------------------------------------

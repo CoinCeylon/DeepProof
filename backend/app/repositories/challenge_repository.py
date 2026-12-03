@@ -18,6 +18,7 @@ from backend.app.models.challenge import Challenge
 
 from backend.app.repositories.request_repository import (
     get_request,
+    get_request_cancellation,
 )
 
 
@@ -123,9 +124,11 @@ CREATE TABLE IF NOT EXISTS challenges (
             state IN (
                 'issued',
                 'used',
-                'expired'
+                'expired',
+                'cancelled'
             )
         ),
+
 
     CHECK (requesterId <> expectedSenderId),
 
@@ -253,7 +256,7 @@ WHEN NEW.state IS NOT OLD.state
 
 AND NOT (
     OLD.state = 'issued'
-    AND NEW.state IN ('used', 'expired')
+    AND NEW.state IN ('used', 'expired', 'cancelled')
 )
 
 BEGIN
@@ -675,3 +678,97 @@ def expire_challenge(*, challenge_id: str,
                      connection: sqlite3.Connection) -> bool:
     return _transition_challenge(challenge_id=challenge_id, target='expired',
                                  connection=connection)
+
+# --------------------------------------------------
+# 16. Internal challenge cancellation transition
+# --------------------------------------------------
+
+def _cancel_challenge(
+    *,
+    challenge_id: str,
+    cancelled_at: str,
+    connection: sqlite3.Connection,
+) -> bool:
+    """
+    Transition an issued challenge to cancelled.
+
+    This internal persistence operation must only
+    be called by the atomic cancellation workflow.
+
+    The caller owns the transaction and is responsible
+    for authoritative policy and evidence checks.
+
+    No commit, rollback or connection closure is
+    performed by this function.
+    """
+
+    if not connection.in_transaction:
+
+        raise RuntimeError(
+            "An active caller transaction is required."
+        )
+
+    challenge = get_challenge(
+        challenge_id,
+        connection=connection,
+    )
+
+    if challenge is None:
+
+        return False
+
+    if challenge["state"] != "issued":
+
+        return False
+
+    request = get_request(
+        challenge["requestId"],
+        connection=connection,
+    )
+
+    if request is None:
+
+        return False
+
+    if request["status"] != "delivered":
+
+        return False
+
+    metadata = get_request_cancellation(
+        challenge["requestId"],
+        connection=connection,
+    )
+
+    if metadata is None:
+
+        return False
+
+    if metadata["cancelledAt"] != cancelled_at:
+
+        return False
+
+    if not (
+        challenge["issuedAt"]
+        <= cancelled_at
+        < challenge["expiresAt"]
+    ):
+
+        return False
+
+    cursor = connection.execute(
+        """
+        UPDATE challenges
+        SET state = 'cancelled'
+        WHERE challengeId = ?
+          AND state = 'issued'
+        """,
+        (challenge_id,),
+    )
+
+    try:
+
+        return cursor.rowcount == 1
+
+    finally:
+
+        cursor.close()

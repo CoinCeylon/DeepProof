@@ -1,4 +1,3 @@
-
 """
 DeepProof - Challenge Models
 
@@ -44,6 +43,7 @@ ChallengeState = Literal[
     "issued",
     "used",
     "expired",
+    "cancelled",
 ]
 
 CHALLENGE_EXPIRY_MINUTES = 10

@@ -18,6 +18,8 @@ from backend.app.models.challenge import (
     ChallengeId,
 )
 
+from pydantic import model_validator
+
 
 class CreatedChallengeResponse(StrictRequestModel):
 
@@ -231,11 +233,49 @@ class WaitingStatusResponse(StrictRequestModel):
 
     policyVersion: PolicyVersion
 
-    outcome: VerificationOutcome
+    outcome: VerificationOutcome | None
 
     reasonCode: NonEmptyString
 
     isFinal: bool
+
+
+    # ----------------------------------------------
+    # Validate terminal cancellation response
+    # ----------------------------------------------
+
+    @model_validator(mode="after")
+    def validate_cancellation_status(self):
+
+        if self.requestStatus == "cancelled":
+
+            if (
+                self.challengeState != "cancelled"
+                or self.outcome is not None
+                or self.reasonCode != "REQUEST_CANCELLED"
+                or self.isFinal is not True
+                or self.corroborationAvailable is not False
+            ):
+
+                raise ValueError(
+                    "Invalid cancelled request status."
+                )
+
+        else:
+
+            if (
+                self.challengeState == "cancelled"
+                or self.outcome is None
+                or self.reasonCode == "REQUEST_CANCELLED"
+            ):
+
+                raise ValueError(
+                    "Cancellation fields are not valid "
+                    "for a non-cancelled request."
+                )
+
+        return self
+
 
 
 class EarlyCorroborationResponse(StrictRequestModel):

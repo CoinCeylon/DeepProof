@@ -30,6 +30,23 @@ from backend.app.services.receipt_consistency_service import (
 class EvidenceCompatibilityError(RuntimeError):
     """Malformed authoritative evidence response."""
 
+def require_evidence_snapshot(
+    *,
+    request_id: str,
+    connection: sqlite3.Connection,
+) -> None:
+
+    if not is_identifier(request_id, "req_"):
+
+        raise EvidenceCompatibilityError(
+            "Invalid request identifier."
+        )
+
+    if not connection.in_transaction:
+
+        raise EvidenceCompatibilityError(
+            "Active evidence transaction required."
+        )
 
 # --------------------------------------------------
 # 1. Authoritative retrieval contracts
@@ -271,11 +288,10 @@ class CorroborationCompatibilityAdapter:
         connection: sqlite3.Connection,
     ) -> list[SignedEvidence]:
 
-        if not is_identifier(request_id, "req_"):
-
-            raise EvidenceCompatibilityError(
-                "Invalid request identifier."
-            )
+        require_evidence_snapshot(
+            request_id=request_id,
+            connection=connection,
+        )
 
         records = self._verified_lookup(
             request_id,
@@ -318,11 +334,10 @@ class CorroborationCompatibilityAdapter:
         connection: sqlite3.Connection,
     ) -> frozenset[str]:
 
-        if not is_identifier(request_id, "req_"):
-
-            raise EvidenceCompatibilityError(
-                "Invalid request identifier."
-            )
+        require_evidence_snapshot(
+            request_id=request_id,
+            connection=connection,
+        )
 
         if self._accepted_ids_lookup is None:
 

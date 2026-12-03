@@ -18,6 +18,9 @@ from backend.app.services.request_creation_dependencies import (
     CreationDependencies,
 )
 
+from backend.app.services.cancellation_dependencies import (
+    CancellationFinalisationLookup,
+)
 
 bearer_scheme = HTTPBearer(
     auto_error=False
@@ -271,6 +274,10 @@ class RequestStatusDependencies:
 
     outcome_lookup: AuthoritativeOutcomeLookup
 
+    cancellation_finalisation_lookup: (
+        CancellationFinalisationLookup | None
+    ) = None
+
 
 def get_request_status_dependencies(
 ) -> RequestStatusDependencies:
@@ -281,6 +288,29 @@ def get_request_status_dependencies(
             "code": "DEPENDENCY_UNAVAILABLE",
             "message": (
                 "Authoritative request status "
+                "dependencies are not configured."
+            ),
+        },
+    )
+
+# --------------------------------------------------
+# Cancellation dependencies
+# --------------------------------------------------
+
+from backend.app.services.cancellation_dependencies import (
+    CancellationDependencies,
+)
+
+
+def get_request_cancellation_dependencies(
+) -> CancellationDependencies:
+
+    raise HTTPException(
+        status_code=503,
+        detail={
+            "code": "DEPENDENCY_UNAVAILABLE",
+            "message": (
+                "Authoritative cancellation "
                 "dependencies are not configured."
             ),
         },
