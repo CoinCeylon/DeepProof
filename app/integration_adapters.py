@@ -19,6 +19,7 @@ def create_receipt_service(
     connection_factory=None,
     corroboration_provider=None,
     cardano_client=None,
+    request_status_provider=None,
 ):
     """
     Compose the Person 4 receipt service.
@@ -68,7 +69,16 @@ def create_receipt_service(
                 f"Invalid receipt service dependency: {name}"
             )
 
+    if request_status_provider is not None:
+        if not callable(request_status_provider):
+            raise TypeError("Invalid request status provider")
+
+        providers["request_status_provider"] = (
+            request_status_provider
+        )
+
     return ReceiptService(**providers)
+
 
 # --------------------------------------------------
 # Authoritative receipt verification integration
