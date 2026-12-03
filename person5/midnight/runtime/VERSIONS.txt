@@ -1,0 +1,32 @@
+DeepProof Midnight Runtime v1
+
+Node.js: 24.23.0
+npm: 11.21.3
+Python: 3.14.4
+
+Compact compiler: 0.36.1
+Compact language: 0.28.0
+Compact runtime: 0.21.0
+
+Midnight JS contracts: 5.0.1
+Midnight JS HTTP proof provider: 5.0.1
+
+Proof server: 9.0.2
+Proof server image digest:
+sha256:787ef99db4b4706eb14d94ad389ca45f1c09bcdf740afecb01899bfbda63dc64
+
+Midnight ledger source revision:
+055e413da8dca271a8a636544ea85f705936351d
+
+Context version: 1
+Commitment version: 1
+Proof serialization: ProofVersioned V2
+
+Verifier key SHA-256:
+2c6417c107f34e72b0ee47f1cd8ee4788c2da7b52de1377ff0c24de5e41bbd2b
+
+Tested native executable SHA-256:
+907669c13072b7a4b4dc3b74f9ac299c46f25c3ade2ca35c0a88861793b44a8c
+
+Worker SHA-256:
+1c61d5684ec082380b814f38586452f6a1e647f85b51bc8980595838239b27a6
