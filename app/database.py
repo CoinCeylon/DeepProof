@@ -88,3 +88,5 @@ def initialize_database():
 
         from app.device_onboarding_schema import initialize_device_onboarding_tables
         initialize_device_onboarding_tables(connection)
+        from app.circle_onboarding_schema import initialize_circle_onboarding_tables
+        initialize_circle_onboarding_tables(connection)
