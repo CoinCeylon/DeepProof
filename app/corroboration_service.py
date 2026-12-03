@@ -23,7 +23,7 @@ from typing import Any, Protocol, TYPE_CHECKING
 from uuid import UUID
 
 if TYPE_CHECKING:
-    from app.policy_service.proof import MidnightProofSubmission
+    from person5.models.proof import MidnightProofSubmission
 from app.membership_service import get_circle_member
 
 from app.device_registry import (
@@ -2250,8 +2250,8 @@ def _load_corroboration_policy_dependencies():
     """Resolve Person 5 services without creating substitute policy logic."""
 
     try:
-        from app.policy_service import eligibility
-        from app.policy_service import repository
+        from person5.services import eligibility_service as eligibility
+        from person5.repositories import policy_repository as repository
 
     except ImportError as exc:
         raise CorroborationDependencyError(
@@ -2264,9 +2264,9 @@ def _load_corroboration_policy_dependencies():
         "get_proof_by_submission_id":
             getattr(repository, "get_proof_by_submission_id", None),
         "save_proof_record":
-            getattr(repository, "save_proof_record", None),
+            getattr(eligibility, "save_proof_record", None),
         "record_accepted_policy_decision":
-            getattr(repository, "record_accepted_policy_decision", None),
+            getattr(eligibility, "record_accepted_policy_decision", None),
         "get_accepted_policy_decision_by_submission_id":
             getattr(
                 repository,
@@ -2291,6 +2291,23 @@ def _load_corroboration_policy_dependencies():
 
 
 # 77.12A.2: Stored proof identity validation
+
+def _load_authoritative_bound_proof_digest():
+    """Resolve the authoritative version-aware proof digest helper."""
+    try:
+        from person5.models.proof import bound_proof_digest
+    except ImportError as exc:
+        raise CorroborationDependencyError(
+            "Authoritative bound_proof_digest unavailable"
+        ) from exc
+
+    if not callable(bound_proof_digest):
+        raise CorroborationDependencyError(
+            "Authoritative bound_proof_digest is not callable"
+        )
+
+    return bound_proof_digest
+
 
 def _validate_stored_corroboration_proof(
     *,
