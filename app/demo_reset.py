@@ -474,6 +474,35 @@ def reset_demo_database(
                             "Database backup validation failed."
                         )
 
+            # Refuse replacement if registered accounts exist.
+            with closing(
+                sqlite3.connect(
+                    backup.as_uri() + "?mode=ro",
+                    uri=True,
+                )
+            ) as account_check_connection:
+
+                account_table = account_check_connection.execute(
+                    """
+                    SELECT 1
+                    FROM sqlite_master
+                    WHERE type = 'table'
+                      AND name = 'account_credentials'
+                    """
+                ).fetchone()
+
+                if account_table is not None:
+                    registered_account = (
+                        account_check_connection.execute(
+                            "SELECT 1 FROM account_credentials LIMIT 1"
+                        ).fetchone()
+                    )
+
+                    if registered_account is not None:
+                        raise DemoResetError(
+                            "Reset refused: registered accounts exist."
+                        )
+
             # Keep existing signing keys by default.
             if not new_keys:
 

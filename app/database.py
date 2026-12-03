@@ -82,3 +82,6 @@ def initialize_database():
 
         from app.credential_registry import initialize_credential_tables
         initialize_credential_tables(connection)
+
+        from app.account_schema import initialize_account_tables
+        initialize_account_tables(connection)
