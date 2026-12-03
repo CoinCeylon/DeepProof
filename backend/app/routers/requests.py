@@ -514,7 +514,7 @@ async def early_corroboration_endpoint(
 
     body = await http_request.body()
 
-    if body.strip():
+    if body:
 
         raise request_api_error(
             422,
@@ -537,3 +537,239 @@ async def early_corroboration_endpoint(
     except Exception as exc:
 
         raise map_lifecycle_error(exc) from exc
+
+# --------------------------------------------------
+# Request cancellation endpoint
+# --------------------------------------------------
+
+from starlette.concurrency import run_in_threadpool
+
+from backend.app.models.request import (
+    RequestCancellation,
+)
+
+from backend.app.services.request_api_dependencies import (
+    get_authenticated_device_id,
+    get_request_cancellation_dependencies,
+)
+
+from backend.app.services.cancellation_dependencies import (
+    CancellationDependencies,
+)
+
+from backend.app.services.cancellation_service import (
+    cancel_request,
+)
+
+from backend.app.services.submission_service import (
+    create_submission_context,
+)
+
+from backend.app.services.request_lifecycle_service import (
+    LifecycleIntegrityError,
+)
+
+
+# --------------------------------------------------
+# Cancellation-specific error mapping
+# --------------------------------------------------
+
+def map_cancellation_error(
+    exc: Exception,
+) -> HTTPException:
+
+    if isinstance(exc, HTTPException):
+
+        return exc
+
+    if isinstance(exc, LifecycleForbiddenError):
+
+        return request_api_error(
+            403,
+            "CANCELLATION_FORBIDDEN",
+            "The requester is not authorised "
+            "to cancel this request.",
+        )
+
+    if isinstance(exc, LifecycleNotFoundError):
+
+        return request_api_error(
+            404,
+            "RESOURCE_NOT_FOUND",
+            "The requested resource was not found.",
+        )
+
+    if isinstance(exc, LifecycleConflictError):
+
+        return request_api_error(
+            409,
+            "LIFECYCLE_CONFLICT",
+            "The request lifecycle does not "
+            "permit cancellation.",
+        )
+
+    if isinstance(
+        exc,
+        (
+            LifecycleDependencyError,
+            CreationDependencyError,
+        ),
+    ):
+
+        return request_api_error(
+            503,
+            "DEPENDENCY_UNAVAILABLE",
+            "An authoritative cancellation "
+            "dependency is unavailable.",
+        )
+
+    if isinstance(exc, sqlite3.OperationalError):
+
+        logger.error(
+            "Cancellation database operation failed."
+        )
+
+        return request_api_error(
+            503,
+            "DATABASE_UNAVAILABLE",
+            "The request database is temporarily "
+            "unavailable.",
+        )
+
+    if isinstance(exc, LifecycleIntegrityError):
+
+        logger.error(
+            "Cancellation integrity validation failed."
+        )
+
+        return request_api_error(
+            500,
+            "INTERNAL_ERROR",
+            "Request cancellation could not "
+            "be completed.",
+        )
+
+    logger.error(
+        "Unexpected request cancellation failure."
+    )
+
+    return request_api_error(
+        500,
+        "INTERNAL_ERROR",
+        "Request cancellation could not be completed.",
+    )
+
+
+# --------------------------------------------------
+# Atomic request cancellation
+# --------------------------------------------------
+
+@router.post(
+    "/{requestId}/cancel",
+    response_model=RequestCancellation,
+    status_code=200,
+    summary="Cancel an active verification request",
+    responses={
+        401: {
+            "description": "Authentication required",
+        },
+        403: {
+            "description": "Cancellation forbidden",
+        },
+        404: {
+            "description": "Request not found",
+        },
+        409: {
+            "description": "Cancellation lifecycle conflict",
+        },
+        422: {
+            "description": "Invalid cancellation input",
+        },
+        500: {
+            "description": "Internal cancellation error",
+        },
+        503: {
+            "description": "Authoritative dependency unavailable",
+        },
+    },
+)
+async def cancel_request_endpoint(
+    requestId: RequestId,
+    http_request: HTTPRequest,
+    authenticated_user_id: Annotated[
+        str,
+        Depends(get_authenticated_user_id),
+    ],
+    authenticated_device_id: Annotated[
+        str,
+        Depends(get_authenticated_device_id),
+    ],
+    dependencies: Annotated[
+        CancellationDependencies,
+        Depends(get_request_cancellation_dependencies),
+    ],
+) -> RequestCancellation:
+
+    """
+    Cancel an active request or return its original
+    cancellation metadata for a valid idempotent retry.
+
+    Identity and device context originate from
+    authoritative authentication dependencies.
+
+    HTTP 200 is returned only after the cancellation
+    service successfully completes its transaction.
+    """
+
+    # 1. Reject client-supplied cancellation fields.
+
+    body = await http_request.body()
+
+    if body:
+
+        raise request_api_error(
+            422,
+            "UNEXPECTED_REQUEST_BODY",
+            "Request cancellation does not "
+            "accept a request body.",
+        )
+
+    # 2. Create one backend-owned submission context.
+
+    try:
+
+        submission = create_submission_context()
+
+    except Exception as exc:
+
+        logger.error(
+            "Cancellation submission context unavailable."
+        )
+
+        raise request_api_error(
+            503,
+            "DEPENDENCY_UNAVAILABLE",
+            "The cancellation submission context "
+            "could not be established.",
+        ) from exc
+
+    # 3. Execute the synchronous cancellation workflow.
+
+    try:
+
+        return await run_in_threadpool(
+            cancel_request,
+            request_id=requestId,
+            authenticated_requester_id=(
+                authenticated_user_id
+            ),
+            authenticated_device_id=(
+                authenticated_device_id
+            ),
+            submission=submission,
+            dependencies=dependencies,
+        )
+
+    except Exception as exc:
+
+        raise map_cancellation_error(exc) from exc

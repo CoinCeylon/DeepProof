@@ -50,6 +50,7 @@ class QueryIntegrityError(ValueError):
     pass
 
 
+
 # --------------------------------------------------
 # 1. Read transaction
 # --------------------------------------------------
@@ -61,13 +62,16 @@ def query_transaction(
 
     connection = dependencies.connection_factory()
 
+    # Reject an existing active transaction without
+    # rolling back or closing the caller's connection.
+
+    if connection.in_transaction:
+
+        raise CreationDependencyError(
+            "A fresh query connection is required."
+        )
+
     try:
-
-        if connection.in_transaction:
-
-            raise CreationDependencyError(
-                "A fresh query connection is required."
-            )
 
         connection.execute(
             "PRAGMA foreign_keys = ON"
@@ -86,6 +90,7 @@ def query_transaction(
         connection.rollback()
 
         connection.close()
+
 
 
 # --------------------------------------------------

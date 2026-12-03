@@ -16,6 +16,10 @@ from backend.app.models.request_api import (
     EarlyCorroborationResponse,
 )
 
+from backend.app.services.receipt_consistency_service import (
+    FINAL_OUTCOME_REASONS,
+)
+
 from backend.app.services.request_api_dependencies import (
     RequestStatusDependencies,
     AcceptedCorroboration,
@@ -43,6 +47,14 @@ from backend.app.services.request_lifecycle_service import (
 
 from backend.app.repositories.request_repository import (
     get_request,
+)
+
+from backend.app.services.cancellation_service import (
+    validate_existing_cancellation_metadata,
+)
+
+from backend.app.services.request_lifecycle_service import (
+    load_lifecycle_context,
 )
 
 
@@ -298,7 +310,21 @@ def resolve_authoritative_outcome(
             "Invalid authoritative reason code."
         )
 
-    if not result.is_final:
+
+    if result.is_final:
+
+        allowed_reasons = FINAL_OUTCOME_REASONS.get(
+            result.outcome,
+            frozenset(),
+        )
+
+        if result.reason_code not in allowed_reasons:
+
+            raise QueryIntegrityError(
+                "Final outcome reason mismatch."
+            )
+
+    else:
 
         if (
             result.outcome != "UNVERIFIED"
@@ -309,6 +335,7 @@ def resolve_authoritative_outcome(
             raise QueryIntegrityError(
                 "Invalid provisional outcome."
             )
+
 
     if request["status"] == "confirmed":
 
@@ -365,6 +392,96 @@ def resolve_authoritative_outcome(
 
 
 # --------------------------------------------------
+# Validate persisted cancelled status
+# --------------------------------------------------
+
+def validate_cancelled_status(
+    *,
+    request: dict,
+    dependencies: RequestStatusDependencies,
+    connection: sqlite3.Connection,
+) -> None:
+
+    """
+    Validate a committed cancellation before
+    exposing its terminal status.
+
+    This operation is read-only and uses the
+    existing caller-managed query transaction.
+    """
+
+    # 1. Require an active transaction.
+
+    if not connection.in_transaction:
+
+        raise QueryIntegrityError(
+            "Cancellation status requires "
+            "an active query transaction."
+        )
+
+    # 2. Retrieve authoritative lifecycle context.
+
+    stored_request, challenge = load_lifecycle_context(
+        request["requestId"],
+        connection=connection,
+    )
+
+    if (
+        stored_request != request
+        or stored_request["status"] != "cancelled"
+        or challenge["state"] != "cancelled"
+    ):
+
+        raise QueryIntegrityError(
+            "Invalid persisted cancellation lifecycle."
+        )
+
+    # 3. Validate original cancellation metadata.
+
+    validate_existing_cancellation_metadata(
+        request=stored_request,
+        challenge=challenge,
+        connection=connection,
+    )
+
+    # 4. Require authoritative finalisation lookup.
+
+    lookup = dependencies.cancellation_finalisation_lookup
+
+    if not callable(lookup):
+
+        raise CreationDependencyError(
+            "Authoritative cancellation finalisation "
+            "lookup is unavailable."
+        )
+
+    # 5. Cancellation and finalisation must not coexist.
+
+    finalisation = lookup(
+        request_id=request["requestId"],
+        connection=connection,
+    )
+
+    if finalisation is not None:
+
+        raise QueryIntegrityError(
+            "Cancelled request contains a "
+            "contradictory finalisation record."
+        )
+
+    # 6. Confirm transaction ownership was preserved.
+
+    if not connection.in_transaction:
+
+        raise QueryIntegrityError(
+            "Cancellation status query transaction "
+            "was terminated unexpectedly."
+        )
+
+
+
+
+# --------------------------------------------------
 # 5. Waiting status
 # --------------------------------------------------
 
@@ -379,6 +496,8 @@ def retrieve_waiting_status(
         dependencies.query_dependencies
     ) as connection:
 
+        # 5.1 Retrieve authorised request.
+
         request = load_owned_request(
             request_id=request_id,
             authenticated_user_id=authenticated_user_id,
@@ -386,16 +505,22 @@ def retrieve_waiting_status(
             connection=connection,
         )
 
+        # 5.2 Retrieve authoritative lifecycle timing.
+
         timing = get_waiting_timing_status(
             request_id=request_id,
             connection=connection,
         )
+
+        # 5.3 Resolve original policy snapshot.
 
         snapshot = resolve_original_policy(
             request=request,
             dependencies=dependencies,
             connection=connection,
         )
+
+        # 5.4 Retrieve accepted corroboration records.
 
         accepted_records = (
             dependencies.accepted_corroborations_lookup(
@@ -408,11 +533,50 @@ def retrieve_waiting_status(
             accepted_records
         )
 
+        # 5.5 Handle terminal cancellation.
+
+        # Cancellation is a terminal lifecycle state,
+        # not a verification outcome.
+
+        if request["status"] == "cancelled":
+
+            if (
+                timing["requestStatus"] != "cancelled"
+                or timing["challengeState"] != "cancelled"
+                or timing["corroborationAvailable"] is not False
+            ):
+
+                raise QueryIntegrityError(
+                    "Invalid cancelled lifecycle timing."
+                )
+
+            validate_cancelled_status(
+                request=request,
+                dependencies=dependencies,
+                connection=connection,
+            )
+
+            return WaitingStatusResponse(
+                **timing,
+                **counts,
+                requiredCorroborations=(
+                    snapshot.required_corroborations
+                ),
+                outcome=None,
+                reasonCode="REQUEST_CANCELLED",
+                isFinal=True,
+            )
+
+        # 5.6 Resolve authoritative verification outcome
+        # for all non-cancelled requests.
+
         outcome = resolve_authoritative_outcome(
             request=request,
             dependencies=dependencies,
             connection=connection,
         )
+
+        # 5.7 Construct the authoritative status response.
 
         return WaitingStatusResponse(
             **timing,
@@ -424,6 +588,8 @@ def retrieve_waiting_status(
             reasonCode=outcome.reason_code,
             isFinal=outcome.is_final,
         )
+
+
 
 
 # --------------------------------------------------
