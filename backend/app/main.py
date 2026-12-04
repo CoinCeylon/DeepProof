@@ -7,6 +7,7 @@ management and receipt verification.
 """
 
 from copy import deepcopy
+from backend.app.routers.corroborations import router as corroborations_router
 
 from fastapi import FastAPI
 from fastapi.openapi.utils import get_openapi
@@ -54,6 +55,8 @@ app.include_router(
 app.include_router(
     challenges_router
 )
+
+app.include_router(corroborations_router)
 
 
 # --------------------------------------------------

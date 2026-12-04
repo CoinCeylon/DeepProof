@@ -1967,7 +1967,7 @@ def test_challenge_cancellation_preserves_metadata(
     assert get_request_cancellation(
         delivered_challenge.requestId,
         connection=connection,
-    ) == prepared_cancellation.model_dump()
+    ) == prepared_cancellation.model_dump()    
 
 # --------------------------------------------------
 # 16. Invalid cancellation lifecycle states
@@ -2059,7 +2059,7 @@ def test_missing_challenge_cancellation(
         ),
         cancelled_at=prepared_cancellation.cancelledAt,
         connection=connection,
-    ) is False
+    ) is False    
 
 # --------------------------------------------------
 # 17. Cancellation metadata requirements
@@ -2111,7 +2111,7 @@ def test_cancellation_timestamp_must_match_metadata(
     assert get_challenge(
         delivered_challenge.challengeId,
         connection=connection,
-    ) == delivered_challenge.model_dump()
+    ) == delivered_challenge.model_dump()    
 
 # --------------------------------------------------
 # 18. Cancellation timing boundaries
@@ -2164,7 +2164,7 @@ def test_challenge_cancellation_time_boundaries(
 
     assert challenge["state"] == (
         "cancelled" if expected else "issued"
-    )
+    )    
 
 # --------------------------------------------------
 # 19. Cancellation transaction ownership
@@ -2259,4 +2259,49 @@ def test_challenge_cancellation_connection_remains_open(
         "SELECT 1"
     ).fetchone()[0] == 1
 
-    assert connection.in_transaction is True
+    assert connection.in_transaction is True    
+
+# Person 2 authoritative context contract regression tests.
+from backend.app.services.request_context_service import AuthoritativeRequestContextService
+
+
+def test_authoritative_context_exact_contract(connection, persisted_request, persisted_challenge):
+    connection.execute("BEGIN")
+    request = get_request(persisted_challenge.requestId, connection=connection)
+    context = AuthoritativeRequestContextService().get_request_context(persisted_challenge.requestId, connection)
+    assert context == {
+        **{key: request[key] for key in ("circleId", "requestId", "requestHash", "requesterId", "expectedSenderId", "policyVersion", "createdAt", "earlyCorroborationRequestedAt")},
+        **{key: getattr(persisted_challenge, key) for key in ("challengeId", "challengeCommitment", "expiresAt")},
+    }
+    assert connection.in_transaction
+    connection.rollback()
+
+
+def test_authoritative_context_missing_request(connection):
+    connection.execute("BEGIN")
+    assert AuthoritativeRequestContextService().get_request_context("missing", connection) is None
+    assert connection.in_transaction
+
+
+def test_authoritative_context_missing_challenge(connection, persisted_request):
+    from backend.app.repositories.request_repository import RequestIntegrityError
+    connection.execute("BEGIN")
+    with pytest.raises(RequestIntegrityError, match="CHALLENGE_NOT_FOUND"):
+        AuthoritativeRequestContextService().get_request_context(persisted_request.requestId, connection)
+    assert connection.in_transaction
+
+
+def test_authoritative_context_requires_transaction(connection):
+    with pytest.raises(ValueError, match="active caller transaction"):
+        AuthoritativeRequestContextService().get_request_context("missing", connection)
+
+
+def test_authoritative_context_propagates_database_error(connection):
+    connection.execute("BEGIN")
+    connection.set_authorizer(lambda *args: sqlite3.SQLITE_DENY)
+    try:
+        with pytest.raises(sqlite3.DatabaseError):
+            AuthoritativeRequestContextService().get_request_context("missing", connection)
+    finally:
+        connection.set_authorizer(None)
+    assert connection.in_transaction
