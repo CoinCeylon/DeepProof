@@ -899,13 +899,21 @@ def test_actual_signature_verification_across_reset(
 
     clock.advance_time(2)
 
-    compromised_at = clock.now().replace(
-        microsecond=0
-    )
-
-    device_registry.mark_device_compromised(
+    assert device_registry.mark_device_compromised(
         device_id,
         "mum",
+    )
+
+    compromised_device = (
+        device_registry.get_device_by_id(
+            device_id
+        )
+    )
+
+    assert compromised_device["compromisedAt"] is not None
+
+    compromised_at = clock.parse_internal_timestamp(
+        compromised_device["compromisedAt"]
     )
 
     # Compromise must not retroactively break the signature.

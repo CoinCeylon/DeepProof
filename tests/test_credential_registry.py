@@ -2129,3 +2129,1079 @@ def test_v1_replacement_suspended_member_refused(
     assert registry.get_member_credential_history(
         MEMBER
     ) == [original]
+
+
+# --------------------------------------------------
+# Precise credential lifecycle compatibility
+# --------------------------------------------------
+
+
+def test_precise_lifecycle_same_second_replacement(
+    environment,
+):
+    environment["now"] = environment["now"].replace(
+        microsecond=100000
+    )
+
+    first = issue_v1(environment)
+
+    assert first["createdAt"].endswith(".100000Z")
+
+    before_replacement = environment["now"]
+
+    environment["now"] += timedelta(
+        microseconds=400000
+    )
+
+    replaced_at = environment["now"]
+
+    second = replace_v1(
+        environment,
+        first,
+    )
+
+    assert second["credentialVersion"] == 2
+
+    assert second["createdAt"].endswith(".500000Z")
+
+    original = registry.get_credential_by_id(
+        first["credentialId"]
+    )
+
+    assert original["revokedAt"] == second["createdAt"]
+
+    assert registry.is_credential_valid_at(
+        first["credentialId"],
+        before_replacement,
+    )
+
+    assert registry.is_credential_valid_at(
+        first["credentialId"],
+        replaced_at - timedelta(microseconds=1),
+    )
+
+    assert not registry.is_credential_valid_at(
+        first["credentialId"],
+        replaced_at,
+    )
+
+    assert registry.is_credential_valid_at(
+        second["credentialId"],
+        replaced_at,
+    )
+
+
+def test_precise_lifecycle_same_second_revocation(
+    environment,
+):
+    environment["now"] = environment["now"].replace(
+        microsecond=100000
+    )
+
+    record = issue_v1(environment)
+
+    environment["now"] += timedelta(
+        microseconds=400000
+    )
+
+    revoked_at = environment["now"]
+
+    revoked = registry.revoke_credential(
+        credential_id=record["credentialId"],
+    )
+
+    assert revoked["status"] == "REVOKED"
+
+    assert revoked["revokedAt"].endswith(".500000Z")
+
+    assert registry.is_credential_valid_at(
+        record["credentialId"],
+        revoked_at - timedelta(microseconds=1),
+    )
+
+    assert not registry.is_credential_valid_at(
+        record["credentialId"],
+        revoked_at,
+    )
+
+
+def test_precise_lifecycle_subsecond_expiry(
+    environment,
+):
+    environment["now"] = environment["now"].replace(
+        microsecond=100000
+    )
+
+    expiry = environment["now"] + timedelta(
+        microseconds=400000
+    )
+
+    record = registry.issue_credential_v1(
+        member_id=MEMBER,
+        secret=b"\x01" * 32,
+        expires_at=expiry,
+    )
+
+    assert record["expiresAt"].endswith(".500000Z")
+
+    assert registry.is_credential_valid_at(
+        record["credentialId"],
+        expiry - timedelta(microseconds=1),
+    )
+
+    assert not registry.is_credential_valid_at(
+        record["credentialId"],
+        expiry,
+    )
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["replace", "revoke"],
+)
+def test_precise_lifecycle_clock_rewind_refused(
+    environment,
+    operation,
+):
+    environment["now"] = environment["now"].replace(
+        microsecond=500000
+    )
+
+    first = issue_v1(environment)
+
+    environment["now"] -= timedelta(
+        microseconds=1
+    )
+
+    with pytest.raises(
+        registry.CredentialConflictError
+    ):
+        if operation == "replace":
+            replace_v1(environment, first)
+
+        else:
+            registry.revoke_credential(
+                credential_id=first["credentialId"],
+            )
+
+    assert registry.get_credential_by_id(
+        first["credentialId"]
+    ) == first
+
+
+def _issue_legacy_precision_record(
+    environment,
+    monkeypatch,
+):
+    environment["now"] = environment["now"].replace(
+        microsecond=0
+    )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            registry,
+            "_timestamp",
+            clock.format_timestamp,
+        )
+
+        return issue_v1(environment)
+
+
+def test_precise_lifecycle_preserves_legacy_record(
+    environment,
+    monkeypatch,
+):
+    original = _issue_legacy_precision_record(
+        environment,
+        monkeypatch,
+    )
+
+    assert len(original["createdAt"]) == 20
+
+    environment["now"] += timedelta(
+        seconds=1,
+        microseconds=500000,
+    )
+
+    replacement = replace_v1(
+        environment,
+        original,
+    )
+
+    history = registry.get_member_credential_history(
+        MEMBER
+    )
+
+    assert len(history) == 2
+
+    assert history[0]["createdAt"] == original["createdAt"]
+
+    assert history[0]["expiresAt"] == original["expiresAt"]
+
+    assert history[0]["credentialCommitment"] == (
+        original["credentialCommitment"]
+    )
+
+    assert history[0]["revokedAt"] == (
+        replacement["createdAt"]
+    )
+
+    assert history[1] == replacement
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["replace", "revoke"],
+)
+def test_precise_lifecycle_legacy_same_second_refused(
+    environment,
+    monkeypatch,
+    operation,
+):
+    original = _issue_legacy_precision_record(
+        environment,
+        monkeypatch,
+    )
+
+    environment["now"] += timedelta(
+        microseconds=500000
+    )
+
+    with pytest.raises(
+        registry.CredentialConflictError,
+        match="Legacy credential timestamp boundary",
+    ):
+        if operation == "replace":
+            replace_v1(
+                environment,
+                original,
+            )
+
+        else:
+            registry.revoke_credential(
+                credential_id=original["credentialId"],
+            )
+
+    assert registry.get_credential_by_id(
+        original["credentialId"]
+    ) == original
+
+
+def test_precise_lifecycle_legacy_revocation(
+    environment,
+    monkeypatch,
+):
+    original = _issue_legacy_precision_record(
+        environment,
+        monkeypatch,
+    )
+
+    environment["now"] += timedelta(
+        seconds=1,
+        microseconds=500000,
+    )
+
+    revoked = registry.revoke_credential(
+        credential_id=original["credentialId"],
+    )
+
+    assert revoked["createdAt"] == original["createdAt"]
+
+    assert revoked["expiresAt"] == original["expiresAt"]
+
+    assert revoked["revokedAt"].endswith(".500000Z")
+
+    assert revoked["status"] == "REVOKED"
+
+
+# --------------------------------------------------
+# Historical credential reference contracts
+# --------------------------------------------------
+
+from app import historical_credential_service as credential_refs
+
+
+def _capture_credential_reference(
+    record,
+    connection,
+):
+    return (
+        credential_refs.capture_historical_credential_reference(
+            member_id=record["memberId"],
+            credential_id=record["credentialId"],
+            connection=connection,
+        )
+    )
+
+
+def _validate_credential_reference(
+    reference,
+    record,
+    connection,
+):
+    return (
+        credential_refs.validate_historical_credential_reference(
+            reference=reference,
+            member_id=record["memberId"],
+            credential_id=record["credentialId"],
+            connection=connection,
+        )
+    )
+
+
+def test_credential_reference_capture_success(
+    environment,
+):
+    record = issue_v1(environment)
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            record,
+            conn,
+        )
+
+        assert reference == {
+            "schemaVersion": 1,
+            "memberId": record["memberId"],
+            "credentialId": record["credentialId"],
+            "credentialCommitment": (
+                record["credentialCommitment"]
+            ),
+            "commitmentVersion": 1,
+            "credentialVersion": (
+                record["credentialVersion"]
+            ),
+            "observedAt": (
+                clock.format_internal_timestamp(
+                    environment["now"]
+                )
+            ),
+        }
+
+        assert _validate_credential_reference(
+            reference,
+            record,
+            conn,
+        )
+
+
+@pytest.mark.parametrize(
+    "field, replacement",
+    [
+        ("schemaVersion", True),
+        ("schemaVersion", 2),
+        ("memberId", "member_wrong"),
+        ("credentialId", "cred_wrong"),
+        ("credentialCommitment", "f" * 64),
+        ("commitmentVersion", 2),
+        ("commitmentVersion", True),
+        ("credentialVersion", 99),
+        ("credentialVersion", True),
+        ("observedAt", "invalid"),
+    ],
+)
+def test_credential_reference_modified_fields_refused(
+    environment,
+    field,
+    replacement,
+):
+    record = issue_v1(environment)
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            record,
+            conn,
+        )
+
+        modified = dict(reference)
+
+        modified[field] = replacement
+
+        assert not _validate_credential_reference(
+            modified,
+            record,
+            conn,
+        )
+
+
+def test_credential_reference_extra_field_refused(
+    environment,
+):
+    record = issue_v1(environment)
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            record,
+            conn,
+        )
+
+        reference["extra"] = "synthetic"
+
+        assert not _validate_credential_reference(
+            reference,
+            record,
+            conn,
+        )
+
+
+def test_credential_reference_future_observation_refused(
+    environment,
+):
+    record = issue_v1(environment)
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            record,
+            conn,
+        )
+
+        reference["observedAt"] = (
+            clock.format_internal_timestamp(
+                environment["now"]
+                + timedelta(seconds=1)
+            )
+        )
+
+        assert not _validate_credential_reference(
+            reference,
+            record,
+            conn,
+        )
+
+
+def test_credential_reference_survives_later_revocation(
+    environment,
+):
+    record = issue_v1(environment)
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            record,
+            conn,
+        )
+
+    environment["now"] += timedelta(
+        microseconds=500000
+    )
+
+    registry.revoke_credential(
+        credential_id=record["credentialId"],
+    )
+
+    with database.transaction() as conn:
+        assert _validate_credential_reference(
+            reference,
+            record,
+            conn,
+        )
+
+        with pytest.raises(
+            credential_refs.HistoricalCredentialNotEligible
+        ):
+            _capture_credential_reference(
+                record,
+                conn,
+            )
+
+
+def test_credential_reference_survives_later_replacement(
+    environment,
+):
+    original = issue_v1(environment)
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            original,
+            conn,
+        )
+
+    environment["now"] += timedelta(
+        microseconds=500000
+    )
+
+    replacement = replace_v1(
+        environment,
+        original,
+    )
+
+    with database.transaction() as conn:
+        assert _validate_credential_reference(
+            reference,
+            original,
+            conn,
+        )
+
+        assert not _validate_credential_reference(
+            reference,
+            replacement,
+            conn,
+        )
+
+        new_reference = (
+            _capture_credential_reference(
+                replacement,
+                conn,
+            )
+        )
+
+        assert new_reference["credentialVersion"] == 2
+
+
+def test_credential_reference_survives_later_suspension(
+    environment,
+):
+    record = issue_v1(environment)
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            record,
+            conn,
+        )
+
+    environment["now"] += timedelta(seconds=1)
+
+    member = membership_service.get_member_by_id(
+        record["memberId"]
+    )
+
+    membership_service.update_demo_membership(
+        record["memberId"],
+        status="SUSPENDED",
+        roles=member["roles"],
+        permissions=member["permissions"],
+        reason="Synthetic suspension test",
+    )
+
+    with database.transaction() as conn:
+        assert _validate_credential_reference(
+            reference,
+            record,
+            conn,
+        )
+
+        with pytest.raises(
+            credential_refs.HistoricalCredentialNotEligible
+        ):
+            _capture_credential_reference(
+                record,
+                conn,
+            )
+
+
+def test_credential_reference_survives_later_permission_removal(
+    environment,
+):
+    record = issue_v1(environment)
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            record,
+            conn,
+        )
+
+    environment["now"] += timedelta(seconds=1)
+
+    member = membership_service.get_member_by_id(
+        record["memberId"]
+    )
+
+    membership_service.update_demo_membership(
+        record["memberId"],
+        status="ACTIVE",
+        roles=member["roles"],
+        permissions=[],
+        reason="Synthetic permission removal",
+    )
+
+    with database.transaction() as conn:
+        assert _validate_credential_reference(
+            reference,
+            record,
+            conn,
+        )
+
+        with pytest.raises(
+            credential_refs.HistoricalCredentialNotEligible
+        ):
+            _capture_credential_reference(
+                record,
+                conn,
+            )
+
+
+def test_credential_reference_expired_capture_refused(
+    environment,
+):
+    record = issue_v1(environment)
+
+    environment["now"] = (
+        clock.parse_internal_timestamp(
+            record["expiresAt"]
+        )
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(
+            credential_refs.HistoricalCredentialNotEligible
+        ):
+            _capture_credential_reference(
+                record,
+                conn,
+            )
+
+
+def test_credential_reference_missing_record_refused(
+    environment,
+):
+    with database.transaction() as conn:
+        with pytest.raises(
+            credential_refs.HistoricalCredentialUnavailable
+        ):
+            credential_refs.capture_historical_credential_reference(
+                member_id=MEMBER,
+                credential_id="cred_missing_synthetic",
+                connection=conn,
+            )
+
+
+def test_credential_reference_requires_transaction(
+    environment,
+):
+    record = issue_v1(environment)
+
+    from contextlib import closing
+
+    with closing(database.get_connection()) as conn:
+        assert not conn.in_transaction
+
+        with pytest.raises(ValueError):
+            _capture_credential_reference(
+                record,
+                conn,
+            )
+
+
+# --------------------------------------------------
+# Membership and credential lifecycle integration
+# --------------------------------------------------
+
+
+def _change_credential_member_status(
+    member_id,
+    status,
+    connection=None,
+):
+    member = membership_service.get_member_by_id(
+        member_id,
+        connection=connection,
+    )
+
+    return membership_service.update_demo_membership(
+        member_id,
+        status=status,
+        roles=member["roles"],
+        permissions=member["permissions"],
+        reason="Synthetic credential lifecycle test",
+        connection=connection,
+    )
+
+
+def test_member_removal_revokes_credential(
+    environment,
+):
+    original = issue_v1(environment)
+
+    environment["now"] += timedelta(seconds=1)
+
+    result = _change_credential_member_status(
+        original["memberId"],
+        "REMOVED",
+    )
+
+    assert result["status"] == "REMOVED"
+
+    revoked = registry.get_credential_by_id(
+        original["credentialId"]
+    )
+
+    assert revoked["status"] == "REVOKED"
+
+    assert revoked["credentialId"] == (
+        original["credentialId"]
+    )
+
+    assert revoked["credentialCommitment"] == (
+        original["credentialCommitment"]
+    )
+
+    assert revoked["createdAt"] == original["createdAt"]
+
+    assert not registry.is_credential_valid_at(
+        original["credentialId"],
+        environment["now"],
+    )
+
+
+def test_member_removal_preserves_accepted_history(
+    environment,
+):
+    original = issue_v1(environment)
+
+    observed = environment["now"]
+
+    with database.transaction() as conn:
+        reference = _capture_credential_reference(
+            original,
+            conn,
+        )
+
+    environment["now"] += timedelta(seconds=1)
+
+    _change_credential_member_status(
+        original["memberId"],
+        "REMOVED",
+    )
+
+    assert registry.is_credential_valid_at(
+        original["credentialId"],
+        observed,
+    )
+
+    with database.transaction() as conn:
+        assert _validate_credential_reference(
+            reference,
+            original,
+            conn,
+        )
+
+
+def test_member_removal_without_credential(
+    environment,
+):
+    environment["now"] += timedelta(seconds=1)
+
+    result = _change_credential_member_status(
+        MEMBER,
+        "REMOVED",
+    )
+
+    assert result["status"] == "REMOVED"
+
+    assert registry.get_member_credential(
+        MEMBER
+    ) is None
+
+
+def test_member_removal_already_revoked_credential(
+    environment,
+):
+    original = issue_v1(environment)
+
+    environment["now"] += timedelta(seconds=1)
+
+    revoked = registry.revoke_credential(
+        credential_id=original["credentialId"],
+    )
+
+    environment["now"] += timedelta(seconds=1)
+
+    result = _change_credential_member_status(
+        original["memberId"],
+        "REMOVED",
+    )
+
+    assert result["status"] == "REMOVED"
+
+    assert registry.get_credential_by_id(
+        original["credentialId"]
+    ) == revoked
+
+
+def test_member_suspension_preserves_credential(
+    environment,
+):
+    original = issue_v1(environment)
+
+    environment["now"] += timedelta(seconds=1)
+
+    result = _change_credential_member_status(
+        original["memberId"],
+        "SUSPENDED",
+    )
+
+    assert result["status"] == "SUSPENDED"
+
+    assert registry.get_credential_by_id(
+        original["credentialId"]
+    ) == original
+
+    with database.transaction() as conn:
+        with pytest.raises(
+            credential_refs.HistoricalCredentialNotEligible
+        ):
+            _capture_credential_reference(
+                original,
+                conn,
+            )
+
+
+def test_member_removal_credential_failure_rolls_back(
+    environment,
+    monkeypatch,
+):
+    original = issue_v1(environment)
+
+    environment["now"] += timedelta(seconds=1)
+
+    original_member = membership_service.get_member_by_id(
+        original["memberId"]
+    )
+
+    def fail_revocation(**kwargs):
+        raise registry.CredentialConflictError(
+            "Synthetic revocation failure"
+        )
+
+    monkeypatch.setattr(
+        registry,
+        "revoke_credential",
+        fail_revocation,
+    )
+
+    with pytest.raises(
+        registry.CredentialConflictError,
+        match="Synthetic revocation failure",
+    ):
+        _change_credential_member_status(
+            original["memberId"],
+            "REMOVED",
+        )
+
+    assert membership_service.get_member_by_id(
+        original["memberId"]
+    ) == original_member
+
+    assert registry.get_credential_by_id(
+        original["credentialId"]
+    ) == original
+
+
+def test_member_removal_outer_transaction_rollback(
+    environment,
+):
+    original = issue_v1(environment)
+
+    environment["now"] += timedelta(seconds=1)
+
+    original_member = membership_service.get_member_by_id(
+        original["memberId"]
+    )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic outer rollback",
+    ):
+        with database.transaction() as conn:
+            _change_credential_member_status(
+                original["memberId"],
+                "REMOVED",
+                connection=conn,
+            )
+
+            revoked = registry.get_credential_by_id(
+                original["credentialId"],
+                connection=conn,
+            )
+
+            assert revoked["status"] == "REVOKED"
+
+            raise RuntimeError(
+                "Synthetic outer rollback"
+            )
+
+    assert membership_service.get_member_by_id(
+        original["memberId"]
+    ) == original_member
+
+    assert registry.get_credential_by_id(
+        original["credentialId"]
+    ) == original
+
+
+def test_member_removal_revocation_requires_removed_member(
+    environment,
+):
+    original = issue_v1(environment)
+
+    with database.transaction() as conn:
+        with pytest.raises(
+            registry.CredentialConflictError
+        ):
+            registry.revoke_member_credential(
+                member_id=original["memberId"],
+                connection=conn,
+            )
+
+    assert registry.get_credential_by_id(
+        original["credentialId"]
+    ) == original
+
+
+def test_member_removal_revocation_requires_transaction(
+    environment,
+):
+    from contextlib import closing
+
+    with closing(database.get_connection()) as conn:
+        with pytest.raises(
+            registry.CredentialRegistryError
+        ):
+            registry.revoke_member_credential(
+                member_id=MEMBER,
+                connection=conn,
+            )
+
+
+# --------------------------------------------------
+# Caller-owned membership transaction protection
+# --------------------------------------------------
+
+
+def test_member_removal_caught_failure_is_atomic(
+    environment,
+    monkeypatch,
+):
+    original = issue_v1(environment)
+
+    environment["now"] += timedelta(seconds=1)
+
+    member_id = original["memberId"]
+
+    before_member = membership_service.get_member_by_id(
+        member_id
+    )
+
+    before_history = membership_service.get_membership_history(
+        member_id
+    )
+
+    def failed_revocation(**kwargs):
+        raise registry.CredentialConflictError(
+            "Synthetic caught revocation failure"
+        )
+
+    monkeypatch.setattr(
+        registry,
+        "revoke_credential",
+        failed_revocation,
+    )
+
+    with database.transaction() as conn:
+        conn.execute(
+            """
+            CREATE TABLE synthetic_outer_work (
+                id TEXT PRIMARY KEY
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            INSERT INTO synthetic_outer_work
+            VALUES ('before')
+            """
+        )
+
+        with pytest.raises(
+            registry.CredentialConflictError,
+            match="Synthetic caught revocation failure",
+        ):
+            _change_credential_member_status(
+                member_id,
+                "REMOVED",
+                connection=conn,
+            )
+
+        assert conn.in_transaction
+
+        assert membership_service.get_member_by_id(
+            member_id,
+            connection=conn,
+        ) == before_member
+
+        assert membership_service.get_membership_history(
+            member_id,
+            connection=conn,
+        ) == before_history
+
+        assert registry.get_credential_by_id(
+            original["credentialId"],
+            connection=conn,
+        ) == original
+
+        conn.execute(
+            """
+            INSERT INTO synthetic_outer_work
+            VALUES ('after')
+            """
+        )
+
+    assert membership_service.get_member_by_id(
+        member_id
+    ) == before_member
+
+    assert membership_service.get_membership_history(
+        member_id
+    ) == before_history
+
+    assert registry.get_credential_by_id(
+        original["credentialId"]
+    ) == original
+
+    with database.transaction() as conn:
+        rows = conn.execute(
+            """
+            SELECT id
+            FROM synthetic_outer_work
+            ORDER BY id
+            """
+        ).fetchall()
+
+        assert {row[0] for row in rows} == {
+            "before",
+            "after",
+        }
+
+
+def test_member_removal_success_leaves_commit_to_caller(
+    environment,
+):
+    original = issue_v1(environment)
+
+    environment["now"] += timedelta(seconds=1)
+
+    with database.transaction() as conn:
+        result = _change_credential_member_status(
+            original["memberId"],
+            "REMOVED",
+            connection=conn,
+        )
+
+        assert result["status"] == "REMOVED"
+
+        assert conn.in_transaction
+
+        revoked = registry.get_credential_by_id(
+            original["credentialId"],
+            connection=conn,
+        )
+
+        assert revoked["status"] == "REVOKED"
+
+    assert membership_service.get_member_by_id(
+        original["memberId"]
+    )["status"] == "REMOVED"
+
+    assert registry.get_credential_by_id(
+        original["credentialId"]
+    )["status"] == "REVOKED"

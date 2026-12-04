@@ -82,3 +82,17 @@ def initialize_database():
 
         from app.credential_registry import initialize_credential_tables
         initialize_credential_tables(connection)
+
+        from app.account_schema import initialize_account_tables
+        initialize_account_tables(connection)
+
+        from app.device_onboarding_schema import initialize_device_onboarding_tables
+        initialize_device_onboarding_tables(connection)
+        from app.circle_onboarding_schema import initialize_circle_onboarding_tables
+        initialize_circle_onboarding_tables(connection)
+
+        from app.foundation_migrations import (
+            apply_foundation_migrations,
+        )
+
+        apply_foundation_migrations(connection)
