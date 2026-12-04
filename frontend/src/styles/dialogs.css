@@ -1,0 +1,73 @@
+/*
+ * DeepProof - Native Modal Dialogs
+ */
+
+.dp-dialog {
+  width: min(560px, calc(100% - var(--dp-space-8)));
+  max-height: calc(100dvh - var(--dp-space-8));
+  padding: var(--dp-space-6);
+  margin: auto;
+
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-surface);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-xl);
+  box-shadow: var(--dp-shadow-lg);
+
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.dp-dialog::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.dp-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dp-space-3);
+}
+
+.dp-dialog-header h2 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dp-dialog-description {
+  color: var(--dp-text-secondary);
+  margin: var(--dp-space-3) 0;
+  overflow-wrap: anywhere;
+}
+
+.dp-dialog-body:not(:empty) {
+  margin-top: var(--dp-space-4);
+}
+
+.dp-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--dp-space-3);
+  margin-top: var(--dp-space-6);
+}
+
+.dp-confirmation-error {
+  padding: var(--dp-space-3);
+  color: var(--dp-danger);
+  background: var(--dp-danger-bg);
+  border-radius: var(--dp-radius-md);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .dp-dialog {
+    padding: var(--dp-space-4);
+  }
+
+  .dp-dialog-actions > .dp-button {
+    flex: 1 1 100%;
+  }
+}

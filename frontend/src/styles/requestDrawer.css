@@ -1,0 +1,361 @@
+/* DeepProof - Request creation drawer */
+
+.dp-request-drawer {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(480px, 100%);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+
+  color-scheme: dark;
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-surface);
+
+  border: 0;
+  border-left: 1px solid var(--dp-border);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+.dp-request-drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dp-request-drawer::backdrop {
+  background: rgb(8 15 32 / 65%);
+}
+
+.dp-request-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--dp-bg-surface);
+  border-bottom: 1px solid var(--dp-border);
+}
+
+.dp-request-drawer-header h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.dp-request-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px;
+}
+
+.dp-request-drawer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--dp-bg-surface);
+  border-top: 1px solid var(--dp-border);
+}
+
+@media (max-width: 767px) {
+  .dp-request-drawer {
+    width: 100%;
+    border: 0;
+  }
+
+  .dp-request-drawer-header {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .dp-request-drawer-header h2 {
+    font-size: 18px;
+  }
+
+  .dp-request-drawer-body {
+    padding: 12px;
+  }
+
+  .dp-request-drawer-actions {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .dp-request-drawer-actions .dp-button {
+    flex: 1;
+    min-height: 44px;
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+
+  .dp-request-drawer .dp-form-control {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+
+  .dp-request-drawer label {
+    font-size: 12px;
+  }
+}
+
+/* Request creation form */
+
+.dp-create-request-form,
+.dp-drawer-financial {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dp-drawer-intro {
+  margin: 0;
+  color: var(--dp-text-secondary);
+  font-size: 14px;
+}
+
+.dp-drawer-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dp-drawer-field-grid > * {
+  min-width: 0;
+}
+
+.dp-create-request-form .dp-form-control {
+  width: 100%;
+  min-width: 0;
+}
+
+.dp-drawer-character-count {
+  margin-top: -10px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--dp-text-muted);
+}
+
+.dp-drawer-financial {
+  padding-top: 12px;
+  border-top: 1px solid var(--dp-border);
+}
+
+.dp-drawer-financial h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.dp-drawer-lock-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--dp-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.dp-drawer-lock-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+
+@media (max-width: 767px) {
+  .dp-create-request-form,
+  .dp-drawer-financial {
+    gap: 10px;
+  }
+
+  .dp-drawer-intro {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .dp-drawer-field-grid {
+    gap: 8px;
+  }
+
+  .dp-create-request-form .dp-form-control {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+
+  .dp-create-request-form textarea {
+    min-height: 76px;
+    resize: vertical;
+  }
+
+  .dp-drawer-character-count {
+    margin-top: -6px;
+  }
+
+  .dp-drawer-financial h3 {
+    font-size: 14px;
+  }
+
+  .dp-drawer-lock-notice {
+    font-size: 11px;
+  }
+}
+
+
+/* Request submission confirmation */
+
+.dp-request-confirmation dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.dp-request-confirmation dt {
+  color: var(--dp-text-secondary);
+}
+
+.dp-request-confirmation dd {
+  margin: 0;
+  color: var(--dp-text-primary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  .dp-request-confirmation dl {
+    font-size: 12px;
+    gap: 8px;
+  }
+
+  .dp-dialog:has(.dp-request-confirmation) {
+    width: calc(100% - 24px);
+    padding: 12px;
+  }
+
+  .dp-dialog:has(.dp-request-confirmation) .dp-dialog-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .dp-dialog:has(.dp-request-confirmation) .dp-dialog-actions > .dp-button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+
+
+/* Compact mobile confirmation popup */
+
+@media (max-width: 767px) {
+  .dp-dialog:has(.dp-request-confirmation) {
+    width: 86%;
+    max-width: 300px;
+    max-height: 80dvh;
+    box-sizing: border-box;
+    padding: 10px;
+    margin: auto;
+  }
+
+  .dp-dialog:has(.dp-request-confirmation) .dp-dialog-header h2 {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .dp-dialog:has(.dp-request-confirmation) .dp-dialog-description {
+    font-size: 12px;
+    line-height: 1.3;
+    margin: 4px 0 6px;
+  }
+
+  .dp-dialog:has(.dp-request-confirmation) .dp-dialog-body {
+    margin-top: 4px;
+  }
+}
+
+
+@media (max-width: 767px) {
+  .dp-request-confirmation dl {
+    font-size: 12px;
+    line-height: 1.3;
+    gap: 5px 6px;
+    margin: 0 0 6px;
+  }
+
+  .dp-request-confirmation .dp-drawer-lock-notice {
+    font-size: 11px;
+    line-height: 1.3;
+    margin: 5px 0;
+    padding: 0;
+  }
+
+  .dp-dialog:has(.dp-request-confirmation) .dp-dialog-actions {
+    margin-top: 8px;
+    gap: 6px;
+  }
+}
+
+
+/* Mobile confirmation typography and alignment */
+
+@media (max-width: 767px) {
+  .dp-request-confirmation dl {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 10px 0;
+    border-top: 1px solid var(--dp-border);
+    border-bottom: 1px solid var(--dp-border);
+  }
+
+  .dp-request-confirmation dt {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--dp-text-muted);
+    line-height: 1.4;
+  }
+
+  .dp-request-confirmation dd {
+    font-size: 12px;
+    font-weight: 500;
+    text-align: right;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .dp-request-confirmation dd:nth-of-type(3),
+  .dp-request-confirmation dd:nth-of-type(4) {
+    text-transform: capitalize;
+  }
+}
+
+
+@media (max-width: 767px) {
+  .dp-request-confirmation .dp-drawer-lock-notice {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--dp-text-muted);
+    margin: 8px 0 0;
+    padding: 0;
+    font-weight: 400;
+  }
+
+  .dp-dialog:has(.dp-request-confirmation) .dp-dialog-description {
+    font-size: 12px;
+    line-height: 1.4;
+    margin-bottom: 8px;
+  }
+}
