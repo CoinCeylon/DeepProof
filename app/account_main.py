@@ -13,7 +13,7 @@ from app.device_api import create_device_router
 from app.circle_api import create_circle_router
 
 
-def create_account_app():
+def create_account_app(*, hooks=None):
     """Create the isolated account onboarding application."""
 
     @asynccontextmanager
@@ -46,7 +46,7 @@ def create_account_app():
     )
 
     application.include_router(
-        create_circle_router()
+        create_circle_router(hooks=hooks)
     )
 
     @application.get("/api/health")

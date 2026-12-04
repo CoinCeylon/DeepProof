@@ -8,9 +8,9 @@ from contextlib import closing, contextmanager
 
 from app import database
 from app import account_service as accounts
-from app import device_onboarding_service as onboarding
 from app import device_approval_service as approvals
 from app import membership_service
+from app import device_registry
 from app import circle_device_trust as trust
 
 
@@ -31,9 +31,18 @@ def _read(connection=None):
 
 
 def _resolve_identity(conn, token):
-    account = accounts._session_account(
+    return _resolve_identity_by_hash(
         conn,
-        token,
+        accounts._token_hash(token),
+    )
+
+
+def _resolve_identity_by_hash(conn, session_reference):
+    """Resolve identity using a server-derived session reference."""
+
+    account = accounts._session_account_by_hash(
+        conn,
+        session_reference,
     )
 
     user_id = account["user_id"]
@@ -83,18 +92,32 @@ def _resolve_identity(conn, token):
             "membershipStatus": member["status"],
         })
 
-    binding = onboarding._bound_device(
-        conn,
-        token,
-    )
+    binding = conn.execute(
+        """
+        SELECT device_id
+        FROM account_session_devices
+        WHERE token_hash = ?
+        """,
+        (session_reference,),
+    ).fetchone()
 
     if binding is None:
         return result
 
-    _, device = approvals._session_device(
-        conn,
-        token,
+    device = device_registry.get_device_by_id(
+        binding["device_id"],
+        connection=conn,
     )
+
+    if (
+        device is None
+        or device["ownerId"] != user_id
+    ):
+        raise accounts.AccountError(
+            "DEVICE_BINDING_INVALID",
+            "Invalid device association.",
+            403,
+        )
 
     result.update({
         "deviceId": device["deviceId"],

@@ -227,7 +227,7 @@ def register_account_device(
 
         owner_id = account["user_id"]
 
-        stamp = clock.format_timestamp(clock.now())
+        stamp = clock.format_internal_timestamp(clock.now())
 
         private_key = Ed25519PrivateKey.generate()
 
@@ -627,27 +627,7 @@ def report_account_device_compromised(
                 409,
             )
 
-        if device["status"] != "COMPROMISED":
-            history = device_registry.get_device_trust_history(
-                device_id,
-                conn,
-            )
-
-            if not history:
-                raise device_registry.TrustHistoryUnavailable(
-                    device_id
-                )
-
-            instant = clock.format_timestamp(
-                clock.now()
-            )
-
-            if instant <= history[-1]["effective_at"]:
-                raise accounts.AccountError(
-                    "TRUST_EVENT_TIME_CONFLICT",
-                    "Please retry in the next UTC second.",
-                    409,
-                )
+        # Global registry owns trust event ordering.
 
         changed = device_registry.mark_device_compromised(
             device_id,

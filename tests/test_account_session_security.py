@@ -238,7 +238,7 @@ def test_inconsistent_device_owner_refused(account_env):
     )
 
     with database.transaction() as conn:
-        conn.execute(
+        _mutate_test_identity(conn,
             """
             UPDATE devices
             SET owner_id = ?
@@ -276,3 +276,76 @@ def test_unavailable_device_logout_remains_idempotent(account_env):
         accounts.get_account_session(token)
 
     assert exc.value.code == "UNAUTHENTICATED"
+
+
+
+def _mutate_test_identity(connection, sql, parameters=()):
+    """Prepare inconsistent identity data in a temporary test DB."""
+    import re
+    import tempfile
+    from pathlib import Path
+
+    assert connection.in_transaction
+
+    database_file = connection.execute(
+        "PRAGMA database_list"
+    ).fetchone()[2]
+
+    assert database_file
+
+    database_path = Path(database_file).resolve()
+    temporary_root = Path(tempfile.gettempdir()).resolve()
+
+    assert database_path.is_relative_to(temporary_root)
+    assert any(
+        part.startswith("pytest-")
+        for part in database_path.parts
+    ), "Identity corruption fixtures require a pytest database."
+
+    match = re.match(
+        r"^\s*(UPDATE|DELETE\s+FROM)\s+"
+        r"(devices|circle_members|circle_device_trust)\b",
+        sql,
+        re.IGNORECASE,
+    )
+
+    assert match is not None
+
+    operation = (
+        "delete"
+        if match.group(1).upper().startswith("DELETE")
+        else "update"
+    )
+
+    table = match.group(2).lower()
+
+    trigger_name = (
+        f"{table}_identity_immutable_{operation}"
+    )
+
+    row = connection.execute(
+        """
+        SELECT sql
+        FROM sqlite_master
+        WHERE type = 'trigger'
+          AND name = ?
+          AND tbl_name = ?
+        """,
+        (trigger_name, table),
+    ).fetchone()
+
+    assert row is not None, (
+        "Expected identity protection must be installed."
+    )
+
+    trigger_sql = row[0]
+
+    connection.execute(
+        f"DROP TRIGGER {trigger_name}"
+    )
+
+    try:
+        return connection.execute(sql, parameters)
+
+    finally:
+        connection.execute(trigger_sql)

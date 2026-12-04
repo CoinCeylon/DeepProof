@@ -775,6 +775,8 @@ def test_http_same_second_circle_creation(client):
 
     token = device["accessToken"]
 
+    # Deliberately do not advance the clock.
+
     response = http.post(
         "/api/circles",
         headers=headers(token),
@@ -783,44 +785,40 @@ def test_http_same_second_circle_creation(client):
         },
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 201
 
-    assert error_code(response) == (
-        "TRUST_EVENT_TIME_CONFLICT"
-    )
-
-    current = status(http, device)
-
-    assert current["state"] == "CIRCLE_REQUIRED"
-    assert current["circle"] is None
-    assert current["membership"] is None
-    assert current["verificationAccessGranted"] is False
-
-    from contextlib import closing
-
-    with closing(database.get_connection()) as conn:
-        for table in (
-            "circles",
-            "circle_members",
-            "circle_device_trust",
-            "circle_device_trust_history",
-        ):
-            assert conn.execute(
-                f"SELECT COUNT(*) FROM {table}"
-            ).fetchone()[0] == 0
-
-    result = create_circle(
-        http,
-        advance,
-        device,
-    )
+    result = response.json()
 
     assert result["membership"]["status"] == "ACTIVE"
 
-    assert status(
-        http,
-        device,
-    )["state"] == "VERIFICATION_READY"
+    assert result["identity"]["deviceStatus"] == "ACTIVE"
+
+    assert result["identity"]["circleTrustStatus"] == "TRUSTED"
+
+    assert result["identity"]["verificationAccessGranted"] is True
+
+    current = status(http, device)
+
+    assert current["state"] == "VERIFICATION_READY"
+
+    assert current["verificationAccessGranted"] is True
+
+    from app import device_registry
+
+    history = device_registry.get_device_trust_history(
+        device["deviceId"]
+    )
+
+    assert len(history) == 2
+
+    assert history[0]["new_status"] == "SUSPENDED"
+    assert history[1]["new_status"] == "ACTIVE"
+
+    assert history[0]["effective_at"] == (
+        history[1]["effective_at"]
+    )
+
+    assert history[1]["event_id"] > history[0]["event_id"]
 
 
 def test_http_same_second_device_approval(application_env):
@@ -902,23 +900,7 @@ def test_http_same_second_compromise_report(client):
         f"{device['deviceId']}/compromise"
     )
 
-    conflict = http.post(
-        endpoint,
-        headers=headers(token),
-    )
-
-    assert conflict.status_code == 409
-
-    assert error_code(conflict) == (
-        "TRUST_EVENT_TIME_CONFLICT"
-    )
-
-    current = status(http, device)
-
-    assert current["identity"]["deviceStatus"] == "SUSPENDED"
-    assert current["verificationAccessGranted"] is False
-
-    advance()
+    # Deliberately do not advance the clock.
 
     reported = http.post(
         endpoint,
@@ -930,6 +912,8 @@ def test_http_same_second_compromise_report(client):
     assert reported.json()["device"]["status"] == (
         "COMPROMISED"
     )
+
+    assert reported.json()["changed"] is True
 
     assert reported.json()["sessionInvalidated"] is True
 
@@ -1190,3 +1174,773 @@ def test_account_credential_issuance_is_internal(client):
         or "witness" in path.lower()
         for path in paths
     )
+
+
+def test_http_circle_description_round_trip(client):
+    http, advance = client
+
+    admin = new_device(
+        http,
+        "description-admin@example.test",
+    )
+
+    advance()
+
+    description = "Our family verification circle."
+
+    response = http.post(
+        "/api/circles",
+        headers=headers(admin["accessToken"]),
+        json={
+            "circleName": "Description Circle",
+            "description": description,
+        },
+    )
+
+    assert response.status_code == 201
+
+    circle = response.json()["circle"]
+
+    assert circle["description"] == description
+
+    response = http.get(
+        f"/api/circles/{circle['circleId']}",
+        headers=headers(admin["accessToken"]),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["circle"]["description"] == description
+
+    state = status(http, admin)
+
+    assert state["circle"]["description"] == description
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        123,
+        True,
+        [],
+        {},
+        "A" * 501,
+        "Invalid\x00Description",
+    ],
+)
+def test_http_invalid_circle_description(
+    client,
+    description,
+):
+    http, advance = client
+
+    admin = new_device(
+        http,
+        "invalid-description@example.test",
+    )
+
+    advance()
+
+    response = http.post(
+        "/api/circles",
+        headers=headers(admin["accessToken"]),
+        json={
+            "circleName": "Valid Circle",
+            "description": description,
+        },
+    )
+
+    assert response.status_code == 422
+
+    assert error_code(response) in {
+        "INVALID_INPUT",
+        "INVALID_CIRCLE_DESCRIPTION",
+    }
+
+
+def test_http_circle_description_omitted(circle_env):
+    _, _, _, result = circle_env
+
+    assert result["circle"]["description"] is None
+
+
+def test_http_invitation_history_empty(circle_env):
+    http, _, admin, result = circle_env
+
+    circle_id = result["circle"]["circleId"]
+
+    response = http.get(
+        f"/api/circles/{circle_id}/invitations",
+        headers=headers(admin["accessToken"]),
+    )
+
+    assert response.status_code == 200
+
+    assert response.json() == {
+        "circleId": circle_id,
+        "invitations": [],
+    }
+
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_http_invitation_history_metadata_only(circle_env):
+    import hashlib
+
+    http, _, admin, result = circle_env
+
+    circle_id = result["circle"]["circleId"]
+
+    invitation = issue_invitation(
+        http,
+        admin,
+        circle_id,
+    )
+
+    response = http.get(
+        f"/api/circles/{circle_id}/invitations",
+        headers=headers(admin["accessToken"]),
+    )
+
+    assert response.status_code == 200
+
+    records = response.json()["invitations"]
+
+    assert len(records) == 1
+
+    record = records[0]
+
+    assert record["invitationId"] == invitation["invitationId"]
+    assert record["status"] == "ISSUED"
+    assert record["expiresAt"] == invitation["expiresAt"]
+
+    assert "invitationCode" not in record
+    assert "codeHash" not in record
+    assert "code_hash" not in record
+
+    secret = invitation["invitationCode"]
+
+    digest = hashlib.sha256(
+        secret.encode("ascii")
+    ).hexdigest()
+
+    assert secret not in response.text
+    assert digest not in response.text
+
+
+def test_http_invitation_history_used(application_env):
+    (
+        http,
+        _,
+        admin,
+        result,
+        applicant,
+        application,
+        invitation,
+    ) = application_env
+
+    circle_id = result["circle"]["circleId"]
+
+    response = http.get(
+        f"/api/circles/{circle_id}/invitations",
+        headers=headers(admin["accessToken"]),
+    )
+
+    assert response.status_code == 200
+
+    record = response.json()["invitations"][0]
+
+    assert record["invitationId"] == invitation["invitationId"]
+    assert record["status"] == "USED"
+    assert record["consumedAt"] == application["submittedAt"]
+
+
+def test_http_invitation_history_authentication_required(
+    circle_env,
+):
+    http, _, _, result = circle_env
+
+    circle_id = result["circle"]["circleId"]
+
+    response = http.get(
+        f"/api/circles/{circle_id}/invitations"
+    )
+
+    assert response.status_code == 401
+
+
+def test_http_invitation_history_pending_applicant_refused(
+    application_env,
+):
+    (
+        http,
+        _,
+        admin,
+        result,
+        applicant,
+        application,
+        invitation,
+    ) = application_env
+
+    circle_id = result["circle"]["circleId"]
+
+    response = http.get(
+        f"/api/circles/{circle_id}/invitations",
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert response.status_code == 403
+    assert "invitations" not in response.json()
+    assert invitation["invitationCode"] not in response.text
+
+
+def test_http_lost_registration_response_replacement(client):
+    http, advance = client
+
+    email = "lost-registration@example.test"
+
+    original = create_account_session(http, email)
+
+    # Simulate successful registration whose response
+    # is lost before the browser saves its credentials.
+    register_device(http, original)
+
+    # Retrying with the original session must fail.
+    retry = http.post(
+        "/api/account/devices/register",
+        headers=headers(original["accessToken"]),
+        json={
+            "deviceName": "Synthetic Test Device",
+            "deviceType": "mobile",
+        },
+    )
+
+    assert retry.status_code == 401
+
+    # Authenticate again without inheriting device trust.
+    login = http.post(
+        "/api/auth/login",
+        json={
+            "email": email,
+            "password": PASSWORD,
+        },
+    )
+
+    assert login.status_code == 200
+
+    fresh = login.json()
+
+    current = status(http, fresh)
+
+    assert current["state"] == "DEVICE_REGISTRATION_REQUIRED"
+    assert current["verificationAccessGranted"] is False
+
+    # Reconcile the authoritative device registry.
+    response = http.get(
+        "/api/account/devices",
+        headers=headers(fresh["accessToken"]),
+    )
+
+    assert response.status_code == 200
+
+    devices = response.json()["devices"]
+
+    assert len(devices) == 1
+
+    abandoned = devices[0]
+
+    assert abandoned["status"] == "SUSPENDED"
+    assert "deviceRecognitionCredential" not in abandoned
+    assert "privateKey" not in abandoned
+
+    # Explicitly register a replacement device.
+    advance()
+
+    replacement = register_device(http, fresh)
+
+    assert replacement["deviceId"] != abandoned["deviceId"]
+    assert replacement["status"] == "SUSPENDED"
+    assert replacement["circleTrustStatus"] == "NOT_APPROVED"
+    assert replacement["verificationAccessGranted"] is False
+
+    current = status(http, replacement)
+
+    assert current["state"] == "CIRCLE_REQUIRED"
+    assert current["verificationAccessGranted"] is False
+
+    response = http.get(
+        "/api/account/devices",
+        headers=headers(replacement["accessToken"]),
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["devices"]) == 2
+
+
+def test_http_registration_recovery_with_saved_credential(
+    client,
+):
+    http, advance = client
+
+    email = "saved-recognition@example.test"
+
+    original = create_account_session(http, email)
+
+    registered = register_device(http, original)
+
+    # The recognition credential was saved, but the
+    # browser no longer has a usable session token.
+    login = http.post(
+        "/api/auth/login",
+        json={
+            "email": email,
+            "password": PASSWORD,
+        },
+    )
+
+    assert login.status_code == 200
+
+    fresh = login.json()
+
+    response = http.post(
+        "/api/account/devices/bind",
+        headers=headers(fresh["accessToken"]),
+        json={
+            "deviceId": registered["deviceId"],
+            "deviceRecognitionCredential": (
+                registered["deviceRecognitionCredential"]
+            ),
+        },
+    )
+
+    assert response.status_code == 200
+
+    recovered = response.json()
+
+    assert recovered["device"]["deviceId"] == (
+        registered["deviceId"]
+    )
+
+    assert recovered["verificationAccessGranted"] is False
+
+    current = status(http, recovered)
+
+    assert current["state"] == "CIRCLE_REQUIRED"
+
+    devices = http.get(
+        "/api/account/devices",
+        headers=headers(recovered["accessToken"]),
+    )
+
+    assert devices.status_code == 200
+    assert len(devices.json()["devices"]) == 1
+
+    # The pre-binding session must remain invalid.
+    old = http.get(
+        "/api/account/devices",
+        headers=headers(fresh["accessToken"]),
+    )
+
+    assert old.status_code == 401
+
+
+def test_http_replacement_does_not_inherit_circle_trust(
+    circle_env,
+):
+    http, advance, admin, result = circle_env
+
+    login = http.post(
+        "/api/auth/login",
+        json={
+            "email": "admin@example.test",
+            "password": PASSWORD,
+        },
+    )
+
+    assert login.status_code == 200
+
+    fresh = login.json()
+
+    advance()
+
+    replacement = register_device(http, fresh)
+
+    assert replacement["deviceId"] != admin["deviceId"]
+    assert replacement["status"] == "SUSPENDED"
+    assert replacement["verificationAccessGranted"] is False
+
+    current = status(http, replacement)
+
+    assert current["state"] == "DEVICE_APPROVAL_REQUIRED"
+    assert current["verificationAccessGranted"] is False
+
+    circle_id = result["circle"]["circleId"]
+
+    refused = http.get(
+        f"/api/circles/{circle_id}",
+        headers=headers(replacement["accessToken"]),
+    )
+
+    assert refused.status_code == 403
+
+    # The original trusted device remains unaffected.
+    original = status(http, admin)
+
+    assert original["state"] == "VERIFICATION_READY"
+    assert original["verificationAccessGranted"] is True
+
+
+# --------------------------------------------------
+# Higher-precision account onboarding lifecycle
+# --------------------------------------------------
+
+def test_http_precise_approval_same_second(
+    application_env,
+    monkeypatch,
+):
+    from datetime import timedelta
+    from app import clock
+    from app import device_registry
+    from app import circle_trust_service
+
+    http, advance, admin, result, applicant, _, _ = (
+        application_env
+    )
+
+    circle_id = result["circle"]["circleId"]
+    device_id = applicant["deviceId"]
+
+    assert decide_application(
+        application_env
+    ).status_code == 200
+
+    advance()
+
+    base = clock.now().replace(
+        microsecond=0
+    )
+
+    current = [
+        base + timedelta(microseconds=100000)
+    ]
+
+    monkeypatch.setattr(
+        clock,
+        "now",
+        lambda: current[0],
+    )
+
+    pending = http.post(
+        f"/api/circles/{circle_id}/devices/approval-request",
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert pending.status_code == 200
+
+    requested_at = pending.json()["updatedAt"]
+
+    assert requested_at == (
+        clock.format_internal_timestamp(current[0])
+    )
+
+    assert status(
+        http,
+        applicant,
+    )["state"] == "DEVICE_APPROVAL_PENDING"
+
+    current[0] = base + timedelta(
+        microseconds=500000
+    )
+
+    approved = http.post(
+        f"/api/circles/{circle_id}/devices/"
+        f"{device_id}/approval-decision",
+        headers=headers(admin["accessToken"]),
+        json={
+            "decision": "APPROVE",
+            "expectedUpdatedAt": requested_at,
+        },
+    )
+
+    assert approved.status_code == 200
+
+    assert approved.json()["status"] == "TRUSTED"
+
+    assert approved.json()["updatedAt"] == (
+        clock.format_internal_timestamp(current[0])
+    )
+
+    assert clock.format_timestamp(
+        clock.parse_internal_timestamp(requested_at)
+    ) == clock.format_timestamp(current[0])
+
+    assert status(
+        http,
+        applicant,
+    )["state"] == "VERIFICATION_READY"
+
+    assert device_registry.is_device_trusted_now(
+        device_id
+    )
+
+    assert circle_trust_service.is_device_trusted_now(
+        device_id=device_id,
+        circle_id=circle_id,
+    )
+
+    assert not circle_trust_service.is_device_trusted_at(
+        device_id=device_id,
+        circle_id=circle_id,
+        checked_at=current[0] - timedelta(microseconds=1),
+    )
+
+    assert circle_trust_service.is_device_trusted_at(
+        device_id=device_id,
+        circle_id=circle_id,
+        checked_at=current[0],
+    )
+
+
+def test_http_precise_rejection_retry_same_second(
+    application_env,
+    monkeypatch,
+):
+    from datetime import timedelta
+    from app import clock
+
+    http, advance, admin, result, applicant, _, _ = (
+        application_env
+    )
+
+    circle_id = result["circle"]["circleId"]
+    device_id = applicant["deviceId"]
+
+    assert decide_application(
+        application_env
+    ).status_code == 200
+
+    advance()
+
+    base = clock.now().replace(microsecond=0)
+
+    current = [
+        base + timedelta(microseconds=100000)
+    ]
+
+    monkeypatch.setattr(
+        clock,
+        "now",
+        lambda: current[0],
+    )
+
+    request_endpoint = (
+        f"/api/circles/{circle_id}/devices/approval-request"
+    )
+
+    decision_endpoint = (
+        f"/api/circles/{circle_id}/devices/"
+        f"{device_id}/approval-decision"
+    )
+
+    first = http.post(
+        request_endpoint,
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert first.status_code == 200
+
+    first_version = first.json()["updatedAt"]
+
+    current[0] = base + timedelta(
+        microseconds=300000
+    )
+
+    rejected = http.post(
+        decision_endpoint,
+        headers=headers(admin["accessToken"]),
+        json={
+            "decision": "REJECT",
+            "expectedUpdatedAt": first_version,
+        },
+    )
+
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "REJECTED"
+
+    assert status(
+        http,
+        applicant,
+    )["state"] == "DEVICE_APPROVAL_REJECTED"
+
+    current[0] = base + timedelta(
+        microseconds=500000
+    )
+
+    retried = http.post(
+        request_endpoint,
+        headers=headers(applicant["accessToken"]),
+    )
+
+    assert retried.status_code == 200
+
+    assert retried.json()["status"] == (
+        "PENDING_APPROVAL"
+    )
+
+    new_version = retried.json()["updatedAt"]
+
+    assert new_version != first_version
+
+    current[0] = base + timedelta(
+        microseconds=700000
+    )
+
+    # An old approval request must not authorize
+    # the newly submitted request.
+
+    stale = http.post(
+        decision_endpoint,
+        headers=headers(admin["accessToken"]),
+        json={
+            "decision": "APPROVE",
+            "expectedUpdatedAt": first_version,
+        },
+    )
+
+    assert stale.status_code == 409
+
+    assert error_code(stale) == (
+        "DEVICE_APPROVAL_CONFLICT"
+    )
+
+    assert status(
+        http,
+        applicant,
+    )["state"] == "DEVICE_APPROVAL_PENDING"
+
+    approved = http.post(
+        decision_endpoint,
+        headers=headers(admin["accessToken"]),
+        json={
+            "decision": "APPROVE",
+            "expectedUpdatedAt": new_version,
+        },
+    )
+
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "TRUSTED"
+
+    assert status(
+        http,
+        applicant,
+    )["state"] == "VERIFICATION_READY"
+
+    assert clock.format_timestamp(
+        clock.parse_internal_timestamp(first_version)
+    ) == clock.format_timestamp(current[0])
+
+
+def test_http_precise_creator_compromise_same_second(
+    client,
+    monkeypatch,
+):
+    from datetime import timedelta
+    from app import clock
+    from app import circle_trust_service
+
+    http, _ = client
+
+    base = clock.now().replace(microsecond=0)
+
+    current = [
+        base + timedelta(microseconds=100000)
+    ]
+
+    monkeypatch.setattr(
+        clock,
+        "now",
+        lambda: current[0],
+    )
+
+    device = new_device(
+        http,
+        "precise-creator@example.test",
+    )
+
+    device_id = device["deviceId"]
+    token = device["accessToken"]
+
+    current[0] = base + timedelta(
+        microseconds=300000
+    )
+
+    created = http.post(
+        "/api/circles",
+        headers=headers(token),
+        json={
+            "circleName": "Precise Creator Circle",
+        },
+    )
+
+    assert created.status_code == 201
+
+    circle_id = created.json()["circle"]["circleId"]
+
+    assert circle_trust_service.is_device_trusted_now(
+        device_id=device_id,
+        circle_id=circle_id,
+    )
+
+    signed_observation = base + timedelta(
+        microseconds=400000
+    )
+
+    current[0] = signed_observation
+
+    assert circle_trust_service.is_device_trusted_at(
+        device_id=device_id,
+        circle_id=circle_id,
+        checked_at=signed_observation,
+    )
+
+    current[0] = base + timedelta(
+        microseconds=800000
+    )
+
+    reported = http.post(
+        f"/api/account/devices/{device_id}/compromise",
+        headers=headers(token),
+    )
+
+    assert reported.status_code == 200
+
+    assert reported.json()["sessionInvalidated"] is True
+
+    assert not circle_trust_service.is_device_trusted_now(
+        device_id=device_id,
+        circle_id=circle_id,
+    )
+
+    assert circle_trust_service.is_device_trusted_at(
+        device_id=device_id,
+        circle_id=circle_id,
+        checked_at=signed_observation,
+    )
+
+    assert not circle_trust_service.is_device_trusted_at(
+        device_id=device_id,
+        circle_id=circle_id,
+        checked_at=current[0],
+    )
+
+    refused = http.get(
+        "/api/account/onboarding-status",
+        headers=headers(token),
+    )
+
+    assert refused.status_code == 401
+
+    assert error_code(refused) == "UNAUTHENTICATED"
+
+    assert clock.format_timestamp(
+        signed_observation
+    ) == clock.format_timestamp(current[0])

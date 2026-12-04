@@ -127,7 +127,7 @@ def test_creator_receives_administrator_permissions(
     }
 
     assert set(member["permissions"]) == (
-        membership_service.ADMIN_PERMISSIONS
+        (membership_service.ADMIN_PERMISSIONS | {"CORROBORATE_REQUEST"})
     )
 
 
@@ -1428,7 +1428,7 @@ def test_approved_member_has_no_admin_privileges(
 
     assert member["roles"] == ["MEMBER"]
 
-    assert member["permissions"] == []
+    assert member["permissions"] == ["CORROBORATE_REQUEST"]
 
 
 def test_membership_approval_preserves_history(
@@ -2485,3 +2485,1660 @@ def test_onboarding_retrieval_refuses_demo_mode(
             operation()
 
         assert exc.value.code == "ACCOUNT_MODE_UNAVAILABLE"
+
+
+def test_circle_description_persisted_and_returned(circle_db):
+    device = new_device()
+
+    circle_db()
+
+    description = "Our trusted family circle.\nPrivate verification."
+
+    result = circles.create_circle(
+        token=device["accessToken"],
+        circle_name="Family Circle",
+        description=description,
+    )
+
+    circle_id = result["circle"]["circleId"]
+
+    assert result["circle"]["description"] == description
+
+    with closing(database.get_connection()) as conn:
+        stored = conn.execute(
+            "SELECT description FROM circles WHERE id = ?",
+            (circle_id,),
+        ).fetchone()
+
+        assert stored["description"] == description
+
+    directory = circles.get_account_circle(
+        token=device["accessToken"],
+        circle_id=circle_id,
+    )
+
+    assert directory["circle"]["description"] == description
+
+    state = circles.get_onboarding_status(
+        token=device["accessToken"],
+    )
+
+    assert state["circle"]["description"] == description
+
+
+@pytest.mark.parametrize(
+    "description",
+    [None, "", "   "],
+)
+def test_optional_circle_description(circle_db, description):
+    device = new_device()
+
+    circle_db()
+
+    result = circles.create_circle(
+        token=device["accessToken"],
+        circle_name="Family Circle",
+        description=description,
+    )
+
+    assert result["circle"]["description"] is None
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        123,
+        True,
+        [],
+        {},
+        "A" * 501,
+        "Invalid\x00Description",
+    ],
+)
+def test_invalid_circle_description_refused(
+    circle_db,
+    description,
+):
+    device = new_device()
+
+    circle_db()
+
+    with pytest.raises(accounts.AccountError) as exc:
+        circles.create_circle(
+            token=device["accessToken"],
+            circle_name="Family Circle",
+            description=description,
+        )
+
+    assert exc.value.code == "INVALID_CIRCLE_DESCRIPTION"
+
+    with closing(database.get_connection()) as conn:
+        assert conn.execute(
+            "SELECT COUNT(*) FROM circles"
+        ).fetchone()[0] == 0
+
+
+def test_circle_description_maximum_length(circle_db):
+    device = new_device()
+
+    circle_db()
+
+    result = circles.create_circle(
+        token=device["accessToken"],
+        circle_name="Family Circle",
+        description="A" * 500,
+    )
+
+    assert result["circle"]["description"] == "A" * 500
+
+
+def test_circle_description_migration_preserves_records(
+    circle_db,
+):
+    device, result = create_test_circle(circle_db)
+
+    circle_id = result["circle"]["circleId"]
+
+    with database.transaction() as conn:
+        conn.execute(
+            "ALTER TABLE circles DROP COLUMN description"
+        )
+
+    database.initialize_database()
+    database.initialize_database()
+
+    with closing(database.get_connection()) as conn:
+        row = conn.execute(
+            "SELECT * FROM circles WHERE id = ?",
+            (circle_id,),
+        ).fetchone()
+
+        assert row is not None
+        assert row["name"] == "Test Family"
+        assert row["created_by_user_id"] == device["ownerId"]
+        assert row["description"] is None
+
+    directory = circles.get_account_circle(
+        token=device["accessToken"],
+        circle_id=circle_id,
+    )
+
+    assert directory["circle"]["description"] is None
+
+
+def test_invitation_history_empty(circle_db):
+    admin, result = create_test_circle(circle_db)
+
+    circle_id = result["circle"]["circleId"]
+
+    history = circles.list_circle_invitations(
+        token=admin["accessToken"],
+        circle_id=circle_id,
+    )
+
+    assert history == {
+        "circleId": circle_id,
+        "invitations": [],
+    }
+
+
+def test_invitation_history_metadata_only(circle_db):
+    import hashlib
+
+    admin, result = create_test_circle(circle_db)
+
+    invitation = issue_test_invitation(admin, result)
+
+    history = circles.list_circle_invitations(
+        token=admin["accessToken"],
+        circle_id=result["circle"]["circleId"],
+    )
+
+    assert len(history["invitations"]) == 1
+
+    record = history["invitations"][0]
+
+    assert set(record) == {
+        "invitationId",
+        "circleId",
+        "createdByMemberId",
+        "createdAt",
+        "expiresAt",
+        "consumedAt",
+        "revokedAt",
+        "status",
+    }
+
+    assert record["invitationId"] == invitation["invitationId"]
+    assert record["createdAt"] == invitation["createdAt"]
+    assert record["expiresAt"] == invitation["expiresAt"]
+    assert record["status"] == "ISSUED"
+    assert record["consumedAt"] is None
+    assert record["revokedAt"] is None
+
+    secret = invitation["invitationCode"]
+
+    digest = hashlib.sha256(
+        secret.encode("ascii")
+    ).hexdigest()
+
+    assert secret not in str(history)
+    assert digest not in str(history)
+
+
+def test_invitation_history_used(invitation_env):
+    admin, result, invitation, applicant = invitation_env
+
+    accepted = accept_test_invitation(
+        invitation_env
+    )
+
+    history = circles.list_circle_invitations(
+        token=admin["accessToken"],
+        circle_id=result["circle"]["circleId"],
+    )
+
+    record = history["invitations"][0]
+
+    assert record["invitationId"] == invitation["invitationId"]
+    assert record["status"] == "USED"
+
+    assert record["consumedAt"] == (
+        accepted["application"]["submittedAt"]
+    )
+
+
+def test_invitation_history_expiry_boundary(
+    circle_db,
+    monkeypatch,
+):
+    from datetime import datetime
+
+    admin, result = create_test_circle(circle_db)
+
+    real_time = accounts._now()
+
+    monkeypatch.setattr(
+        accounts,
+        "_now",
+        lambda: real_time - timedelta(hours=25),
+    )
+
+    # Insert an old synthetic invitation without changing
+    # the administrator's session clock permanently.
+
+    circle_id = result["circle"]["circleId"]
+
+    created_at = accounts._stamp(
+        real_time - timedelta(hours=25)
+    )
+
+    expires_at = accounts._stamp(
+        real_time - timedelta(hours=1)
+    )
+
+    with database.transaction() as conn:
+        conn.execute(
+            """
+            INSERT INTO circle_invitations (
+                invitation_id,
+                circle_id,
+                created_by_member_id,
+                code_hash,
+                created_at,
+                expires_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "inv_synthetic_expiry_test",
+                circle_id,
+                result["membership"]["memberId"],
+                "a" * 64,
+                created_at,
+                expires_at,
+            ),
+        )
+
+    monkeypatch.setattr(
+        accounts,
+        "_now",
+        lambda: real_time,
+    )
+
+    history = circles.list_circle_invitations(
+        token=admin["accessToken"],
+        circle_id=circle_id,
+    )
+
+    assert history["invitations"][0]["status"] == "EXPIRED"
+
+    # Confirm history retrieval does not consume the record.
+
+    row = get_invitation_row(
+        "inv_synthetic_expiry_test"
+    )
+
+    assert row["consumed_at"] is None
+    assert row["revoked_at"] is None
+
+
+def test_invitation_history_revoked(circle_db):
+    admin, result = create_test_circle(circle_db)
+
+    invitation = issue_test_invitation(admin, result)
+
+    revoked_at = accounts._stamp(accounts._now())
+
+    with database.transaction() as conn:
+        conn.execute(
+            """
+            UPDATE circle_invitations
+            SET revoked_at = ?
+            WHERE invitation_id = ?
+            """,
+            (
+                revoked_at,
+                invitation["invitationId"],
+            ),
+        )
+
+    history = circles.list_circle_invitations(
+        token=admin["accessToken"],
+        circle_id=result["circle"]["circleId"],
+    )
+
+    record = history["invitations"][0]
+
+    assert record["status"] == "REVOKED"
+    assert record["revokedAt"] == revoked_at
+
+
+def test_invitation_history_multiple_unused(circle_db):
+    admin, result = create_test_circle(circle_db)
+
+    first = issue_test_invitation(admin, result)
+    second = issue_test_invitation(admin, result)
+
+    history = circles.list_circle_invitations(
+        token=admin["accessToken"],
+        circle_id=result["circle"]["circleId"],
+    )
+
+    records = history["invitations"]
+
+    assert len(records) == 2
+
+    assert {
+        row["invitationId"] for row in records
+    } == {
+        first["invitationId"],
+        second["invitationId"],
+    }
+
+    assert all(
+        row["status"] == "ISSUED"
+        for row in records
+    )
+
+    assert records == sorted(
+        records,
+        key=lambda row: (
+            row["createdAt"],
+            row["invitationId"],
+        ),
+        reverse=True,
+    )
+
+
+def test_invitation_history_cross_circle_refused(circle_db):
+    first, first_result = create_test_circle(
+        circle_db,
+        email="history-first@example.test",
+    )
+
+    second, second_result = create_test_circle(
+        circle_db,
+        email="history-second@example.test",
+    )
+
+    issue_test_invitation(second, second_result)
+
+    with pytest.raises(accounts.AccountError):
+        circles.list_circle_invitations(
+            token=first["accessToken"],
+            circle_id=second_result["circle"]["circleId"],
+        )
+
+    own_history = circles.list_circle_invitations(
+        token=first["accessToken"],
+        circle_id=first_result["circle"]["circleId"],
+    )
+
+    assert own_history["invitations"] == []
+
+
+def test_invitation_history_unbound_session_refused(circle_db):
+    admin, result = create_test_circle(circle_db)
+
+    session = accounts.login_account(
+        email="circle-owner@example.test",
+        password=PASSWORD,
+    )
+
+    with pytest.raises(accounts.AccountError) as exc:
+        circles.list_circle_invitations(
+            token=session["accessToken"],
+            circle_id=result["circle"]["circleId"],
+        )
+
+    assert exc.value.status_code == 403
+
+
+def test_invitation_history_compromised_device_refused(circle_db):
+    admin, result = create_test_circle(circle_db)
+
+    issue_test_invitation(admin, result)
+
+    circle_db()
+
+    onboarding.report_account_device_compromised(
+        token=admin["accessToken"],
+        device_id=admin["deviceId"],
+    )
+
+    with pytest.raises(accounts.AccountError):
+        circles.list_circle_invitations(
+            token=admin["accessToken"],
+            circle_id=result["circle"]["circleId"],
+        )
+
+
+def test_invitation_history_demo_mode_refused(
+    circle_db,
+    monkeypatch,
+):
+    admin, result = create_test_circle(circle_db)
+
+    monkeypatch.setenv(
+        "DEEPPROOF_DEMO_AUTH",
+        "1",
+    )
+
+    with pytest.raises(accounts.AccountError) as exc:
+        circles.list_circle_invitations(
+            token=admin["accessToken"],
+            circle_id=result["circle"]["circleId"],
+        )
+
+    assert exc.value.code == "ACCOUNT_MODE_UNAVAILABLE"
+
+
+# --------------------------------------------------
+# Shared account authentication and revalidation
+# --------------------------------------------------
+
+from dataclasses import replace
+from fastapi import HTTPException, Request
+
+from api.dependencies import AuthenticatedIdentity
+
+from app.account_authentication import (
+    AccountAuthenticatedIdentity,
+    AccountAuthenticationService,
+    authenticate_account_token,
+    revalidate_authenticated_identity,
+)
+
+
+@pytest.fixture
+def shared_auth_env(circle_db):
+    device, result = create_test_circle(circle_db)
+
+    authenticated = authenticate_account_token(
+        token=device["accessToken"],
+    )
+
+    return device, result, authenticated
+
+
+def _shared_auth_request(token=None):
+    headers = []
+
+    if token is not None:
+        headers.append(
+            (
+                b"authorization",
+                ("Bearer " + token).encode("ascii"),
+            )
+        )
+
+    return Request({
+        "type": "http",
+        "method": "GET",
+        "path": "/test-authentication",
+        "headers": headers,
+    })
+
+
+def test_shared_auth_valid_identity(shared_auth_env):
+    device, result, authenticated = shared_auth_env
+
+    assert isinstance(
+        authenticated,
+        AuthenticatedIdentity,
+    )
+
+    assert isinstance(
+        authenticated,
+        AccountAuthenticatedIdentity,
+    )
+
+    assert authenticated.user_id == device["ownerId"]
+    assert authenticated.device_id == device["deviceId"]
+
+    assert authenticated.circle_id == (
+        result["circle"]["circleId"]
+    )
+
+    assert authenticated.member_id == (
+        result["membership"]["memberId"]
+    )
+
+    assert authenticated.membership_status == "ACTIVE"
+    assert authenticated.device_status == "ACTIVE"
+    assert authenticated.circle_trust_status == "TRUSTED"
+    assert authenticated.verification_access_granted is True
+    assert authenticated.simulated is False
+
+
+def test_shared_auth_http_adapter(shared_auth_env):
+    device, _, authenticated = shared_auth_env
+
+    service = AccountAuthenticationService()
+
+    resolved = service.authenticate(
+        _shared_auth_request(device["accessToken"])
+    )
+
+    assert resolved == authenticated
+
+
+def test_shared_auth_missing_token(circle_db):
+    service = AccountAuthenticationService()
+
+    with pytest.raises(HTTPException) as exc:
+        service.authenticate(_shared_auth_request())
+
+    assert exc.value.status_code == 401
+
+    assert exc.value.detail["code"] == (
+        "UNAUTHENTICATED"
+    )
+
+
+def test_shared_auth_invalid_token(circle_db):
+    service = AccountAuthenticationService()
+
+    with pytest.raises(HTTPException) as exc:
+        service.authenticate(
+            _shared_auth_request("invalid-test-token")
+        )
+
+    assert exc.value.status_code == 401
+
+
+def test_shared_auth_unbound_account_refused(circle_db):
+    account = new_account()
+
+    with pytest.raises(accounts.AccountError) as exc:
+        authenticate_account_token(
+            token=account["accessToken"],
+        )
+
+    assert exc.value.code == "DEVICE_REQUIRED"
+
+    ordinary_session = accounts.get_account_session(
+        account["accessToken"]
+    )
+
+    assert ordinary_session["deviceId"] is None
+
+
+def test_shared_auth_pending_device_refused(circle_db):
+    device = new_device()
+
+    with pytest.raises(accounts.AccountError) as exc:
+        authenticate_account_token(
+            token=device["accessToken"],
+        )
+
+    assert exc.value.code == (
+        "ACTIVE_MEMBERSHIP_REQUIRED"
+    )
+
+
+def test_shared_auth_internal_reference_not_exposed(
+    shared_auth_env,
+):
+    device, _, authenticated = shared_auth_env
+
+    reference = authenticated._session_reference
+
+    assert reference != device["accessToken"]
+    assert reference not in repr(authenticated)
+    assert device["accessToken"] not in repr(authenticated)
+
+    public_session = accounts.get_account_session(
+        device["accessToken"]
+    )
+
+    assert "_session_reference" not in public_session
+    assert reference not in repr(public_session)
+
+    with pytest.raises(accounts.AccountError) as exc:
+        authenticate_account_token(token=reference)
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_shared_auth_revalidation_success(
+    shared_auth_env,
+):
+    _, _, authenticated = shared_auth_env
+
+    with database.transaction() as conn:
+        refreshed = revalidate_authenticated_identity(
+            identity=authenticated,
+            circle_id=authenticated.circle_id,
+            connection=conn,
+        )
+
+        assert refreshed == authenticated
+        assert conn.in_transaction
+
+
+def test_shared_auth_revalidation_requires_transaction(
+    shared_auth_env,
+):
+    _, _, authenticated = shared_auth_env
+
+    with closing(database.get_connection()) as conn:
+        with pytest.raises(ValueError):
+            revalidate_authenticated_identity(
+                identity=authenticated,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+
+def test_shared_auth_revalidation_wrong_circle(
+    shared_auth_env,
+):
+    _, _, authenticated = shared_auth_env
+
+    with database.transaction() as conn:
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=authenticated,
+                circle_id="circle_other",
+                connection=conn,
+            )
+
+    assert exc.value.code == (
+        "ACTIVE_MEMBERSHIP_REQUIRED"
+    )
+
+
+def test_shared_auth_revalidation_after_logout(
+    shared_auth_env,
+):
+    device, _, authenticated = shared_auth_env
+
+    accounts.logout_account(device["accessToken"])
+
+    with database.transaction() as conn:
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=authenticated,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_shared_auth_revalidation_expired_session(
+    shared_auth_env,
+):
+    _, _, authenticated = shared_auth_env
+
+    with database.transaction() as conn:
+        conn.execute(
+            """
+            UPDATE account_sessions
+            SET created_at = ?,
+                expires_at = ?
+            WHERE token_hash = ?
+            """,
+            (
+                accounts._stamp(
+                    accounts._now() - timedelta(hours=2)
+                ),
+                accounts._stamp(
+                    accounts._now() - timedelta(hours=1)
+                ),
+                authenticated._session_reference,
+            ),
+        )
+
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=authenticated,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_shared_auth_revalidation_after_password_change(
+    shared_auth_env,
+):
+    device, _, authenticated = shared_auth_env
+
+    replacement = "Synthetic-New-Account-Password"
+
+    accounts.change_account_password(
+        token=device["accessToken"],
+        current_password=PASSWORD,
+        new_password=replacement,
+        confirm_password=replacement,
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=authenticated,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_shared_auth_revalidation_after_compromise(
+    shared_auth_env,
+    circle_db,
+):
+    device, _, authenticated = shared_auth_env
+
+    circle_db()
+
+    onboarding.report_account_device_compromised(
+        token=device["accessToken"],
+        device_id=device["deviceId"],
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=authenticated,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_shared_auth_revalidation_recognition_revoked(
+    shared_auth_env,
+):
+    device, _, authenticated = shared_auth_env
+
+    with database.transaction() as conn:
+        conn.execute(
+            """
+            UPDATE account_device_credentials
+            SET revoked_at = ?
+            WHERE device_id = ?
+            """,
+            (
+                accounts._stamp(accounts._now()),
+                device["deviceId"],
+            ),
+        )
+
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=authenticated,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+    assert exc.value.code == "DEVICE_UNAVAILABLE"
+
+
+def test_shared_auth_revalidation_changed_identity(
+    shared_auth_env,
+):
+    _, _, authenticated = shared_auth_env
+
+    changed = replace(
+        authenticated,
+        user_id="usr_other",
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=changed,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+    assert exc.value.code == "IDENTITY_BINDING_CHANGED"
+
+
+def test_shared_auth_revalidation_plain_identity_refused(
+    shared_auth_env,
+):
+    _, _, authenticated = shared_auth_env
+
+    incomplete = AuthenticatedIdentity(
+        user_id=authenticated.user_id,
+        device_id=authenticated.device_id,
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=incomplete,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_shared_auth_revalidation_demo_identity_refused(
+    shared_auth_env,
+):
+    _, _, authenticated = shared_auth_env
+
+    simulated_identity = replace(
+        authenticated,
+        simulated=True,
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(accounts.AccountError) as exc:
+            revalidate_authenticated_identity(
+                identity=simulated_identity,
+                circle_id=authenticated.circle_id,
+                connection=conn,
+            )
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_shared_auth_revalidation_rollback(
+    shared_auth_env,
+):
+    _, _, authenticated = shared_auth_env
+
+    class RollbackTest(Exception):
+        pass
+
+    with pytest.raises(RollbackTest):
+        with database.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE account_sessions
+                SET revoked_at = ?
+                WHERE token_hash = ?
+                """,
+                (
+                    accounts._stamp(accounts._now()),
+                    authenticated._session_reference,
+                ),
+            )
+
+            with pytest.raises(accounts.AccountError):
+                revalidate_authenticated_identity(
+                    identity=authenticated,
+                    circle_id=authenticated.circle_id,
+                    connection=conn,
+                )
+
+            assert conn.in_transaction
+
+            raise RollbackTest()
+
+    with database.transaction() as conn:
+        assert revalidate_authenticated_identity(
+            identity=authenticated,
+            circle_id=authenticated.circle_id,
+            connection=conn,
+        ) == authenticated
+
+
+# --------------------------------------------------
+# Actual onboarding workflow integration contracts
+# --------------------------------------------------
+
+from app import onboarding_hooks as activation_hooks
+
+
+def _create_activation_test_tables():
+    with database.transaction() as conn:
+        conn.execute(
+            """
+            CREATE TABLE synthetic_activation_policy (
+                circle_id TEXT PRIMARY KEY,
+                member_id TEXT NOT NULL
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE synthetic_activation_credential (
+                member_id TEXT PRIMARY KEY
+            )
+            """
+        )
+
+
+def _activation_test_counts():
+    with database.transaction() as conn:
+        return {
+            table: conn.execute(
+                f"SELECT COUNT(*) FROM {table}"
+            ).fetchone()[0]
+            for table in (
+                "circles",
+                "circle_members",
+                "circle_device_trust",
+                "synthetic_activation_policy",
+                "synthetic_activation_credential",
+            )
+        }
+
+
+def _activation_policy(
+    *,
+    circle_id,
+    creator_member_id,
+    connection,
+):
+    assert connection.in_transaction
+
+    member = membership_service.get_member_by_id(
+        creator_member_id,
+        connection=connection,
+    )
+
+    assert member["circleId"] == circle_id
+    assert member["status"] == "ACTIVE"
+
+    assert "CORROBORATE_REQUEST" in member["permissions"]
+
+    connection.execute(
+        """
+        INSERT INTO synthetic_activation_policy
+        VALUES (?, ?)
+        """,
+        (circle_id, creator_member_id),
+    )
+
+
+def _activation_provision(
+    *,
+    connection,
+    member_id,
+    expires_at,
+):
+    assert connection.in_transaction
+
+    member = membership_service.get_member_by_id(
+        member_id,
+        connection=connection,
+    )
+
+    assert member["status"] == "ACTIVE"
+    assert "CORROBORATE_REQUEST" in member["permissions"]
+
+    assert expires_at == (
+        clock.now() + timedelta(days=365)
+    )
+
+    assert connection.execute(
+        """
+        SELECT 1
+        FROM synthetic_activation_policy
+        WHERE circle_id = ?
+        """,
+        (member["circleId"],),
+    ).fetchone() is not None
+
+    connection.execute(
+        """
+        INSERT INTO synthetic_activation_credential
+        VALUES (?)
+        """,
+        (member_id,),
+    )
+
+
+def _activation_callbacks(
+    policy=_activation_policy,
+    provision=_activation_provision,
+):
+    return activation_hooks.OnboardingHooks(
+        initialize_circle_policy=policy,
+        provision_credential=provision,
+    )
+
+
+def test_injected_circle_activation_success(circle_db):
+    _create_activation_test_tables()
+
+    device = new_device()
+    circle_db()
+
+    result = circles.create_circle(
+        token=device["accessToken"],
+        circle_name="Synthetic Hook Circle",
+        hooks=_activation_callbacks(),
+    )
+
+    assert result["membership"]["status"] == "ACTIVE"
+
+    assert result["identity"][
+        "verificationAccessGranted"
+    ] is True
+
+    assert _activation_test_counts() == {
+        "circles": 1,
+        "circle_members": 1,
+        "circle_device_trust": 1,
+        "synthetic_activation_policy": 1,
+        "synthetic_activation_credential": 1,
+    }
+
+
+def test_injected_circle_activation_recoverable_failure(
+    circle_db,
+):
+    _create_activation_test_tables()
+
+    device = new_device()
+    circle_db()
+
+    def provision(**kwargs):
+        _activation_provision(**kwargs)
+
+        raise activation_hooks.CredentialProvisioningUnavailable(
+            "Synthetic recoverable failure"
+        )
+
+    result = circles.create_circle(
+        token=device["accessToken"],
+        circle_name="Synthetic Recoverable Circle",
+        hooks=_activation_callbacks(
+            provision=provision,
+        ),
+    )
+
+    assert result["membership"]["status"] == "ACTIVE"
+
+    assert result["identity"][
+        "verificationAccessGranted"
+    ] is True
+
+    counts = _activation_test_counts()
+
+    assert counts["circles"] == 1
+    assert counts["circle_members"] == 1
+    assert counts["synthetic_activation_policy"] == 1
+    assert counts["synthetic_activation_credential"] == 0
+
+
+def test_injected_circle_activation_policy_failure(
+    circle_db,
+):
+    _create_activation_test_tables()
+
+    device = new_device()
+    circle_db()
+
+    def policy(**kwargs):
+        _activation_policy(**kwargs)
+
+        raise RuntimeError(
+            "Synthetic mandatory policy failure"
+        )
+
+    original = _activation_test_counts()
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic mandatory policy failure",
+    ):
+        circles.create_circle(
+            token=device["accessToken"],
+            circle_name="Synthetic Failed Circle",
+            hooks=_activation_callbacks(
+                policy=policy,
+            ),
+        )
+
+    assert _activation_test_counts() == original
+
+
+def test_injected_circle_activation_unexpected_failure(
+    circle_db,
+):
+    _create_activation_test_tables()
+
+    device = new_device()
+    circle_db()
+
+    def provision(**kwargs):
+        _activation_provision(**kwargs)
+
+        raise RuntimeError(
+            "Synthetic unexpected provisioning failure"
+        )
+
+    original = _activation_test_counts()
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic unexpected provisioning failure",
+    ):
+        circles.create_circle(
+            token=device["accessToken"],
+            circle_name="Synthetic Failed Provisioning",
+            hooks=_activation_callbacks(
+                provision=provision,
+            ),
+        )
+
+    assert _activation_test_counts() == original
+
+
+# --------------------------------------------------
+# Membership approval integration contracts
+# --------------------------------------------------
+
+
+def _prepare_membership_activation(application_env):
+    invitation_env, application = application_env
+
+    administrator, result, _, applicant = invitation_env
+
+    _create_activation_test_tables()
+
+    with database.transaction() as conn:
+        _activation_policy(
+            circle_id=result["circle"]["circleId"],
+            creator_member_id=result["membership"]["memberId"],
+            connection=conn,
+        )
+
+    return administrator, result, applicant, application
+
+
+def _decide_with_activation_hooks(
+    env,
+    callbacks,
+    decision="APPROVE",
+):
+    administrator, result, _, application = env
+
+    return circles.decide_membership_application(
+        token=administrator["accessToken"],
+        circle_id=result["circle"]["circleId"],
+        application_id=application["applicationId"],
+        decision=decision,
+        expected_updated_at=application["updatedAt"],
+        hooks=callbacks,
+    )
+
+
+def _unexpected_policy_initialization(**kwargs):
+    raise AssertionError(
+        "Existing circle policy must not be reinitialized."
+    )
+
+
+def _persisted_application_status(application_id):
+    with database.transaction() as conn:
+        row = conn.execute(
+            """
+            SELECT status
+            FROM membership_applications
+            WHERE application_id = ?
+            """,
+            (application_id,),
+        ).fetchone()
+
+        return row[0]
+
+
+def test_injected_membership_approval_success(
+    application_env,
+):
+    env = _prepare_membership_activation(
+        application_env
+    )
+
+    original = _activation_test_counts()
+
+    result = _decide_with_activation_hooks(
+        env,
+        _activation_callbacks(
+            policy=_unexpected_policy_initialization,
+        ),
+    )
+
+    member = result["membership"]
+
+    assert result["application"]["status"] == "APPROVED"
+    assert member["status"] == "ACTIVE"
+    assert member["roles"] == ["MEMBER"]
+
+    assert member["permissions"] == [
+        "CORROBORATE_REQUEST"
+    ]
+
+    assert result["verificationAccessGranted"] is False
+
+    counts = _activation_test_counts()
+
+    assert counts["circle_members"] == (
+        original["circle_members"] + 1
+    )
+
+    assert counts["synthetic_activation_credential"] == (
+        original["synthetic_activation_credential"] + 1
+    )
+
+    assert counts["synthetic_activation_policy"] == (
+        original["synthetic_activation_policy"]
+    )
+
+    assert counts["circle_device_trust"] == (
+        original["circle_device_trust"]
+    )
+
+
+def test_injected_membership_approval_recoverable_failure(
+    application_env,
+):
+    env = _prepare_membership_activation(
+        application_env
+    )
+
+    original = _activation_test_counts()
+
+    def provision(**kwargs):
+        _activation_provision(**kwargs)
+
+        raise activation_hooks.CredentialProvisioningUnavailable(
+            "Synthetic recoverable membership failure"
+        )
+
+    result = _decide_with_activation_hooks(
+        env,
+        _activation_callbacks(
+            policy=_unexpected_policy_initialization,
+            provision=provision,
+        ),
+    )
+
+    assert result["application"]["status"] == "APPROVED"
+    assert result["membership"]["status"] == "ACTIVE"
+
+    assert result["verificationAccessGranted"] is False
+
+    counts = _activation_test_counts()
+
+    assert counts["circle_members"] == (
+        original["circle_members"] + 1
+    )
+
+    assert counts["synthetic_activation_credential"] == (
+        original["synthetic_activation_credential"]
+    )
+
+    assert _persisted_application_status(
+        env[3]["applicationId"]
+    ) == "APPROVED"
+
+
+def test_injected_membership_approval_unexpected_failure(
+    application_env,
+):
+    env = _prepare_membership_activation(
+        application_env
+    )
+
+    original = _activation_test_counts()
+
+    def provision(**kwargs):
+        _activation_provision(**kwargs)
+
+        raise RuntimeError(
+            "Synthetic unexpected membership failure"
+        )
+
+    with pytest.raises(
+        RuntimeError,
+        match="Synthetic unexpected membership failure",
+    ):
+        _decide_with_activation_hooks(
+            env,
+            _activation_callbacks(
+                policy=_unexpected_policy_initialization,
+                provision=provision,
+            ),
+        )
+
+    assert _activation_test_counts() == original
+
+    assert _persisted_application_status(
+        env[3]["applicationId"]
+    ) == "PENDING_APPROVAL"
+
+    # The rolled-back operation can be retried safely.
+
+    result = _decide_with_activation_hooks(
+        env,
+        _activation_callbacks(
+            policy=_unexpected_policy_initialization,
+        ),
+    )
+
+    assert result["application"]["status"] == "APPROVED"
+
+
+def test_injected_membership_rejection_skips_provisioning(
+    application_env,
+):
+    env = _prepare_membership_activation(
+        application_env
+    )
+
+    original = _activation_test_counts()
+
+    def forbidden_provision(**kwargs):
+        raise AssertionError(
+            "Rejected membership cannot receive credentials."
+        )
+
+    result = _decide_with_activation_hooks(
+        env,
+        _activation_callbacks(
+            policy=_unexpected_policy_initialization,
+            provision=forbidden_provision,
+        ),
+        decision="REJECT",
+    )
+
+    assert result["application"]["status"] == "REJECTED"
+    assert result["membership"] is None
+
+    assert result["verificationAccessGranted"] is False
+
+    assert _activation_test_counts() == original
+
+
+# --------------------------------------------------
+# Interrupted membership onboarding recovery
+# --------------------------------------------------
+
+
+def _recover_applicant_device(advance):
+    fresh = accounts.login_account(
+        email="applicant@example.test",
+        password=PASSWORD,
+    )
+
+    before = circles.get_onboarding_status(
+        token=fresh["accessToken"],
+    )
+
+    assert before["state"] == (
+        "DEVICE_REGISTRATION_REQUIRED"
+    )
+
+    assert before["verificationAccessGranted"] is False
+
+    advance()
+
+    replacement = onboarding.register_account_device(
+        token=fresh["accessToken"],
+        device_name="Synthetic Replacement Phone",
+        device_type="mobile",
+    )
+
+    assert replacement["status"] == "SUSPENDED"
+
+    assert replacement["circleTrustStatus"] == (
+        "NOT_APPROVED"
+    )
+
+    assert replacement["verificationAccessGranted"] is False
+
+    return replacement
+
+
+def test_interrupted_onboarding_preserves_pending_application(
+    application_env,
+    circle_db,
+):
+    invitation_env, application = application_env
+
+    admin, result, _, applicant = invitation_env
+
+    replacement = _recover_applicant_device(
+        circle_db
+    )
+
+    assert replacement["deviceId"] != applicant["deviceId"]
+
+    current = circles.get_onboarding_status(
+        token=replacement["accessToken"],
+    )
+
+    assert current["state"] == "MEMBERSHIP_PENDING"
+
+    assert current["membershipApplication"] == application
+
+    assert current["membershipApplication"]["deviceId"] == (
+        applicant["deviceId"]
+    )
+
+    assert current["canCreateCircle"] is False
+    assert current["canJoinCircle"] is False
+
+    assert current["verificationAccessGranted"] is False
+
+    pending = circles.list_pending_membership_applications(
+        token=admin["accessToken"],
+        circle_id=result["circle"]["circleId"],
+    )
+
+    assert len(pending["pendingApplications"]) == 1
+
+    assert pending["pendingApplications"][0]["applicationId"] == (
+        application["applicationId"]
+    )
+
+
+def test_interrupted_onboarding_duplicate_application_refused(
+    application_env,
+    circle_db,
+):
+    invitation_env, application = application_env
+
+    admin, result, _, applicant = invitation_env
+
+    replacement = _recover_applicant_device(
+        circle_db
+    )
+
+    invitation = issue_test_invitation(
+        admin,
+        result,
+    )
+
+    with pytest.raises(accounts.AccountError) as exc:
+        circles.accept_circle_invitation(
+            token=replacement["accessToken"],
+            invitation_code=invitation["invitationCode"],
+        )
+
+    assert exc.value.code == (
+        "MEMBERSHIP_APPLICATION_PENDING"
+    )
+
+    current = circles.get_onboarding_status(
+        token=replacement["accessToken"],
+    )
+
+    assert current["membershipApplication"] == application
+
+
+def test_interrupted_onboarding_approval_requires_new_device_trust(
+    application_env,
+    circle_db,
+):
+    invitation_env, application = application_env
+
+    _, _, _, applicant = invitation_env
+
+    replacement = _recover_applicant_device(
+        circle_db
+    )
+
+    approved = decide_test_application(
+        application_env
+    )
+
+    assert approved["application"]["status"] == "APPROVED"
+
+    assert approved["membership"]["status"] == "ACTIVE"
+
+    current = circles.get_onboarding_status(
+        token=replacement["accessToken"],
+    )
+
+    assert current["state"] == (
+        "DEVICE_APPROVAL_REQUIRED"
+    )
+
+    assert current["membership"]["memberId"] == (
+        approved["membership"]["memberId"]
+    )
+
+    assert current["identity"]["deviceId"] == (
+        replacement["deviceId"]
+    )
+
+    assert current["canRequestDeviceApproval"] is True
+
+    assert current["verificationAccessGranted"] is False
+
+
+def test_interrupted_onboarding_rejection_allows_new_application(
+    application_env,
+    circle_db,
+):
+    invitation_env, application = application_env
+
+    admin, result, _, applicant = invitation_env
+
+    replacement = _recover_applicant_device(
+        circle_db
+    )
+
+    rejected = decide_test_application(
+        application_env,
+        decision="REJECT",
+    )
+
+    assert rejected["application"]["status"] == "REJECTED"
+
+    current = circles.get_onboarding_status(
+        token=replacement["accessToken"],
+    )
+
+    assert current["state"] == "MEMBERSHIP_REJECTED"
+
+    assert current["canJoinCircle"] is True
+
+    invitation = issue_test_invitation(
+        admin,
+        result,
+    )
+
+    circle_db()
+
+    accepted = circles.accept_circle_invitation(
+        token=replacement["accessToken"],
+        invitation_code=invitation["invitationCode"],
+    )
+
+    second = accepted["application"]
+
+    assert second["status"] == "PENDING_APPROVAL"
+
+    assert second["applicationId"] != (
+        application["applicationId"]
+    )
+
+    assert second["deviceId"] == replacement["deviceId"]
+
+    with closing(database.get_connection()) as conn:
+        previous = circles._get_application(
+            conn,
+            application["applicationId"],
+        )
+
+        assert previous["status"] == "REJECTED"
+
+        assert previous["device_id"] == (
+            applicant["deviceId"]
+        )
+
+
+def test_interrupted_onboarding_compromised_application_recovery(
+    application_env,
+    circle_db,
+):
+    invitation_env, application = application_env
+
+    admin, result, _, applicant = invitation_env
+
+    circle_db()
+
+    onboarding.report_account_device_compromised(
+        token=applicant["accessToken"],
+        device_id=applicant["deviceId"],
+    )
+
+    replacement = _recover_applicant_device(
+        circle_db
+    )
+
+    current = circles.get_onboarding_status(
+        token=replacement["accessToken"],
+    )
+
+    assert current["state"] == "MEMBERSHIP_PENDING"
+
+    with pytest.raises(accounts.AccountError) as exc:
+        decide_test_application(
+            application_env
+        )
+
+    assert exc.value.code == (
+        "APPLICANT_DEVICE_UNAVAILABLE"
+    )
+
+    pending = circles.list_pending_membership_applications(
+        token=admin["accessToken"],
+        circle_id=result["circle"]["circleId"],
+    )["pendingApplications"][0]
+
+    assert pending["canApprove"] is False
+    assert pending["canReject"] is True
+
+    decide_test_application(
+        application_env,
+        decision="REJECT",
+    )
+
+    invitation = issue_test_invitation(
+        admin,
+        result,
+    )
+
+    circle_db()
+
+    accepted = circles.accept_circle_invitation(
+        token=replacement["accessToken"],
+        invitation_code=invitation["invitationCode"],
+    )
+
+    assert accepted["application"]["status"] == (
+        "PENDING_APPROVAL"
+    )
+
+    assert accepted["application"]["deviceId"] == (
+        replacement["deviceId"]
+    )

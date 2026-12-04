@@ -7,6 +7,7 @@ from app import account_service as accounts
 from app import membership_service as membership
 from app import device_approval_service as approvals
 from app import account_identity_service as identity
+from app import onboarding_hooks
 
 
 def _refuse(code, message, status=403):
@@ -38,6 +39,40 @@ def _normalize_circle_name(value):
         )
 
     return name
+
+
+CIRCLE_DESCRIPTION_MAX_LENGTH = 500
+
+
+def _normalize_circle_description(value):
+    if value is None:
+        return None
+
+    if not isinstance(value, str):
+        _refuse(
+            "INVALID_CIRCLE_DESCRIPTION",
+            "Circle description must be text.",
+            422,
+        )
+
+    if (
+        len(value) > CIRCLE_DESCRIPTION_MAX_LENGTH
+        or any(
+            not char.isprintable()
+            and char not in ("\n", "\r", "\t")
+            for char in value
+        )
+    ):
+        _refuse(
+            "INVALID_CIRCLE_DESCRIPTION",
+            "Circle description must contain at most "
+            "500 characters and valid text.",
+            422,
+        )
+
+    description = value.strip()
+
+    return description or None
 
 
 def _ensure_no_active_circle(conn, user_id):
@@ -84,6 +119,8 @@ def create_circle(
     *,
     token,
     circle_name,
+    description=None,
+    hooks=None,
 ):
     """Create a circle and bootstrap its first administrator."""
 
@@ -91,6 +128,10 @@ def create_circle(
 
     name = _normalize_circle_name(
         circle_name
+    )
+
+    description = _normalize_circle_description(
+        description
     )
 
     with database.transaction() as conn:
@@ -116,7 +157,7 @@ def create_circle(
 
         member_id = "member_" + str(uuid4())
 
-        stamp = clock.format_timestamp(
+        stamp = clock.format_internal_timestamp(
             clock.now()
         )
 
@@ -126,15 +167,17 @@ def create_circle(
                 id,
                 name,
                 created_by_user_id,
-                created_at
+                created_at,
+                description
             )
-            VALUES (?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?)
             """,
             (
                 circle_id,
                 name,
                 user_id,
                 stamp,
+                description,
             ),
         )
 
@@ -185,6 +228,7 @@ def create_circle(
                 (member_id, permission)
                 for permission in sorted(
                     membership.ADMIN_PERMISSIONS
+                    | {"CORROBORATE_REQUEST"}
                 )
             ],
         )
@@ -249,6 +293,20 @@ def create_circle(
             stamp=stamp,
         )
 
+        if hooks is not None:
+            onboarding_hooks.initialize_new_circle_policy(
+                hooks=hooks,
+                circle_id=circle_id,
+                creator_member_id=member_id,
+                connection=conn,
+            )
+
+            onboarding_hooks.provision_activated_member(
+                hooks=hooks,
+                member_id=member_id,
+                connection=conn,
+            )
+
         resolved = identity.require_verification_identity(
             token=token,
             circle_id=circle_id,
@@ -265,6 +323,7 @@ def create_circle(
             "circle": {
                 "circleId": circle_id,
                 "circleName": name,
+                "description": description,
                 "createdByUserId": user_id,
                 "createdAt": stamp,
             },
@@ -403,6 +462,80 @@ def create_circle_invitation(
             "createdAt": created_at,
             "expiresAt": expires_at,
             "status": "ISSUED",
+        }
+
+
+def list_circle_invitations(
+    *,
+    token,
+    circle_id,
+):
+    """Return non-secret invitation history for an administrator."""
+
+    from contextlib import closing
+
+    accounts._require_account_mode()
+
+    with closing(database.get_connection()) as conn:
+        conn.execute("BEGIN")
+
+        _require_circle_administrator(
+            conn,
+            token,
+            circle_id,
+            "INVITE_MEMBER",
+        )
+
+        stamp = accounts._stamp(
+            accounts._now()
+        )
+
+        rows = conn.execute(
+            """
+            SELECT
+                invitation_id,
+                circle_id,
+                created_by_member_id,
+                created_at,
+                expires_at,
+                consumed_at,
+                revoked_at
+            FROM circle_invitations
+            WHERE circle_id = ?
+            ORDER BY created_at DESC, invitation_id DESC
+            """,
+            (circle_id,),
+        ).fetchall()
+
+        invitations = []
+
+        for row in rows:
+            if row["consumed_at"] is not None:
+                status = "USED"
+
+            elif row["revoked_at"] is not None:
+                status = "REVOKED"
+
+            elif stamp >= row["expires_at"]:
+                status = "EXPIRED"
+
+            else:
+                status = "ISSUED"
+
+            invitations.append({
+                "invitationId": row["invitation_id"],
+                "circleId": row["circle_id"],
+                "createdByMemberId": row["created_by_member_id"],
+                "createdAt": row["created_at"],
+                "expiresAt": row["expires_at"],
+                "consumedAt": row["consumed_at"],
+                "revokedAt": row["revoked_at"],
+                "status": status,
+            })
+
+        return {
+            "circleId": circle_id,
+            "invitations": invitations,
         }
 
 
@@ -649,6 +782,7 @@ def decide_membership_application(
     application_id,
     decision,
     expected_updated_at,
+    hooks=None,
 ):
     """Approve or reject a pending membership application."""
 
@@ -783,7 +917,7 @@ def decide_membership_application(
 
             approved_member_id = "member_" + str(uuid4())
 
-            membership_stamp = clock.format_timestamp(
+            membership_stamp = clock.format_internal_timestamp(
                 clock.now()
             )
 
@@ -816,6 +950,17 @@ def decide_membership_application(
                 )
                 VALUES (?, 'MEMBER')
                 """,
+                (approved_member_id,),
+            )
+
+            conn.execute(
+                '''
+                INSERT INTO member_permissions (
+                    member_id,
+                    permission
+                )
+                VALUES (?, 'CORROBORATE_REQUEST')
+                ''',
                 (approved_member_id,),
             )
 
@@ -871,6 +1016,13 @@ def decide_membership_application(
         member = None
 
         if approved_member_id is not None:
+            if hooks is not None:
+                onboarding_hooks.provision_activated_member(
+                    hooks=hooks,
+                    member_id=approved_member_id,
+                    connection=conn,
+                )
+
             member = membership.get_member_by_id(
                 approved_member_id,
                 connection=conn,
@@ -890,6 +1042,7 @@ def _circle_record(row):
     return {
         "circleId": row["id"],
         "circleName": row["name"],
+        "description": row["description"],
         "createdByUserId": row["created_by_user_id"],
         "createdAt": row["created_at"],
     }

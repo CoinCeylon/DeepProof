@@ -90,3 +90,9 @@ def initialize_database():
         initialize_device_onboarding_tables(connection)
         from app.circle_onboarding_schema import initialize_circle_onboarding_tables
         initialize_circle_onboarding_tables(connection)
+
+        from app.foundation_migrations import (
+            apply_foundation_migrations,
+        )
+
+        apply_foundation_migrations(connection)

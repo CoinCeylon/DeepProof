@@ -30,6 +30,12 @@ class CircleCreationRequest(StrictRequest):
     )
 
 
+    description: str | None = Field(
+        default=None,
+        max_length=circles.CIRCLE_DESCRIPTION_MAX_LENGTH,
+    )
+
+
 class InvitationAcceptanceRequest(StrictRequest):
     invitationCode: str = Field(
         min_length=43,
@@ -61,7 +67,7 @@ def _parse_body(model, payload):
         ) from None
 
 
-def create_circle_router():
+def create_circle_router(*, hooks=None):
     router = APIRouter(
         prefix="/api",
         tags=["Account circle onboarding"],
@@ -95,6 +101,8 @@ def create_circle_router():
         return circles.create_circle(
             token=token,
             circle_name=body.circleName,
+            description=body.description,
+            hooks=hooks,
         )
 
     @router.post(
@@ -113,6 +121,19 @@ def create_circle_router():
         )
 
         return circles.create_circle_invitation(
+            token=_bearer(request),
+            circle_id=circleId,
+        )
+
+    @router.get(
+        "/circles/{circleId}/invitations"
+    )
+    @_account_endpoint
+    def list_invitations(
+        circleId: str,
+        request: Request,
+    ):
+        return circles.list_circle_invitations(
             token=_bearer(request),
             circle_id=circleId,
         )
@@ -196,6 +217,7 @@ def create_circle_router():
             application_id=applicationId,
             decision=body.decision,
             expected_updated_at=body.expectedUpdatedAt,
+            hooks=hooks,
         )
 
     @router.get("/circles/{circleId}")

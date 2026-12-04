@@ -90,16 +90,23 @@ def _get_trust_row(connection, circle_id, device_id):
 
 
 def _get_history_rows(connection, circle_id, device_id):
-    return connection.execute(
+    rows = connection.execute(
         """
         SELECT *
         FROM circle_device_trust_history
         WHERE circle_id = ?
           AND device_id = ?
-        ORDER BY effective_at, event_id
         """,
         (circle_id, device_id),
     ).fetchall()
+
+    return sorted(
+        rows,
+        key=lambda event: (
+            _parse_timestamp(event["effective_at"]),
+            event["event_id"],
+        ),
+    )
 
 
 def _validate_trust_history(trust, history):

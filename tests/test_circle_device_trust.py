@@ -325,7 +325,7 @@ def test_missing_history_refused(trust_db):
     insert_history()
 
     with database.transaction() as conn:
-        conn.execute(
+        _mutate_test_history(conn,
             "DELETE FROM circle_device_trust_history"
         )
 
@@ -356,7 +356,7 @@ def test_discontinuous_history_refused(trust_db):
     insert_history()
 
     with database.transaction() as conn:
-        conn.execute(
+        _mutate_test_history(conn,
             """
             UPDATE circle_device_trust_history
             SET previous_status = 'REJECTED'
@@ -387,7 +387,7 @@ def test_invalid_membership_circle_binding_refused(trust_db):
     insert_history()
 
     with database.transaction() as conn:
-        conn.execute(
+        _mutate_test_identity(conn,
             """
             UPDATE circle_members
             SET circle_id = 'circle_two'
@@ -433,7 +433,7 @@ def test_invalid_device_owner_binding_refused(trust_db):
             ),
         )
 
-        conn.execute(
+        _mutate_test_identity(conn,
             """
             UPDATE devices
             SET owner_id = 'usr_other'
@@ -676,3 +676,139 @@ def test_combined_caller_transaction(
         )
 
         assert conn.in_transaction
+
+
+
+def _mutate_test_history(connection, sql, parameters=()):
+    """Construct synthetic legacy/corrupt history in isolated tests.
+
+    Test-only fixture preparation. Restore the relevant trigger
+    immediately within the same transaction. Never use this
+    helper in application code or against an application database.
+    """
+    import re
+
+    match = re.match(
+        r"^\s*(DELETE\s+FROM|UPDATE)\s+"
+        r"(device_trust_history|"
+        r"circle_device_trust_history|"
+        r"membership_history)\b",
+        sql,
+        re.IGNORECASE,
+    )
+
+    assert match is not None
+    assert connection.in_transaction
+
+    operation = (
+        "delete"
+        if match.group(1).upper().startswith("DELETE")
+        else "update"
+    )
+
+    table = match.group(2).lower()
+
+    trigger_name = f"{table}_immutable_{operation}"
+
+    row = connection.execute(
+        """
+        SELECT sql
+        FROM sqlite_master
+        WHERE type = 'trigger'
+          AND name = ?
+          AND tbl_name = ?
+        """,
+        (trigger_name, table),
+    ).fetchone()
+
+    assert row is not None, (
+        "Expected history protection must be installed."
+    )
+
+    trigger_sql = row[0]
+
+    connection.execute(
+        f"DROP TRIGGER {trigger_name}"
+    )
+
+    try:
+        return connection.execute(
+            sql,
+            parameters,
+        )
+
+    finally:
+        connection.execute(trigger_sql)
+
+
+
+def _mutate_test_identity(connection, sql, parameters=()):
+    """Prepare inconsistent identity data in a temporary test DB."""
+    import re
+    import tempfile
+    from pathlib import Path
+
+    assert connection.in_transaction
+
+    database_file = connection.execute(
+        "PRAGMA database_list"
+    ).fetchone()[2]
+
+    assert database_file
+
+    database_path = Path(database_file).resolve()
+    temporary_root = Path(tempfile.gettempdir()).resolve()
+
+    assert database_path.is_relative_to(temporary_root)
+    assert any(
+        part.startswith("pytest-")
+        for part in database_path.parts
+    ), "Identity corruption fixtures require a pytest database."
+
+    match = re.match(
+        r"^\s*(UPDATE|DELETE\s+FROM)\s+"
+        r"(devices|circle_members|circle_device_trust)\b",
+        sql,
+        re.IGNORECASE,
+    )
+
+    assert match is not None
+
+    operation = (
+        "delete"
+        if match.group(1).upper().startswith("DELETE")
+        else "update"
+    )
+
+    table = match.group(2).lower()
+
+    trigger_name = (
+        f"{table}_identity_immutable_{operation}"
+    )
+
+    row = connection.execute(
+        """
+        SELECT sql
+        FROM sqlite_master
+        WHERE type = 'trigger'
+          AND name = ?
+          AND tbl_name = ?
+        """,
+        (trigger_name, table),
+    ).fetchone()
+
+    assert row is not None, (
+        "Expected identity protection must be installed."
+    )
+
+    trigger_sql = row[0]
+
+    connection.execute(
+        f"DROP TRIGGER {trigger_name}"
+    )
+
+    try:
+        return connection.execute(sql, parameters)
+
+    finally:
+        connection.execute(trigger_sql)

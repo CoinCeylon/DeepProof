@@ -1239,7 +1239,7 @@ def test_pending_list_refuses_missing_history(approval_http):
     )
 
     with database.transaction() as conn:
-        conn.execute(
+        _mutate_test_history(conn,
             """
             DELETE FROM circle_device_trust_history
             WHERE circle_id = ?
@@ -1262,3 +1262,66 @@ def test_pending_list_refuses_missing_history(approval_http):
     )
 
     assert response.headers["cache-control"] == "no-store"
+
+
+
+def _mutate_test_history(connection, sql, parameters=()):
+    """Construct synthetic legacy/corrupt history in isolated tests.
+
+    Test-only fixture preparation. Restore the relevant trigger
+    immediately within the same transaction. Never use this
+    helper in application code or against an application database.
+    """
+    import re
+
+    match = re.match(
+        r"^\s*(DELETE\s+FROM|UPDATE)\s+"
+        r"(device_trust_history|"
+        r"circle_device_trust_history|"
+        r"membership_history)\b",
+        sql,
+        re.IGNORECASE,
+    )
+
+    assert match is not None
+    assert connection.in_transaction
+
+    operation = (
+        "delete"
+        if match.group(1).upper().startswith("DELETE")
+        else "update"
+    )
+
+    table = match.group(2).lower()
+
+    trigger_name = f"{table}_immutable_{operation}"
+
+    row = connection.execute(
+        """
+        SELECT sql
+        FROM sqlite_master
+        WHERE type = 'trigger'
+          AND name = ?
+          AND tbl_name = ?
+        """,
+        (trigger_name, table),
+    ).fetchone()
+
+    assert row is not None, (
+        "Expected history protection must be installed."
+    )
+
+    trigger_sql = row[0]
+
+    connection.execute(
+        f"DROP TRIGGER {trigger_name}"
+    )
+
+    try:
+        return connection.execute(
+            sql,
+            parameters,
+        )
+
+    finally:
+        connection.execute(trigger_sql)

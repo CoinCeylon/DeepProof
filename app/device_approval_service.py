@@ -105,7 +105,7 @@ def _active_member(conn, circle_id, user_id):
 
 
 def _event_time(conn, circle_id, device_id):
-    stamp = clock.format_timestamp(
+    stamp = clock.format_internal_timestamp(
         clock.now()
     )
 
@@ -122,7 +122,7 @@ def _event_time(conn, circle_id, device_id):
     ):
         _refuse(
             "TRUST_EVENT_TIME_CONFLICT",
-            "Please retry in the next UTC second.",
+            "Please retry after the current trust event time.",
             409,
         )
 
@@ -374,11 +374,11 @@ def _activate_approved_device(
 
     if (
         trust._parse_timestamp(stamp)
-        <= trust._parse_timestamp(history[-1]["effective_at"])
+        < trust._parse_timestamp(history[-1]["effective_at"])
     ):
         _refuse(
             "TRUST_EVENT_TIME_CONFLICT",
-            "Please retry in the next UTC second.",
+            "Device activation time precedes registration.",
             409,
         )
 

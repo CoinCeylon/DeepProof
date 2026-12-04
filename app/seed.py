@@ -70,11 +70,7 @@ def seed_database():
         )
         for device in devices:
             cursor = connection.execute(
-                """INSERT INTO devices (
-                   id, owner_id, device_name, device_type, trust_status,
-                   created_at, last_used, compromised_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO NOTHING""",
+                'INSERT INTO devices (\n                   id, owner_id, device_name, device_type, trust_status,\n                   created_at, last_used, compromised_at\n                ) \n        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8\n        WHERE NOT EXISTS (\n            SELECT 1 FROM devices WHERE id = ?1\n        )\n        ',
                 device,
             )
             if cursor.rowcount == 1:

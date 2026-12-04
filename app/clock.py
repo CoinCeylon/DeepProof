@@ -63,3 +63,59 @@ def preserve_clock_on_failure():
         except BaseException:
             _demo_offset_seconds = original_offset
             raise
+
+
+def format_internal_timestamp(value: datetime) -> str:
+    """Format an authoritative internal UTC event timestamp.
+
+    Preserve microsecond precision without changing
+    canonical signed payload timestamps.
+    """
+
+    if (
+        not isinstance(value, datetime)
+        or value.utcoffset() is None
+    ):
+        raise ValueError(
+            "Timezone-aware datetime required."
+        )
+
+    return value.astimezone(
+        timezone.utc
+    ).isoformat(
+        timespec="microseconds"
+    ).replace("+00:00", "Z")
+
+
+def parse_internal_timestamp(value: str) -> datetime:
+    """Parse canonical legacy or precise internal UTC timestamps."""
+
+    if not isinstance(value, str):
+        raise ValueError(
+            "UTC timestamp string required."
+        )
+
+    if len(value) == 20:
+        pattern = "%Y-%m-%dT%H:%M:%SZ"
+        formatter = format_timestamp
+
+    elif len(value) == 27:
+        pattern = "%Y-%m-%dT%H:%M:%S.%fZ"
+        formatter = format_internal_timestamp
+
+    else:
+        raise ValueError(
+            "Unsupported UTC timestamp format."
+        )
+
+    parsed = datetime.strptime(
+        value,
+        pattern,
+    ).replace(tzinfo=timezone.utc)
+
+    if formatter(parsed) != value:
+        raise ValueError(
+            "Noncanonical UTC timestamp."
+        )
+
+    return parsed

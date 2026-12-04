@@ -414,7 +414,29 @@ def _validate_session_device(connection, token_hash, user_id):
 
 
 def _session_account(connection, token):
-    digest = _token_hash(token)
+    return _session_account_by_hash(
+        connection,
+        _token_hash(token),
+    )
+
+
+def _session_account_by_hash(connection, digest):
+    """Internal lookup using a server-derived session reference.
+
+    Never accept this reference as a public bearer credential.
+    The caller owns the database connection and transaction.
+    """
+
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or any(c not in "0123456789abcdef" for c in digest)
+    ):
+        raise AccountError(
+            "UNAUTHENTICATED",
+            "Invalid internal session reference.",
+            401,
+        )
 
     row = connection.execute(
         """
