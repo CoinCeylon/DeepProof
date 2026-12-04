@@ -1967,7 +1967,7 @@ def test_challenge_cancellation_preserves_metadata(
     assert get_request_cancellation(
         delivered_challenge.requestId,
         connection=connection,
-    ) == prepared_cancellation.model_dump()    
+    ) == prepared_cancellation.model_dump()
 
 # --------------------------------------------------
 # 16. Invalid cancellation lifecycle states
@@ -2059,7 +2059,7 @@ def test_missing_challenge_cancellation(
         ),
         cancelled_at=prepared_cancellation.cancelledAt,
         connection=connection,
-    ) is False    
+    ) is False
 
 # --------------------------------------------------
 # 17. Cancellation metadata requirements
@@ -2111,7 +2111,7 @@ def test_cancellation_timestamp_must_match_metadata(
     assert get_challenge(
         delivered_challenge.challengeId,
         connection=connection,
-    ) == delivered_challenge.model_dump()    
+    ) == delivered_challenge.model_dump()
 
 # --------------------------------------------------
 # 18. Cancellation timing boundaries
@@ -2164,7 +2164,7 @@ def test_challenge_cancellation_time_boundaries(
 
     assert challenge["state"] == (
         "cancelled" if expected else "issued"
-    )    
+    )
 
 # --------------------------------------------------
 # 19. Cancellation transaction ownership
@@ -2259,7 +2259,7 @@ def test_challenge_cancellation_connection_remains_open(
         "SELECT 1"
     ).fetchone()[0] == 1
 
-    assert connection.in_transaction is True    
+    assert connection.in_transaction is True
 
 # Person 2 authoritative context contract regression tests.
 from backend.app.services.request_context_service import AuthoritativeRequestContextService
