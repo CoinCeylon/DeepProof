@@ -99,7 +99,7 @@ const destinations = [
   ['Dashboard', 'Dashboard'],
   ['My Requests', 'My Requests'],
   ['Inbox', 'Inbox'],
-  ['Circle', 'Circle Members'],
+  ['Circle', 'Circle Management'],
   ['Receipts', 'My Receipts'],
   ['Profile', 'Profile and Settings'],
 ] as const
@@ -138,6 +138,29 @@ for (const [label, heading] of destinations) {
         exact: true,
       }),
     ).toBeVisible()
+
+    if (label === 'Circle') {
+      await expect(
+        page.getByRole('heading', {
+          name: 'Browser Test Family',
+          exact: true,
+        }),
+      ).toBeVisible()
+
+      await expect(
+        page.getByRole('heading', {
+          name: 'Browser Test Member',
+          exact: true,
+        }),
+      ).toBeVisible()
+
+      await expect(
+        page.getByText(
+          'Please select an authenticated session.',
+          { exact: true },
+        ),
+      ).toHaveCount(0)
+    }
 
     await expect(link).toHaveAttribute(
       'aria-current',
@@ -363,12 +386,27 @@ test('signed-out users cannot access protected layout', async ({
 
   await expect(
     page.getByRole('heading', {
-      name: 'Demo Identity Selection',
+      name: 'Welcome to DeepProof',
     }),
   ).toBeVisible()
 
   await expect(
-    page.locator('.app-shell'),
+    page.locator('[data-layout="protected"]'),
+  ).toHaveCount(0)
+
+  await expect(
+    navigation(page),
+  ).toHaveCount(0)
+
+  await expect(
+    page.getByRole('heading', {
+      name: 'Dashboard',
+      exact: true,
+    }),
+  ).toHaveCount(0)
+
+  await expect(
+    page.locator('#app-main-content'),
   ).toHaveCount(0)
 })
 
@@ -648,12 +686,51 @@ test.describe('DeepProof design system', () => {
   }) => {
     await openLayout(page)
 
-    await expect(
-      page.locator('.app-shell'),
-    ).toHaveCSS(
-      'background-color',
-      'rgb(248, 250, 252)',
+    const shell = page.locator('.app-shell')
+
+    await expect(shell).toHaveClass(
+      /dp-dashboard-theme/,
     )
+
+    await expect(shell).toHaveCSS(
+      'color-scheme',
+      'dark',
+    )
+
+    await expect(shell).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    )
+
+    const waves = shell.locator(
+      '.dp-dashboard-background-waves',
+    )
+
+    await expect(waves).toHaveCount(1)
+    await expect(waves).toBeVisible()
+    await expect(waves).toHaveCSS('position', 'fixed')
+
+    const pageToken = await shell.evaluate(
+      element => getComputedStyle(element)
+        .getPropertyValue('--dp-bg-page')
+        .trim(),
+    )
+
+    expect(pageToken.toLowerCase())
+      .toBe('#080f20')
+
+    const image = await waves.evaluate(
+      element => getComputedStyle(element).backgroundImage,
+    )
+
+    expect(image).toContain('linear-gradient')
+    expect(image).toContain('rgb(20, 19, 46)')
+    expect(image).toContain('rgb(11, 20, 40)')
+    expect(image).toContain('rgb(6, 19, 35)')
+
+    await expect(
+      waves.locator('svg'),
+    ).toHaveCount(1)
   })
 
   test('applies the shared active navigation colour', async ({
@@ -665,7 +742,7 @@ test.describe('DeepProof design system', () => {
       navigation(page).locator('[aria-current="page"]'),
     ).toHaveCSS(
       'color',
-      'rgb(67, 56, 202)',
+      'rgb(196, 181, 253)',
     )
   })
 
