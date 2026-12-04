@@ -1,3 +1,5 @@
+import { DashboardRecentActivity } from '../components/requests/DashboardRecentActivity'
+
 import {
   Link,
   useNavigate,
@@ -330,10 +332,18 @@ export function DashboardContent({
 
           {state.status === 'success' &&
             recentRequests.length > 0 && (
-              <RequestTable
-                requests={recentRequests}
-                caption="Recent verification requests"
-              />
+              <>
+                <div className="dp-dashboard-desktop-activity">
+                  <RequestTable
+                    requests={recentRequests}
+                    caption="Recent verification requests"
+                  />
+                </div>
+
+                <DashboardRecentActivity
+                  requests={recentRequests}
+                />
+              </>
             )}
 
         </Card>
@@ -342,10 +352,7 @@ export function DashboardContent({
       {/* 5. Verification lifecycle disclaimer */}
 
       <aside className="dp-request-notice">
-        Request lifecycle indicators are not
-        cryptographic verification results.
-        Open an individual request to review
-        its authoritative verification status.
+        Request statuses are not verification results. Open a request to view its verification status.
       </aside>
 
     </div>

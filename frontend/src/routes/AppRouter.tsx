@@ -1,3 +1,4 @@
+import { RequestDetailsPage } from '../pages/RequestDetailsPage'
 
 /**
  * DeepProof - Application Routing
@@ -37,7 +38,6 @@ import {
 
 import {
   LoginPage,
-  RequestDetailsPage,
   InboxPage,
   DirectReviewPage,
   CorroborationReviewPage,

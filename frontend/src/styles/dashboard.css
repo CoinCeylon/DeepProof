@@ -856,3 +856,491 @@
     padding: 14px;
   }
 }
+
+/* =========================================
+   17. Compact dashboard mobile layout
+   ========================================= */
+
+@media (max-width: 767px) {
+
+  .dp-dashboard-theme .dp-dashboard-page {
+    gap: 16px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-hero {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-hero-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-hero-icon svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stats {
+    gap: 10px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat {
+    padding: 10px;
+    gap: 5px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-label {
+    min-height: 0;
+    line-height: 1.4;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-value {
+    font-size: 1.375rem;
+  }
+
+  .dp-dashboard-theme .dp-request-mobile-card {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .dp-dashboard-theme .dp-request-mobile-card-header {
+    padding-bottom: 8px;
+    gap: 6px;
+  }
+
+  .dp-dashboard-theme .dp-request-mobile-details {
+    gap: 6px;
+  }
+
+  .dp-dashboard-theme .dp-request-mobile-detail {
+    grid-template-columns:
+      minmax(0, 0.85fr)
+      minmax(0, 1.15fr);
+    gap: 6px;
+  }
+
+  .dp-dashboard-theme .dp-request-mobile-detail dd {
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .dp-dashboard-theme .dp-request-mobile-card-footer {
+    padding-top: 4px;
+  }
+
+  .dp-dashboard-theme .dp-request-mobile-action {
+    min-height: 44px;
+  }
+
+}
+
+@media (max-width: 359px) {
+
+  .dp-dashboard-theme .dp-dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat {
+    padding: 9px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-label {
+    font-size: 0.75rem;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-value {
+    font-size: 1.25rem;
+  }
+
+  .dp-dashboard-theme .dp-request-mobile-detail dt,
+  .dp-dashboard-theme .dp-request-mobile-detail dd {
+    font-size: 0.75rem;
+  }
+
+}
+
+
+/* =========================================
+   19. Compact mobile activity list
+   ========================================= */
+
+.dp-dashboard-mobile-activity {
+  display: none;
+}
+
+@media (max-width: 767px) {
+
+  .dp-dashboard-desktop-activity {
+    display: none;
+  }
+
+  .dp-dashboard-mobile-activity {
+    display: block;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .dp-dashboard-mobile-activity li {
+    margin: 0;
+    padding: 0;
+  }
+
+  .dp-dashboard-activity-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 4px;
+    min-height: 64px;
+    width: 100%;
+    text-decoration: none;
+  }
+
+  .dp-dashboard-activity-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    gap: 5px;
+  }
+
+  .dp-dashboard-activity-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .dp-dashboard-activity-row > svg {
+    flex-shrink: 0;
+  }
+
+  .dp-dashboard-activity-row:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+}
+
+
+/* =========================================
+   20. Enhanced mobile background waves
+   ========================================= */
+
+@media (max-width: 767px) {
+
+  .dp-dashboard-theme .dp-dashboard-background-waves {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-background-waves svg {
+    opacity: 1;
+    width: 100%;
+    height: 100%;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-background-waves {
+    background:
+      radial-gradient(
+        ellipse at 0% 30%,
+        rgb(121 36 206 / 32%),
+        transparent 65%
+      ),
+      radial-gradient(
+        ellipse at 100% 65%,
+        rgb(13 148 136 / 30%),
+        transparent 65%
+      ),
+      var(--dp-bg-page);
+  }
+
+}
+
+
+/* 21. Compact mobile dashboard shell */
+
+@media (max-width: 767px) {
+  .dp-dashboard-theme {
+    --dp-header-mobile-height: 56px;
+    --dp-logo-horizontal-mobile: 130px;
+  }
+
+  .dp-dashboard-theme .app-header-inner {
+    padding: 4px 12px;
+    gap: 6px;
+  }
+
+  .dp-dashboard-theme .app-main {
+    padding: 12px;
+  }
+
+  .dp-dashboard-theme .app-nav-link {
+    font-size: 13px;
+    padding: 10px 12px;
+    min-height: 44px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-page {
+    gap: 14px;
+  }
+
+  .dp-dashboard-theme .dp-page-header-title {
+    font-size: 20px;
+  }
+
+  .dp-dashboard-theme .dp-page-header-description {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .dp-dashboard-theme .dp-page-header-actions {
+    width: auto;
+  }
+
+  .dp-dashboard-theme .dp-page-header-actions .dp-button {
+    width: auto;
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+}
+
+
+/* 22. Compact mobile hero */
+
+@media (max-width: 767px) {
+  .dp-dashboard-theme .dp-dashboard-page .dp-dashboard-hero {
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-items: start;
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-hero-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-hero-icon svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-hero h2 {
+    font-size: 16px;
+    line-height: 1.35;
+    margin-bottom: 4px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-hero p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-hero .dp-button {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    font-size: 13px;
+    padding: 8px;
+  }
+}
+
+
+/* 23. Compact mobile overview cards */
+
+@media (max-width: 767px) {
+  .dp-dashboard-theme .dp-dashboard-page .dp-dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-page .dp-dashboard-stat {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: center;
+    align-content: start;
+    padding: 10px;
+    gap: 6px;
+    min-height: 0;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-label {
+    min-height: 0;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat-value {
+    grid-column: 1 / -1;
+    font-size: 20px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-stat .dp-request-table-link {
+    grid-column: 1 / -1;
+    margin-top: 0;
+    min-height: 44px;
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+}
+
+
+/* 24. Compact mobile activity and footer */
+
+@media (max-width: 767px) {
+  .dp-dashboard-theme .dp-feature-section-header h2 {
+    font-size: 16px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-activity-row {
+    min-height: 56px;
+    padding: 6px 4px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-activity-title {
+    font-size: 13px;
+  }
+
+  .dp-dashboard-theme .dp-dashboard-activity-content {
+    gap: 4px;
+  }
+
+  .dp-dashboard-theme .dp-card:has(.dp-dashboard-mobile-activity) {
+    padding: 8px;
+  }
+
+  .dp-dashboard-theme .dp-request-notice {
+    padding: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .dp-dashboard-theme .app-footer-inner {
+    padding: 10px;
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+
+
+/* 25. Mobile header refinement */
+
+@media (max-width: 767px) {
+
+  .dp-dashboard-theme {
+    --dp-logo-horizontal-mobile: 156px;
+  }
+
+  .dp-dashboard-theme .app-brand .brand-logo {
+    width: 156px;
+    max-width: 100%;
+  }
+
+  .dp-dashboard-theme .app-menu-toggle svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dp-dashboard-theme .app-menu-toggle {
+    width: 44px;
+    height: 44px;
+    padding: 8px;
+  }
+
+}
+
+
+/* 26. Subtle verification information note */
+
+.dp-dashboard-theme .dp-dashboard-page .dp-request-notice {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 4px 2px;
+  color: var(--dp-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+
+/* 27. Mobile recent requests heading alignment */
+
+@media (max-width: 767px) {
+
+  .dp-dashboard-theme .dp-feature-section-header:has(#recent-requests) {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .dp-dashboard-theme #recent-requests {
+    font-size: 15px;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .dp-dashboard-theme .dp-feature-section-header:has(#recent-requests) .dp-button {
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 0;
+    font-size: 11px;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .dp-dashboard-theme .dp-feature-section-header:has(#recent-requests) .dp-button svg {
+    width: 13px;
+    height: 13px;
+  }
+
+}
+
+
+/* 28. Mobile single-line footer */
+
+@media (max-width: 767px) {
+
+  .dp-dashboard-theme .app-footer-inner {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 12px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .dp-dashboard-theme .app-footer-separator {
+    display: inline;
+  }
+
+}

@@ -12,8 +12,12 @@ import '../../styles/dashboard.css'
 export function AppLayout() {
   const location = useLocation()
 
-  const isDashboard =
-    location.pathname.replace(/\/+$/, '') === '/dashboard'
+  const pathname = location.pathname.replace(/\/+$/, '')
+
+  const useDarkTheme =
+    pathname === '/dashboard' ||
+    pathname === '/requests' ||
+    /^\/requests\/[^/]+$/.test(pathname)
 
   const [previousLocationKey, setPreviousLocationKey] =
     useState(location.key)
@@ -54,12 +58,12 @@ export function AppLayout() {
   return (
     <div
       className={
-        isDashboard
+        useDarkTheme
           ? 'app-shell dp-dashboard-theme'
           : 'app-shell'
       }
     >
-      {isDashboard && <DashboardBackgroundWaves />}
+      {useDarkTheme && <DashboardBackgroundWaves />}
 
       <a
         href="#app-main-content"

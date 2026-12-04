@@ -1,3 +1,8 @@
+import { RequestCreationWorkflow } from '../components/requests/RequestCreationWorkflow'
+import type { RequestCreationOptions } from '../components/requests/RequestCreationWorkflow'
+
+import '../styles/myRequests.css'
+import { MyRequestsMobileTable } from '../components/requests/MyRequestsMobileTable'
 import { useState } from 'react'
 
 import {
@@ -41,6 +46,7 @@ import {
 } from '../components/requests/RequestTable'
 
 import '../styles/requestFeatures.css'
+import '../styles/dashboard.css'
 
 type PageFilter =
   RequestFilter |
@@ -75,15 +81,26 @@ function isPageFilter(
 }
 
 export function MyRequestsPage() {
+  const query = useMyRequests()
+
+  return <MyRequestsContent {...query} />
+}
+
+export function MyRequestsContent({
+  state,
+  refresh,
+  creationOptions,
+}: ReturnType<typeof useMyRequests> & {
+  creationOptions?: RequestCreationOptions
+}) {
   const [
     searchParams,
     setSearchParams,
   ] = useSearchParams()
 
-  const {
-    state,
-    refresh,
-  } = useMyRequests()
+
+
+  const [previewComplete, setPreviewComplete] = useState(false)
 
   const [search, setSearch] = useState('')
 
@@ -195,7 +212,7 @@ export function MyRequestsPage() {
   }
 
   return (
-    <div className="dp-feature-page">
+    <div className="dp-feature-page dp-my-requests-page">
 
       <PageHeader
         title="My Requests"
@@ -232,7 +249,30 @@ export function MyRequestsPage() {
         }
       />
 
-      {creationRequested && (
+      {creationRequested && creationOptions && (
+        <RequestCreationWorkflow
+          options={creationOptions}
+          onClose={() => updateCreation(false)}
+          onPreviewComplete={() => {
+            updateCreation(false)
+            setPreviewComplete(true)
+          }}
+        />
+      )}
+
+      {previewComplete && (
+        <Alert variant="info" title="Preview completed">
+          <p>No request was sent. This was a development preview.</p>
+          <Button
+            variant="secondary"
+            onClick={() => setPreviewComplete(false)}
+          >
+            Dismiss
+          </Button>
+        </Alert>
+      )}
+
+      {creationRequested && !creationOptions && (
         <Alert
           variant="info"
           title="Request creation"
@@ -257,7 +297,7 @@ export function MyRequestsPage() {
 
           <Input
             label="Search Requests"
-            placeholder="Search by request, sender or type"
+            placeholder="Search requests..."
             value={search}
             onChange={event => {
               setSearch(event.target.value)
@@ -367,6 +407,7 @@ export function MyRequestsPage() {
                   requests={visibleRequests}
                   caption="My verification requests"
                 />
+<MyRequestsMobileTable requests={visibleRequests} />
 
                 <Pagination
                   page={currentPage}
@@ -381,10 +422,7 @@ export function MyRequestsPage() {
       </section>
 
       <aside className="dp-request-notice">
-        An expired or completed request lifecycle
-        does not necessarily indicate a final
-        verification outcome. Review the individual
-        request for its authoritative result.
+        Request statuses are not verification results. Open a request to view its verification status.
       </aside>
 
     </div>
