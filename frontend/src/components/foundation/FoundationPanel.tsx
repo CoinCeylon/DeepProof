@@ -43,18 +43,29 @@ import {
   DemoIdentitySwitcher,
 } from './DemoIdentitySwitcher'
 
+import { ConfirmationDialog } from '../ui/ConfirmationDialog'
+
 import './foundation.css'
 
 interface FoundationPanelProps {
+  routeTab?: CircleTab | undefined
+  onRouteTabChange?: ((tab: CircleTab) => void) | undefined
   showSessionControls?: boolean
   showClockControls?: boolean
+  allowClockAdvance?: boolean
+  clockRevision?: number
+  onIdentitiesChanged?: () => void
   onClockChanged?: (now: string) => void
   onOpenRules?: () => void
 }
 
 interface SessionPanelProps {
+  routeTab?: CircleTab | undefined
+  onRouteTabChange?: ((tab: CircleTab) => void) | undefined
   identity: AuthIdentity
   showClockControls: boolean
+  allowClockAdvance: boolean
+  clockRevision: number
   onIdentitiesChanged: () => void
   onClockChanged?: ((now: string) => void) | undefined
   onOpenRules?: (() => void) | undefined
@@ -98,8 +109,12 @@ function isAbortError(error: unknown): boolean {
  * the shared authentication session changes.
  */
 function SessionPanel({
+  routeTab,
+  onRouteTabChange,
   identity,
   showClockControls,
+  allowClockAdvance,
+  clockRevision,
   onIdentitiesChanged,
   onClockChanged,
   onOpenRules,
@@ -117,8 +132,18 @@ function SessionPanel({
 
   const [revision, setRevision] = useState(0)
 
-  const [tab, setTab] =
+  const [localTab, setLocalTab] =
     useState<CircleTab>('members')
+
+  const tab = routeTab ?? localTab
+
+  function setTab(next: CircleTab) {
+    if (onRouteTabChange) {
+      onRouteTabChange(next)
+    } else {
+      setLocalTab(next)
+    }
+  }
 
   const [confirmation, setConfirmation] =
     useState<CircleDevice | null>(null)
@@ -210,6 +235,7 @@ function SessionPanel({
     sessionSignal,
     refreshIdentity,
     revision,
+    clockRevision,
   ])
 
   const snapshot =
@@ -309,6 +335,7 @@ function SessionPanel({
   ) {
     if (
       locked ||
+      !allowClockAdvance ||
       !snapshot?.circle.canAdvanceTime
     ) {
       return
@@ -433,7 +460,7 @@ function SessionPanel({
 
   return (
     <>
-      <header className="dp-heading">
+      <div className="dp-heading">
         <div>
           <p className="dp-eyebrow">
             TRUSTED CIRCLE
@@ -460,7 +487,7 @@ function SessionPanel({
 
           Refresh
         </button>
-      </header>
+      </div>
 
       {error && (
         <p className="dp-alert dp-error" role="alert">
@@ -502,7 +529,9 @@ function SessionPanel({
                     aria-hidden="true"
                   />
 
-                  Prototype clock
+                  {allowClockAdvance
+                    ? 'Prototype clock'
+                    : 'Circle time'}
                 </h2>
 
                 <p>
@@ -512,30 +541,57 @@ function SessionPanel({
                 <small>
                   Simulated application time
                   (UTC).
+                  {!allowClockAdvance && (
+                    <>
+                      {' '}
+                      Use the global demo session controls
+                      to advance simulated time.
+                    </>
+                  )}
                 </small>
               </div>
 
               <div className="dp-actions">
                 {snapshot.circle.canAdvanceTime ? (
                   <>
-                    {([1, 5, 10] as const).map(
-                      minutes => (
+                    {allowClockAdvance && (
+                      <>
                         <button
-                          key={minutes}
                           type="button"
                           disabled={locked}
-                          onClick={() =>
-                            advanceTime(minutes)
-                          }
+                          onClick={() => advanceTime(1)}
                         >
                           <FastForward
                             className="dp-inline-icon"
                             aria-hidden="true"
                           />
-
-                          Skip {minutes} min
+                          Skip 1 min
                         </button>
-                      ),
+
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() => advanceTime(5)}
+                        >
+                          <FastForward
+                            className="dp-inline-icon"
+                            aria-hidden="true"
+                          />
+                          Skip 5 min
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={locked}
+                          onClick={() => advanceTime(10)}
+                        >
+                          <FastForward
+                            className="dp-inline-icon"
+                            aria-hidden="true"
+                          />
+                          Skip 10 min
+                        </button>
+                      </>
                     )}
 
                     <button
@@ -630,71 +686,30 @@ function SessionPanel({
           )}
 
           {confirmation && (
-            <section
-              className="dp-card"
-              aria-label="Confirm device compromise"
-              ref={element => {
-                element?.scrollIntoView?.({
-                  behavior: 'auto',
-                  block: 'center',
-                })
+            <ConfirmationDialog
+              open={true}
+              title="Report this device as compromised?"
+              description={
+                `${confirmation.deviceName} - ${confirmation.ownerName}. ` +
+                'This device will no longer be trusted for future verification responses. ' +
+                'Previously recorded evidence remains subject to historical trust checks.' +
+                (
+                  confirmation.deviceId === identity.deviceId
+                    ? ' Reporting your current device will invalidate your session. You will need another trusted device.'
+                    : ''
+                )
+              }
+              confirmLabel="Confirm report"
+              cancelLabel="Cancel"
+              variant="danger"
+              loading={busy}
+              onConfirm={reportCompromised}
+              onCancel={() => {
+                if (!busy && !mutationRef.current) {
+                  setConfirmation(null)
+                }
               }}
-            >
-              <h2>
-                Report this device
-                as compromised?
-              </h2>
-
-              <p>
-                <strong>
-                  {confirmation.deviceName}
-                </strong>
-                {' - '}
-                {confirmation.ownerName}
-              </p>
-
-              <p>
-                This device will no longer be
-                trusted for future verification
-                responses. Previously recorded
-                evidence remains subject to
-                historical trust checks.
-              </p>
-
-              {confirmation.deviceId ===
-                identity.deviceId && (
-                  <p className="dp-error">
-                    Reporting your current device
-                    will invalidate your session.
-                    You will need another trusted
-                    device.
-                  </p>
-                )}
-
-              <div className="dp-actions">
-                <button
-                  type="button"
-                  className="dp-secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    setConfirmation(null)
-                  }
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="button"
-                  className="dp-danger"
-                  disabled={busy}
-                  onClick={reportCompromised}
-                >
-                  {busy
-                    ? 'Reporting...'
-                    : 'Confirm report'}
-                </button>
-              </div>
-            </section>
+            />
           )}
 
           <CircleManagement
@@ -722,8 +737,13 @@ function SessionPanel({
  * of authentication and session state.
  */
 export function FoundationPanel({
+  routeTab,
+  onRouteTabChange,
   showSessionControls = true,
   showClockControls = true,
+  allowClockAdvance = true,
+  clockRevision = 0,
+  onIdentitiesChanged,
   onClockChanged,
   onOpenRules,
 }: FoundationPanelProps) {
@@ -740,6 +760,8 @@ export function FoundationPanel({
     setIdentityRevision(
       previous => previous + 1,
     )
+
+    onIdentitiesChanged?.()
   }
 
   return (
@@ -758,7 +780,11 @@ export function FoundationPanel({
           <SessionPanel
             key={sessionVersion}
             identity={identity}
+            routeTab={routeTab}
+            onRouteTabChange={onRouteTabChange}
             showClockControls={showClockControls}
+            allowClockAdvance={allowClockAdvance}
+            clockRevision={clockRevision}
             onIdentitiesChanged={refreshIdentities}
             onClockChanged={onClockChanged}
             onOpenRules={onOpenRules}

@@ -103,7 +103,7 @@ const REQUEST_ID =
 const CHALLENGE_ID =
   'ch_87654321-4321-4321-8321-cba987654321'
 
-const LOGIN_HEADING = 'Demo Identity Selection'
+const LOGIN_HEADING = 'Welcome to DeepProof'
 
 const PROTECTED_PAGES = [
   {
@@ -132,11 +132,11 @@ const PROTECTED_PAGES = [
   },
   {
     path: '/circle/members',
-    heading: 'Circle Members',
+    heading: 'Circle Management',
   },
   {
     path: '/circle/devices',
-    heading: 'Registered Devices',
+    heading: 'Circle Management',
   },
   {
     path: '/circle/rules',
@@ -324,7 +324,7 @@ describe('Trusted circle routing', () => {
 
     expectLocation('/circle/members')
 
-    expectHeading('Circle Members')
+    expectHeading('Circle Management')
   })
 
   it('protects the circle entry route', () => {
@@ -334,7 +334,7 @@ describe('Trusted circle routing', () => {
 
     expectHeading(LOGIN_HEADING)
 
-    expectHeadingAbsent('Circle Members')
+    expectHeadingAbsent('Circle Management')
   })
 })
 
@@ -584,7 +584,7 @@ describe('Application authentication transitions', () => {
       authenticatedContext(),
     )
 
-    expectHeading('Registered Devices')
+    expectHeading('Circle Management')
 
     view.updateAuth(createAuthContext({
       sessionVersion: 2,
@@ -594,7 +594,7 @@ describe('Application authentication transitions', () => {
 
     expectHeading(LOGIN_HEADING)
 
-    expectHeadingAbsent('Registered Devices')
+    expectHeadingAbsent('Circle Management')
   })
 
   it('rejects protected access with an aborted session', () => {

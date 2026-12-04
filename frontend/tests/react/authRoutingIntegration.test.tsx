@@ -74,11 +74,13 @@ const FIRST_TOKEN = 'test-token-alex'
 const SECOND_TOKEN = 'test-token-sam'
 const SECOND_DEVICE_TOKEN = 'test-token-alex-device-2'
 
-const LOGIN_HEADING = 'Demo Identity Selection'
+const LOGIN_HEADING = 'Welcome to DeepProof'
 
 const fetchMock = vi.fn<typeof fetch>()
 
 const dashboardFetchMock = vi.fn<typeof fetch>()
+
+const identityListFetchMock = vi.fn<typeof fetch>()
 
 const unexpectedRequests: string[] = []
 
@@ -349,6 +351,8 @@ async function authenticate(
 beforeEach(() => {
   fetchMock.mockReset()
   dashboardFetchMock.mockReset()
+
+  identityListFetchMock.mockReset()
   unexpectedRequests.length = 0
 
   fetchMock.mockImplementation(async (input, init) => {
@@ -365,9 +369,39 @@ beforeEach(() => {
     })
   })
 
+  identityListFetchMock.mockImplementation(async () => {
+    return jsonResponse({
+      simulated: true,
+      identities: [
+        {
+          ...FIRST,
+          fullName: 'Alex',
+          deviceName: 'Alex Phone',
+        },
+        {
+          ...SECOND,
+          fullName: 'Sam',
+          deviceName: 'Sam Phone',
+        },
+        {
+          ...SECOND_DEVICE,
+          fullName: 'Alex',
+          deviceName: 'Alex Tablet',
+        },
+      ],
+    })
+  })
+
   const routedFetch: typeof fetch = (input, init) => {
     const path = String(input)
     const method = init?.method ?? 'GET'
+
+    if (
+      path === '/api/demo/identities' &&
+      method === 'GET'
+    ) {
+      return identityListFetchMock(input, init)
+    }
 
     if (
       path === '/api/requests' &&

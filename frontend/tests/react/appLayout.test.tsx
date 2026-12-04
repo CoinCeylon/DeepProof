@@ -112,7 +112,7 @@ const PRIMARY_DESTINATIONS = [
   {
     label: 'Circle',
     path: '/circle/members',
-    heading: 'Circle Members',
+    heading: 'Circle Management',
   },
   {
     label: 'Receipts',
@@ -348,7 +348,7 @@ function expectMenuClosed() {
 
 function expectLayoutAbsent() {
   expect(
-    document.querySelector('.app-shell'),
+    document.querySelector('[data-layout="protected"]'),
   ).not.toBeInTheDocument()
 
   expect(
@@ -770,7 +770,7 @@ describe('Protected layout session isolation', () => {
     const view = setup()
 
     const originalLayout =
-      document.querySelector('.app-shell')
+      document.querySelector('[data-layout="protected"]')
 
     expect(originalLayout).toBeInTheDocument()
 
@@ -785,7 +785,7 @@ describe('Protected layout session isolation', () => {
     )
 
     const replacementLayout =
-      document.querySelector('.app-shell')
+      document.querySelector('[data-layout="protected"]')
 
     expect(replacementLayout).toBeInTheDocument()
 

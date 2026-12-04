@@ -4,22 +4,48 @@ import { Outlet, useLocation } from 'react-router'
 
 import { AppHeader } from './AppHeader'
 import { AppFooter } from './AppFooter'
+
+import { GlobalDemoControls } from '../foundation/GlobalDemoControls'
 import { DashboardBackgroundWaves } from './DashboardBackgroundWaves'
 
 import '../../styles/layout.css'
 import '../../styles/dashboard.css'
 
+export interface FoundationOutletContext {
+  clockRevision: number
+  notifyIdentitiesChanged: () => void
+}
+
 export function AppLayout() {
   const location = useLocation()
 
-  const isDashboard =
-    location.pathname.replace(/\/+$/, '') === '/dashboard'
+  const pathname =
+    location.pathname.replace(/\/+$/, '')
+
+  const useDarkTheme =
+    pathname === '/dashboard' ||
+    pathname === '/circle' ||
+    pathname.startsWith('/circle/')
 
   const [previousLocationKey, setPreviousLocationKey] =
     useState(location.key)
 
   const [navigationOpen, setNavigationOpen] =
     useState(false)
+
+  const [identityRevision, setIdentityRevision] =
+    useState(0)
+
+  const [clockRevision, setClockRevision] =
+    useState(0)
+
+  function notifyIdentitiesChanged() {
+    setIdentityRevision(previous => previous + 1)
+  }
+
+  function notifyClockChanged() {
+    setClockRevision(previous => previous + 1)
+  }
 
   const menuToggleRef =
     useRef<HTMLButtonElement>(null)
@@ -53,13 +79,14 @@ export function AppLayout() {
 
   return (
     <div
+      data-layout="protected"
       className={
-        isDashboard
+        useDarkTheme
           ? 'app-shell dp-dashboard-theme'
           : 'app-shell'
       }
     >
-      {isDashboard && <DashboardBackgroundWaves />}
+      {useDarkTheme && <DashboardBackgroundWaves />}
 
       <a
         href="#app-main-content"
@@ -81,13 +108,24 @@ export function AppLayout() {
         menuToggleRef={menuToggleRef}
       />
 
+      <GlobalDemoControls
+        identityRevision={identityRevision}
+        onClockChanged={notifyClockChanged}
+        onClockUncertain={notifyClockChanged}
+      />
+
       <main
         id="app-main-content"
         className="app-main"
         tabIndex={-1}
         ref={mainContentRef}
       >
-        <Outlet />
+        <Outlet
+          context={{
+            clockRevision,
+            notifyIdentitiesChanged,
+          }}
+        />
       </main>
 
       <AppFooter />

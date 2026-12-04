@@ -282,7 +282,7 @@ export function CircleManagement({
       aria-label="Circle Management"
     >
 
-      <header className="dp-circle-summary">
+      <div className="dp-circle-summary">
 
         <div>
 
@@ -317,7 +317,7 @@ export function CircleManagement({
 
         </div>
 
-      </header>
+      </div>
 
       <nav
         className="dp-circle-tabs"

@@ -23,6 +23,13 @@ import {
   RootRedirect,
 } from './AuthGuards'
 
+import {
+  FoundationLoginPage,
+  FoundationMembersPage,
+  FoundationDevicesPage,
+  FoundationRulesPage,
+} from '../pages/FoundationPages'
+
 import { ROUTES } from './paths'
 
 import { AppLayout } from '../components/layout/AppLayout'
@@ -36,14 +43,10 @@ import {
 } from '../pages/MyRequestsPage'
 
 import {
-  LoginPage,
   RequestDetailsPage,
   InboxPage,
   DirectReviewPage,
   CorroborationReviewPage,
-  CircleMembersPage,
-  CircleDevicesPage,
-  CircleRulesPage,
   MyReceiptsPage,
   VerifyReceiptPage,
   ProfilePage,
@@ -68,7 +71,7 @@ export function AppRouter() {
       <Route element={<PublicOnlyRoute />}>
         <Route
           path={ROUTES.LOGIN}
-          element={<LoginPage />}
+          element={<FoundationLoginPage />}
         />
       </Route>
 
@@ -127,17 +130,17 @@ export function AppRouter() {
 
           <Route
             path={ROUTES.CIRCLE_MEMBERS}
-            element={<CircleMembersPage />}
+            element={<FoundationMembersPage />}
           />
 
           <Route
             path={ROUTES.CIRCLE_DEVICES}
-            element={<CircleDevicesPage />}
+            element={<FoundationDevicesPage />}
           />
 
           <Route
             path={ROUTES.CIRCLE_RULES}
-            element={<CircleRulesPage />}
+            element={<FoundationRulesPage />}
           />
 
           {/* 4.5 Verification receipts */}

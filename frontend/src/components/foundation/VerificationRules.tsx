@@ -29,7 +29,7 @@ export function VerificationRules({
       className="dp-foundation dp-rules"
       aria-labelledby="dp-rules-title"
     >
-      <header className="dp-heading">
+      <div className="dp-heading">
         <div>
           <p className="dp-eyebrow">
             TRUST AND VERIFICATION
@@ -58,7 +58,7 @@ export function VerificationRules({
             Back to Circle
           </button>
         )}
-      </header>
+      </div>
 
       <section className="dp-card dp-rules-intro">
         <h2>
