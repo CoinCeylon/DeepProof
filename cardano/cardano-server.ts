@@ -11,6 +11,10 @@ import { MeshTxBuilder } from "@meshsdk/core";
 import { getBackendWallet } from "./cardano-wallet";
 
 import {
+  WalletAvailabilityError
+} from "./wallet-availability";
+
+import {
   prepareReceiptRegistration,
   verifyTransactionIdentity
 } from "./receipt-registration";
@@ -118,6 +122,14 @@ async function runRegistrationOperation<T>(
     return await operation();
   } catch (error) {
     recordReceiptRegistrationError(receiptId, errorCode);
+
+    if (
+      errorCode === "BACKEND_WALLET_INITIALIZATION_FAILED" ||
+      errorCode === "BACKEND_WALLET_UTXO_LOOKUP_FAILED"
+    ) {
+      throw new WalletAvailabilityError(errorCode, error);
+    }
+
     throw error;
   }
 }
@@ -597,6 +609,11 @@ app.post(
       res.status(result.httpStatus).json(result.body);
 
     } catch (error) {
+
+      if (error instanceof WalletAvailabilityError) {
+        res.status(503).json(error.failure);
+        return;
+      }
 
       const errorCode =
         error instanceof Error

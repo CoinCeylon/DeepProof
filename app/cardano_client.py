@@ -388,6 +388,36 @@ def handle_http_error(
             http_status=status,
         ) from exc
 
+    # RF17: wallet availability failures have a strict
+    # HTTP 503 contract. Initialization can require operator
+    # configuration repair; UTXO lookup remains retryable.
+    if error_code in {
+        "BACKEND_WALLET_INITIALIZATION_FAILED",
+        "BACKEND_WALLET_UTXO_LOOKUP_FAILED",
+    }:
+        retryable = error_body.get("retryable")
+
+        if (
+            status != 503
+            or set(error_body) != {"error", "retryable"}
+            or type(retryable) is not bool
+            or (
+                error_code == "BACKEND_WALLET_UTXO_LOOKUP_FAILED"
+                and retryable is not True
+            )
+        ):
+            raise CardanoResponseError(
+                "Invalid Cardano wallet availability response",
+                http_status=status,
+            ) from exc
+
+        raise CardanoUnavailableError(
+            f"Cardano service error: {error_code}",
+            error_code=error_code,
+            http_status=status,
+            retryable=retryable,
+        ) from exc
+
     error_rules = {
         "SERVICE_AUTHENTICATION_REQUIRED": (
             401,
