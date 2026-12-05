@@ -5,7 +5,7 @@ import pytest
 
 from app import database, clock, device_registry
 from test_integrated_sender_acceptance import integrated_acceptance
-from test_p2_repository_integration import integrated_request
+from test_request_repository_integration import integrated_request
 
 
 def test_status_requires_authentication(integrated_acceptance):

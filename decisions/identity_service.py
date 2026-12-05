@@ -47,6 +47,39 @@ class IdentityService(Protocol):
         """Check current authoritative device trust."""
         ...
 
+    def is_circle_device_trusted_now(
+        self,
+        *,
+        device_id: str,
+        circle_id: str,
+        connection: sqlite3.Connection | None = None,
+    ) -> bool:
+        """Check current trust in the authoritative request circle."""
+        ...
+
+    def is_circle_device_trusted_at(
+        self,
+        *,
+        device_id: str,
+        circle_id: str,
+        checked_at: datetime,
+        connection: sqlite3.Connection | None = None,
+    ) -> bool:
+        """Check historical trust in the authoritative request circle."""
+        ...
+
+    def capture_historical_trust_reference(
+        self,
+        *,
+        user_id: str,
+        member_id: str,
+        circle_id: str,
+        device_id: str,
+        connection: sqlite3.Connection,
+    ) -> dict:
+        """Capture authoritative trust inside the protected transaction."""
+        ...
+
     def sign_as_device(
         self,
         *,

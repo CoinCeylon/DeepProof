@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from test_p4_receipt_trigger_support import (
+from test_cardano_receipt_trigger_support import (
     make_envelope,
     REQUEST_ID,
 )

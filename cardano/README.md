@@ -50,11 +50,11 @@ authentication tokens or local receipt databases.
 
 ## Build
 
-    npx tsc -p tsconfig.block4C.json
+    npm run build
 
 ## Start
 
-    node dist/cardano-server.js
+    npm start
 
 The service listens on:
 
@@ -69,24 +69,32 @@ through the Authorization Bearer header.
 
 ## Validation status
 
-The Person 4 independent backend candidate completed:
+The consolidated backend candidate has passed:
 
-- 1967 Python regression tests
-- 39 transaction and recovery assertion groups
-- TypeScript compilation validation
+- Locked npm dependency installation.
+- Full TypeScript type checking.
+- Receipt service compilation.
+- All 26 wallet availability regression tests.
 
-These results apply to the accepted independent candidate,
-not the final merged team repository.
+Run the complete local TypeScript validation with:
 
-The default npm test script is not a configured test suite.
+    npm run check
+
+Individual checks:
+
+    npm run typecheck
+    npm run build
+    npm test
+
+These checks do not submit blockchain transactions.
 
 ## Integration status
 
-Full teammate integration and end-to-end validation remain
-pending.
+Live Cardano Preprod verification remains a separate
+deployment verification step.
 
-RF17 remains open for permanent transaction failure and
-wallet availability handling. Existing fail-closed
-protections must be preserved.
+RF17 remains open pending confirmation of permanent
+transaction failure and wallet availability handling.
+Existing fail-closed protections must be preserved.
 
 Production promotion is not authorized.

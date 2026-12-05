@@ -10,45 +10,45 @@ from dataclasses import replace
 
 import pytest
 
-from backend.app.services import cancellation_service
-from backend.app.services.cancellation_service import evaluate_cancellation_eligibility
+from request_management.app.services import cancellation_service
+from request_management.app.services.cancellation_service import evaluate_cancellation_eligibility
 
-from backend.app.services.evidence_compatibility_service import (
+from request_management.app.services.evidence_compatibility_service import (
     EvidenceCompatibilityError,
 )
 
-from backend.app.services.cancellation_dependencies import (
+from request_management.app.services.cancellation_dependencies import (
     CancellationDependencies,
     CancellationEligibility,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationMembership,
 )
 
-from backend.app.services.request_lifecycle_service import (
+from request_management.app.services.request_lifecycle_service import (
     LifecycleForbiddenError,
     LifecycleDependencyError,
     LifecycleIntegrityError,
     LifecycleNotFoundError,
 )
 
-from backend.app.services.cancellation_service import (
+from request_management.app.services.cancellation_service import (
     validate_cancellation_identity,
     validate_cancellation_requester,
     validate_cancellation_membership,
     load_cancellation_context,
 )
 
-from backend.app.services.request_lifecycle_service import (
+from request_management.app.services.request_lifecycle_service import (
     LifecycleConflictError,
 )
 
-from backend.app.services.cancellation_service import (
+from request_management.app.services.cancellation_service import (
     validate_cancellation_lifecycle,
 )
 
-from backend.app.services.cancellation_service import (
+from request_management.app.services.cancellation_service import (
     validate_cancellation_finalisation,
     capture_cancellation_timestamp,
 )
@@ -56,7 +56,7 @@ from backend.app.services.cancellation_service import (
 
 
 from datetime import datetime, timezone
-from backend.app.services.submission_service import SubmissionContext
+from request_management.app.services.submission_service import SubmissionContext
 
 SUBMISSION = SubmissionContext(
     submission_id="sub_550e8400-e29b-41d4-a716-446655440000",
@@ -1841,7 +1841,7 @@ def test_cancellation_eligibility_preserves_transaction(evaluate_eligibility, re
 # 16. Authoritative cancellation policy acceptance
 # --------------------------------------------------
 
-from backend.app.services.cancellation_service import accept_cancellation_policy
+from request_management.app.services.cancellation_service import accept_cancellation_policy
 
 
 @pytest.fixture
@@ -2034,7 +2034,7 @@ def test_acceptance_same_second_as_submission(accept_policy):
 # --------------------------------------------------
 from unittest.mock import Mock
 from pydantic import ValidationError
-from backend.app.models.request import RequestCancellation
+from request_management.app.models.request import RequestCancellation
 
 
 @pytest.fixture

@@ -1,10 +1,14 @@
 {
-  "name": "deepproof-cardano-test",
+  "name": "deepproof-cardano-service",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "DeepProof Cardano receipt registration and verification service.",
+  "main": "dist/cardano-server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsx --test wallet-availability.test.ts",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "build": "tsc --project tsconfig.receipts.json",
+    "check": "npm run typecheck && npm run build && npm test",
+    "start": "node dist/cardano-server.js"
   },
   "keywords": [],
   "author": "",
@@ -23,5 +27,6 @@
     "@types/node": "^26.6.6",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
-  }
+  },
+  "private": true
 }

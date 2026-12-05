@@ -1,11 +1,11 @@
 import sqlite3
 from copy import deepcopy
 import pytest
-from backend.app.models.receipt_verification import ReceiptEnvelope
-from backend.app.services.evidence_compatibility_service import (
+from request_management.app.models.receipt_verification import ReceiptEnvelope
+from request_management.app.services.evidence_compatibility_service import (
     CorroborationCompatibilityAdapter, EvidenceCompatibilityError,
 )
-from backend.app.services.finalisation_compatibility_service import (
+from request_management.app.services.finalisation_compatibility_service import (
     FinalisationCompatibilityAdapter, validate_finalisation_record, convert_direct_record,
 )
 

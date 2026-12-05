@@ -2777,7 +2777,7 @@ from datetime import datetime, timezone
 from unittest.mock import Mock
 
 import pytest
-import app.corroboration_service as p4_service
+import app.corroboration_service as corroboration_service
 
 
 @pytest.fixture
@@ -2788,12 +2788,12 @@ def durable_proof_case(authoritative_durable_proof_case):
 
 @pytest.fixture
 def authoritative_durable_proof_case():
-    from person5.models.proof import (
+    from policy.models.proof import (
         MidnightProofSubmission,
         ProofContextBinding,
         bound_proof_digest,
     )
-    from person5.models.policy_models import StoredProofRecord
+    from policy.models.policy_models import StoredProofRecord
 
     received_at = datetime(
         2026, 11, 26, 10, 6,
@@ -2853,7 +2853,7 @@ def authoritative_durable_proof_case():
 
 def test_7712_valid_stored_proof(authoritative_durable_proof_case):
     result = (
-        p4_service._validate_stored_corroboration_proof(
+        corroboration_service._validate_stored_corroboration_proof(
             **authoritative_durable_proof_case
         )
     )
@@ -2883,9 +2883,9 @@ def test_7712_missing_stored_proof_field(
     )
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError
+        corroboration_service.CorroborationDependencyError
     ):
-        p4_service._validate_stored_corroboration_proof(
+        corroboration_service._validate_stored_corroboration_proof(
             **authoritative_durable_proof_case
         )
 
@@ -2915,9 +2915,9 @@ def test_7712_invalid_stored_proof_record(
     )
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError
+        corroboration_service.CorroborationDependencyError
     ):
-        p4_service._validate_stored_corroboration_proof(
+        corroboration_service._validate_stored_corroboration_proof(
             **authoritative_durable_proof_case
         )
 
@@ -2950,9 +2950,9 @@ def test_7712_conflicting_proof_reuse(
     assert case["stored_proof"] is original_record
 
     with pytest.raises(
-        p4_service.CorroborationError
+        corroboration_service.CorroborationError
     ) as error:
-        p4_service._validate_stored_corroboration_proof(
+        corroboration_service._validate_stored_corroboration_proof(
             **authoritative_durable_proof_case
         )
 
@@ -3007,7 +3007,7 @@ def test_7712_new_proof_preparation(
     adapters = durable_proof_adapters
 
     result = (
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
     )
@@ -3045,7 +3045,7 @@ def test_7712_existing_proof_reused(
     ] = Mock(return_value=stored)
 
     result = (
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
     )
@@ -3066,16 +3066,16 @@ def test_7712_stage_one_failure_prevents_persistence(
     adapters = durable_proof_adapters
 
     adapters["verify_stage_one"].side_effect = (
-        p4_service.CorroborationError(
+        corroboration_service.CorroborationError(
             "PROOF_INVALID",
             "Proof verification failed",
         )
     )
 
     with pytest.raises(
-        p4_service.CorroborationError
+        corroboration_service.CorroborationError
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3090,9 +3090,9 @@ def test_7712_missing_verification_result(
     adapters["verify_stage_one"].return_value = None
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError
+        corroboration_service.CorroborationDependencyError
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3112,7 +3112,7 @@ def test_7712_proof_persistence_failure(
         RuntimeError,
         match="Proof storage unavailable",
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3127,10 +3127,10 @@ def test_7712_proof_not_durably_retrievable(
     ] = Mock(return_value=None)
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError,
+        corroboration_service.CorroborationDependencyError,
         match="not independently retrievable",
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3150,9 +3150,9 @@ def test_7712_invalid_stored_context(
     ].return_value = context_result
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError
+        corroboration_service.CorroborationDependencyError
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3201,10 +3201,10 @@ def test_7712_inconsistent_durable_proof(
         expected = None
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError,
+        corroboration_service.CorroborationDependencyError,
         match=expected,
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3261,7 +3261,7 @@ def orchestration_case(
         return connection
 
     monkeypatch.setattr(
-        p4_service.database,
+        corroboration_service.database,
         "get_connection",
         connect_with_foreign_keys,
     )
@@ -3435,37 +3435,37 @@ def orchestration_case(
     deadline_mock = Mock(side_effect=deadline)
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_prepare_corroboration_stage_one",
         prepare_mock,
     )
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_revalidate_corroboration_stage_two",
         revalidate_mock,
     )
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_sign_and_verify_corroboration_stage_two",
         sign_mock,
     )
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_persist_accepted_corroboration_stage_two",
         evidence_mock,
     )
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_require_corroboration_acceptance_deadline",
         deadline_mock,
     )
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_build_corroboration_acceptance_result",
         Mock(return_value=expected_result),
     )
@@ -3511,7 +3511,7 @@ def orchestration_case(
 def test_7712_atomic_acceptance_success(orchestration_case):
     case = orchestration_case
 
-    result = p4_service._execute_corroboration_acceptance(
+    result = corroboration_service._execute_corroboration_acceptance(
         **case["arguments"]
     )
 
@@ -3549,7 +3549,7 @@ def test_7712_acceptance_rollback_preserves_proof(
     case = orchestration_case
     arguments = case["arguments"]
 
-    failure = p4_service.CorroborationError(
+    failure = corroboration_service.CorroborationError(
         "REQUEST_EXPIRED",
         "Acceptance interrupted",
     )
@@ -3589,9 +3589,9 @@ def test_7712_acceptance_rollback_preserves_proof(
         ]
 
     with pytest.raises(
-        p4_service.CorroborationError
+        corroboration_service.CorroborationError
     ) as error:
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -3611,7 +3611,7 @@ def test_7712_existing_acceptance_bypasses_new_work(
         "resolve_accepted_retry"
     ].return_value = case["expected_result"]
 
-    result = p4_service._execute_corroboration_acceptance(
+    result = corroboration_service._execute_corroboration_acceptance(
         **arguments
     )
 
@@ -3642,7 +3642,7 @@ def test_7712_transactional_retry_recheck(
         case["expected_result"],
     ]
 
-    result = p4_service._execute_corroboration_acceptance(
+    result = corroboration_service._execute_corroboration_acceptance(
         **arguments
     )
 
@@ -3670,7 +3670,7 @@ def test_7712_retry_lookup_failure_is_not_missing(
     )
 
     with pytest.raises(sqlite3.OperationalError):
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -3686,7 +3686,7 @@ def test_7712_retry_preserves_original_submission(
     case = orchestration_case
     arguments = case["arguments"]
 
-    p4_service._execute_corroboration_acceptance(
+    corroboration_service._execute_corroboration_acceptance(
         **arguments
     )
 
@@ -3722,16 +3722,16 @@ def test_7712_retry_after_rollback_reuses_proof(
     original_live = arguments["verify_stage_one"].return_value
 
     arguments["verify_stage_two"].side_effect = (
-        p4_service.CorroborationError(
+        corroboration_service.CorroborationError(
             "ACCESS_DENIED",
             "Acceptance refused",
         )
     )
 
     with pytest.raises(
-        p4_service.CorroborationError
+        corroboration_service.CorroborationError
     ):
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -3748,7 +3748,7 @@ def test_7712_retry_after_rollback_reuses_proof(
     arguments["verify_stage_one"].return_value = fresh_live
     arguments["verify_stage_two"].side_effect = original
 
-    result = p4_service._execute_corroboration_acceptance(
+    result = corroboration_service._execute_corroboration_acceptance(
         **arguments
     )
 
@@ -3784,9 +3784,9 @@ def test_7712_missing_stage_two_result_rolls_back(
     arguments["verify_stage_two"].return_value = None
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError
+        corroboration_service.CorroborationDependencyError
     ):
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -3819,7 +3819,7 @@ def test_7713_corroboration_http_error_mapping(
 ):
     from api.error_handlers import convert_service_error
 
-    error = p4_service.CorroborationError(
+    error = corroboration_service.CorroborationError(
         code,
         "Test corroboration refusal",
     )
@@ -3833,7 +3833,7 @@ def test_7713_corroboration_http_error_mapping(
 def test_7713_dependency_error_http_mapping():
     from api.error_handlers import convert_service_error
 
-    error = p4_service.CorroborationDependencyError(
+    error = corroboration_service.CorroborationDependencyError(
         "Authoritative dependency unavailable"
     )
 
@@ -3869,10 +3869,10 @@ def test_7714_unsuccessful_stage_one_refused(
     adapters["verify_stage_one"].return_value = verification
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError,
+        corroboration_service.CorroborationDependencyError,
         match="successful proof verification",
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3908,9 +3908,9 @@ def test_7714_unsuccessful_stored_proof_refused(
     ] = Mock(return_value=stored)
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError,
+        corroboration_service.CorroborationDependencyError,
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3942,10 +3942,10 @@ def test_7714_verification_substitution_refused(
     adapters["persist_verified_proof"].return_value = substituted
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError,
+        corroboration_service.CorroborationDependencyError,
         match="Live and durable proof mismatch: proof_ref",
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -3974,10 +3974,10 @@ def test_7714_verification_mutation_refused(
     )
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError,
+        corroboration_service.CorroborationDependencyError,
         match="Live verification mutated during persistence",
     ):
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -4012,10 +4012,10 @@ def test_7714_unsuccessful_stage_two_refused(
     arguments["verify_stage_two"].return_value = eligibility
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError,
+        corroboration_service.CorroborationDependencyError,
         match="successful eligibility",
     ):
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -4038,7 +4038,7 @@ def test_7714_unsuccessful_stage_two_refused(
 def test_7714_successful_verification_contract(
     verification,
 ):
-    p4_service._require_successful_stage_one_verification(
+    corroboration_service._require_successful_stage_one_verification(
         verification
     )
 
@@ -4053,7 +4053,7 @@ def test_7714_successful_verification_contract(
 def test_7714_successful_eligibility_contract(
     eligibility,
 ):
-    p4_service._require_successful_stage_two_eligibility(
+    corroboration_service._require_successful_stage_two_eligibility(
         eligibility
     )
 
@@ -4096,19 +4096,19 @@ def test_7714d_acceptance_committed_during_preliminary_check(
     resolver.side_effect = [None, accepted]
 
     preliminary = Mock(
-        side_effect=p4_service.CorroborationError(
+        side_effect=corroboration_service.CorroborationError(
             refusal_code,
             "Preliminary refusal",
         )
     )
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_prepare_corroboration_stage_one",
         preliminary,
     )
 
-    result = p4_service._execute_corroboration_acceptance(
+    result = corroboration_service._execute_corroboration_acceptance(
         **arguments
     )
 
@@ -4140,7 +4140,7 @@ def test_7714d_original_refusal_preserved_without_acceptance(
     case = orchestration_case
     arguments = case["arguments"]
 
-    original = p4_service.CorroborationError(
+    original = corroboration_service.CorroborationError(
         refusal_code,
         "Original preliminary refusal",
     )
@@ -4149,15 +4149,15 @@ def test_7714d_original_refusal_preserved_without_acceptance(
     resolver.side_effect = [None, None]
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_prepare_corroboration_stage_one",
         Mock(side_effect=original),
     )
 
     with pytest.raises(
-        p4_service.CorroborationError
+        corroboration_service.CorroborationError
     ) as captured:
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -4178,7 +4178,7 @@ def test_7714d_retry_conflict_is_not_converted_to_success(
     case = orchestration_case
     arguments = case["arguments"]
 
-    conflict = p4_service.CorroborationError(
+    conflict = corroboration_service.CorroborationError(
         "INVALID_REQUEST",
         "Conflicting submission identity",
     )
@@ -4189,10 +4189,10 @@ def test_7714d_retry_conflict_is_not_converted_to_success(
     ]
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_prepare_corroboration_stage_one",
         Mock(
-            side_effect=p4_service.CorroborationError(
+            side_effect=corroboration_service.CorroborationError(
                 "DUPLICATE_MEMBER",
                 "Duplicate member",
             )
@@ -4200,9 +4200,9 @@ def test_7714d_retry_conflict_is_not_converted_to_success(
     )
 
     with pytest.raises(
-        p4_service.CorroborationError
+        corroboration_service.CorroborationError
     ) as captured:
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -4220,7 +4220,7 @@ def test_7714d_dependency_failure_remains_fail_closed(
     case = orchestration_case
     arguments = case["arguments"]
 
-    failure = p4_service.CorroborationDependencyError(
+    failure = corroboration_service.CorroborationDependencyError(
         "Authoritative dependency unavailable"
     )
 
@@ -4230,10 +4230,10 @@ def test_7714d_dependency_failure_remains_fail_closed(
     ]
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_prepare_corroboration_stage_one",
         Mock(
-            side_effect=p4_service.CorroborationError(
+            side_effect=corroboration_service.CorroborationError(
                 "DUPLICATE_MEMBER",
                 "Duplicate member",
             )
@@ -4241,9 +4241,9 @@ def test_7714d_dependency_failure_remains_fail_closed(
     )
 
     with pytest.raises(
-        p4_service.CorroborationDependencyError
+        corroboration_service.CorroborationDependencyError
     ) as captured:
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -4470,7 +4470,7 @@ def test_7715b1_initial_retry_rollback_failure_closes_connection(
     )
 
     monkeypatch.setattr(
-        p4_service.database,
+        corroboration_service.database,
         "get_connection",
         lambda: connection,
     )
@@ -4491,7 +4491,7 @@ def test_7715b1_initial_retry_rollback_failure_closes_connection(
         sqlite3.OperationalError,
         match="Historical lookup rollback failed",
     ):
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -4662,9 +4662,9 @@ def test_7715b2h_durable_response_conflict(
     ] = Mock(return_value=stored)
 
     with pytest.raises(
-        p4_service.CorroborationError
+        corroboration_service.CorroborationError
     ) as exc:
-        p4_service._prepare_durable_corroboration_proof(
+        corroboration_service._prepare_durable_corroboration_proof(
             **adapters
         )
 
@@ -4696,7 +4696,7 @@ def test_7715b3_lifecycle_refusal_after_durable_proof(
     case = orchestration_case
     arguments = case["arguments"]
 
-    original_error = p4_service.CorroborationError(
+    original_error = corroboration_service.CorroborationError(
         refusal_code,
         "Transactional lifecycle refusal",
     )
@@ -4715,9 +4715,9 @@ def test_7715b3_lifecycle_refusal_after_durable_proof(
     case["revalidate"].side_effect = refuse_after_proof
 
     with pytest.raises(
-        p4_service.CorroborationError
+        corroboration_service.CorroborationError
     ) as captured:
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -4763,7 +4763,7 @@ def test_7715b3d_committed_acceptance_during_proof_preparation(
 
         # Simulate another execution committing acceptance
         # after the proof has been independently persisted.
-        with p4_service.database.transaction() as connection:
+        with corroboration_service.database.transaction() as connection:
             connection.execute(
                 "INSERT INTO policy_probe VALUES (?)",
                 ("policy_test",),
@@ -4809,7 +4809,7 @@ def test_7715b3d_committed_acceptance_during_proof_preparation(
         resolve_committed_acceptance
     )
 
-    result = p4_service._execute_corroboration_acceptance(
+    result = corroboration_service._execute_corroboration_acceptance(
         **arguments
     )
 
@@ -4851,12 +4851,12 @@ def test_7715b3d_durable_preparation_failure_remains_fail_closed(
     arguments = case["arguments"]
 
     if failure_type == "proof_conflict":
-        failure = p4_service.CorroborationError(
+        failure = corroboration_service.CorroborationError(
             "INVALID_REQUEST",
             "Conflicting durable proof",
         )
     elif failure_type == "dependency_failure":
-        failure = p4_service.CorroborationDependencyError(
+        failure = corroboration_service.CorroborationDependencyError(
             "Trusted proof verification unavailable"
         )
     else:
@@ -4867,7 +4867,7 @@ def test_7715b3d_durable_preparation_failure_remains_fail_closed(
     prepare_durable = Mock(side_effect=failure)
 
     monkeypatch.setattr(
-        p4_service,
+        corroboration_service,
         "_prepare_durable_corroboration_proof",
         prepare_durable,
     )
@@ -4880,7 +4880,7 @@ def test_7715b3d_durable_preparation_failure_remains_fail_closed(
     ]
 
     with pytest.raises(type(failure)) as captured:
-        p4_service._execute_corroboration_acceptance(
+        corroboration_service._execute_corroboration_acceptance(
             **arguments
         )
 
@@ -4913,21 +4913,21 @@ def authoritative_historical_retry_3c6b(
     from dataclasses import replace
     from datetime import timedelta
 
-    from person5.models.proof import (
+    from policy.models.proof import (
         MidnightProofSubmission,
         ProofContextBinding,
         bound_proof_digest,
     )
 
-    from person5.models.policy_models import (
+    from policy.models.policy_models import (
         StoredProofRecord,
         PolicyDecisionRecord,
     )
 
-    from person5.midnight.context import context_digest
-    from person5.midnight.proof_engine import VERIFIER_KEY_SHA256
+    from policy.midnight.context import context_digest
+    from policy.midnight.proof_engine import VERIFIER_KEY_SHA256
 
-    from person5.repositories import policy_repository as repository
+    from policy.repositories import policy_repository as repository
 
     service = stage_one_service
 
@@ -5153,6 +5153,81 @@ def authoritative_historical_retry_3c6b(
         service,
         "sign_as_device",
         forbidden,
+    )
+
+
+    # Controlled resolver fixture only.
+    # Production historical storage validation is tested separately.
+    from app import corroboration_history_store
+    from app import clock
+    from copy import deepcopy
+
+    signed = service.parse_timestamp(
+        expected["evidence"]["signedPayload"]["signedAt"]
+    )
+
+    identity_reference = {
+        "userId": inputs["original_user_id"],
+        "memberId": binding.member_id,
+        "circleId": binding.circle_id,
+        "deviceId": binding.device_id,
+    }
+
+    fixture_history = {
+        "signingReference": {
+            **identity_reference,
+            "observedAt": clock.format_internal_timestamp(signed),
+        },
+        "acceptanceReference": {
+            **identity_reference,
+            "observedAt": clock.format_internal_timestamp(accepted),
+        },
+        "credentialReference": {
+            "memberId": binding.member_id,
+            "credentialId": binding.credential_id,
+            "credentialCommitment": binding.credential_commitment,
+            "commitmentVersion": binding.commitment_version,
+            "credentialVersion": binding.credential_version,
+            "observedAt": clock.format_internal_timestamp(accepted),
+        },
+    }
+
+    def controlled_history_lookup(
+        *,
+        policy_decision_id,
+        connection,
+    ):
+        assert connection.in_transaction
+        assert policy_decision_id == decision.policy_decision_id
+        return deepcopy(fixture_history)
+
+    def controlled_history_validation(
+        *,
+        policy_decision_id,
+        signing_reference,
+        acceptance_reference,
+        credential_reference,
+        connection,
+    ):
+        assert connection.in_transaction
+        assert policy_decision_id == decision.policy_decision_id
+
+        assert signing_reference == fixture_history["signingReference"]
+        assert acceptance_reference == fixture_history["acceptanceReference"]
+        assert credential_reference == fixture_history["credentialReference"]
+
+        return True
+
+    monkeypatch.setattr(
+        corroboration_history_store,
+        "get_corroboration_history",
+        controlled_history_lookup,
+    )
+
+    monkeypatch.setattr(
+        corroboration_history_store,
+        "validate_corroboration_history",
+        controlled_history_validation,
     )
 
     dependencies = (
@@ -5483,11 +5558,11 @@ def authoritative_legacy_historical_retry_3c6b(accepted_retry, monkeypatch):
     import base64
     from dataclasses import replace
     from datetime import timedelta
-    from person5.models.proof import MidnightProofSubmission, ProofContextBinding, bound_proof_digest
-    from person5.models.policy_models import StoredProofRecord, PolicyDecisionRecord
-    from person5.midnight.context import context_digest
-    from person5.midnight.proof_engine import VERIFIER_KEY_SHA256
-    from person5.repositories import policy_repository as repository
+    from policy.models.proof import MidnightProofSubmission, ProofContextBinding, bound_proof_digest
+    from policy.models.policy_models import StoredProofRecord, PolicyDecisionRecord
+    from policy.midnight.context import context_digest
+    from policy.midnight.proof_engine import VERIFIER_KEY_SHA256
+    from policy.repositories import policy_repository as repository
     service = stage_one_service
     inputs, expected = accepted_retry
     request = inputs['original_request_context']
@@ -5952,9 +6027,9 @@ def configured_policy_refusal_3c8(
     from contextlib import contextmanager
     from datetime import datetime, timezone
 
-    from person5.services import eligibility_service as policy
-    from person5.services.wiring import init_policy_service
-    from person5.services.verifier import UnconfiguredVerifier
+    from policy.services import eligibility_service as policy
+    from policy.services.wiring import init_policy_service
+    from policy.services.verifier import UnconfiguredVerifier
 
     case = authoritative_historical_retry_3c6b
     service = case["service"]
@@ -6341,7 +6416,7 @@ def test_3c8_stage_one_dependency_error_boundary(
     monkeypatch,
     unconfigured,
 ):
-    from person5.services import eligibility_service as policy
+    from policy.services import eligibility_service as policy
 
     case = authoritative_historical_retry_3c6b
 
@@ -6413,9 +6488,9 @@ def test_3c9_actual_preparation_to_policy(
 ):
     import base64
 
-    from person5.models.proof import MidnightProofSubmission
-    from person5.services import eligibility_service as policy
-    from person5.models.policy_models import EligibilityResult
+    from policy.models.proof import MidnightProofSubmission
+    from policy.services import eligibility_service as policy
+    from policy.models.policy_models import EligibilityResult
 
     service = stage_one_service
 
@@ -6599,7 +6674,7 @@ def test_3c9_actual_preparation_response_conflict(
     response,
     conflicting_response,
 ):
-    from person5.models.proof import MidnightProofSubmission
+    from policy.models.proof import MidnightProofSubmission
 
     service = stage_one_service
 
@@ -6652,7 +6727,7 @@ def test_3c9_actual_preparation_to_revalidation(
     monkeypatch,
     response,
 ):
-    from person5.models.proof import MidnightProofSubmission
+    from policy.models.proof import MidnightProofSubmission
 
     service = stage_one_service
 
@@ -6789,9 +6864,9 @@ def configured_new_submission_policy_3c9(
 
     from contextlib import contextmanager
 
-    from person5.services import eligibility_service as policy
-    from person5.services.wiring import init_policy_service
-    from person5.services.verifier import UnconfiguredVerifier
+    from policy.services import eligibility_service as policy
+    from policy.services.wiring import init_policy_service
+    from policy.services.verifier import UnconfiguredVerifier
 
     request, challenge, _, lifecycle, inputs = (
         stage_one_context
@@ -6986,13 +7061,13 @@ def authoritative_eligibility_runtime_3c10(
     from collections.abc import Mapping
     from contextlib import contextmanager
 
-    from person5.services import eligibility_service as policy
-    from person5.services.wiring import init_policy_service
-    from person5.services.verifier import UnconfiguredVerifier
+    from policy.services import eligibility_service as policy
+    from policy.services.wiring import init_policy_service
+    from policy.services.verifier import UnconfiguredVerifier
 
-    from person5.models.policy_models import MemberRecord
+    from policy.models.policy_models import MemberRecord
 
-    from person5.repositories import policy_repository as repository
+    from policy.repositories import policy_repository as repository
 
     request, challenge, _, lifecycle, inputs = (
         stage_one_context
@@ -7154,6 +7229,15 @@ def authoritative_eligibility_runtime_3c10(
 
             return controls["trusted"]
 
+
+        def is_circle_device_trusted_now(
+            self, *, device_id, circle_id, connection=None
+        ):
+            assert circle_id == request["circleId"]
+            return self.is_device_trusted_now(
+                device_id, connection=connection
+            )
+
     class Finalisations:
 
         def get_finalisation_record(
@@ -7217,7 +7301,7 @@ def authoritative_eligibility_runtime_3c10(
         # Use the actual frozen policy factory.
 
         module = importlib.import_module(
-            'person5.services.policy_config_service'
+            'policy.services.policy_config_service'
         )
 
         factory = getattr(
@@ -7385,14 +7469,14 @@ def test_3c10_actual_eligibility_verifier_boundary(
 ):
     import base64
 
-    from person5.models.proof import (
+    from policy.models.proof import (
         MidnightProofSubmission,
         ProofVerificationResult,
     )
 
-    from person5.models.policy_models import EligibilityResult
+    from policy.models.policy_models import EligibilityResult
 
-    from person5.services import eligibility_service as policy
+    from policy.services import eligibility_service as policy
 
     service = stage_one_service
 
@@ -7615,19 +7699,19 @@ def test_3c11_controlled_native_stage_one(
     import base64
     import hashlib
 
-    from person5.services import eligibility_service as policy
+    from policy.services import eligibility_service as policy
 
-    from person5.midnight.policy_verifier import (
+    from policy.midnight.policy_verifier import (
         NativePolicyVerifier,
     )
 
-    from person5.models.proof import (
+    from policy.models.proof import (
         MidnightProofSubmission,
         ProofVerificationResult,
         bound_proof_digest,
     )
 
-    from person5.midnight.context import context_digest
+    from policy.midnight.context import context_digest
 
     service = stage_one_service
 
@@ -7988,19 +8072,19 @@ def test_3c12_native_durable_persistence(
     import base64
     import hashlib
 
-    from person5.services import eligibility_service as policy
+    from policy.services import eligibility_service as policy
 
-    from person5.midnight.policy_verifier import (
+    from policy.midnight.policy_verifier import (
         NativePolicyVerifier,
     )
 
-    from person5.models.proof import (
+    from policy.models.proof import (
         MidnightProofSubmission,
         ProofVerificationResult,
         bound_proof_digest,
     )
 
-    from person5.midnight.context import context_digest
+    from policy.midnight.context import context_digest
 
     service = stage_one_service
 
@@ -8347,13 +8431,13 @@ def test_3c12_native_durable_persistence(
 
     from functools import partial
 
-    from person5.models.policy_models import StoredProofRecord
+    from policy.models.policy_models import StoredProofRecord
 
-    from person5.midnight.proof_engine import (
+    from policy.midnight.proof_engine import (
         VERIFIER_KEY_SHA256,
     )
 
-    from person5.repositories import (
+    from policy.repositories import (
         policy_repository as repository,
     )
 
@@ -8680,13 +8764,13 @@ def authoritative_durable_runtime_3c12(
     from collections.abc import Mapping
     from contextlib import contextmanager
 
-    from person5.services import eligibility_service as policy
-    from person5.services.wiring import init_policy_service
-    from person5.services.verifier import UnconfiguredVerifier
+    from policy.services import eligibility_service as policy
+    from policy.services.wiring import init_policy_service
+    from policy.services.verifier import UnconfiguredVerifier
 
-    from person5.models.policy_models import MemberRecord
+    from policy.models.policy_models import MemberRecord
 
-    from person5.repositories import policy_repository as repository
+    from policy.repositories import policy_repository as repository
 
     request, challenge, _, lifecycle, inputs = (
         stage_one_context
@@ -8848,6 +8932,15 @@ def authoritative_durable_runtime_3c12(
 
             return controls["trusted"]
 
+
+        def is_circle_device_trusted_now(
+            self, *, device_id, circle_id, connection=None
+        ):
+            assert circle_id == request["circleId"]
+            return self.is_device_trusted_now(
+                device_id, connection=connection
+            )
+
     class Finalisations:
 
         def get_finalisation_record(
@@ -8911,7 +9004,7 @@ def authoritative_durable_runtime_3c12(
         # Use the actual frozen policy factory.
 
         module = importlib.import_module(
-            'person5.services.policy_config_service'
+            'policy.services.policy_config_service'
         )
 
         factory = getattr(
@@ -9204,19 +9297,19 @@ def test_3c13_authoritative_stored_context(
     import base64
     import hashlib
 
-    from person5.services import eligibility_service as policy
+    from policy.services import eligibility_service as policy
 
-    from person5.midnight.policy_verifier import (
+    from policy.midnight.policy_verifier import (
         NativePolicyVerifier,
     )
 
-    from person5.models.proof import (
+    from policy.models.proof import (
         MidnightProofSubmission,
         ProofVerificationResult,
         bound_proof_digest,
     )
 
-    from person5.midnight.context import context_digest
+    from policy.midnight.context import context_digest
 
     service = stage_one_service
 
@@ -9563,13 +9656,13 @@ def test_3c13_authoritative_stored_context(
 
     from functools import partial
 
-    from person5.models.policy_models import StoredProofRecord
+    from policy.models.policy_models import StoredProofRecord
 
-    from person5.midnight.proof_engine import (
+    from policy.midnight.proof_engine import (
         VERIFIER_KEY_SHA256,
     )
 
-    from person5.repositories import (
+    from policy.repositories import (
         policy_repository as repository,
     )
 
@@ -10551,13 +10644,13 @@ def authoritative_atomic_runtime_3c16(
     from collections.abc import Mapping
     from contextlib import contextmanager
 
-    from person5.services import eligibility_service as policy
-    from person5.services.wiring import init_policy_service
-    from person5.services.verifier import UnconfiguredVerifier
+    from policy.services import eligibility_service as policy
+    from policy.services.wiring import init_policy_service
+    from policy.services.verifier import UnconfiguredVerifier
 
-    from person5.models.policy_models import MemberRecord
+    from policy.models.policy_models import MemberRecord
 
-    from person5.repositories import policy_repository as repository
+    from policy.repositories import policy_repository as repository
 
     request, challenge, _, lifecycle, inputs = (
         stage_one_context
@@ -10719,6 +10812,15 @@ def authoritative_atomic_runtime_3c16(
 
             return controls["trusted"]
 
+
+        def is_circle_device_trusted_now(
+            self, *, device_id, circle_id, connection=None
+        ):
+            assert circle_id == request["circleId"]
+            return self.is_device_trusted_now(
+                device_id, connection=connection
+            )
+
     class Finalisations:
 
         def get_finalisation_record(
@@ -10782,7 +10884,7 @@ def authoritative_atomic_runtime_3c16(
         # Use the actual frozen policy factory.
 
         module = importlib.import_module(
-            'person5.services.policy_config_service'
+            'policy.services.policy_config_service'
         )
 
         factory = getattr(
@@ -11036,19 +11138,19 @@ def test_3c16_actual_atomic_acceptance(
     import base64
     import hashlib
 
-    from person5.services import eligibility_service as policy
+    from policy.services import eligibility_service as policy
 
-    from person5.midnight.policy_verifier import (
+    from policy.midnight.policy_verifier import (
         NativePolicyVerifier,
     )
 
-    from person5.models.proof import (
+    from policy.models.proof import (
         MidnightProofSubmission,
         ProofVerificationResult,
         bound_proof_digest,
     )
 
-    from person5.midnight.context import context_digest
+    from policy.midnight.context import context_digest
 
     service = stage_one_service
 
@@ -11395,13 +11497,13 @@ def test_3c16_actual_atomic_acceptance(
 
     from functools import partial
 
-    from person5.models.policy_models import StoredProofRecord
+    from policy.models.policy_models import StoredProofRecord
 
-    from person5.midnight.proof_engine import (
+    from policy.midnight.proof_engine import (
         VERIFIER_KEY_SHA256,
     )
 
-    from person5.repositories import (
+    from policy.repositories import (
         policy_repository as repository,
     )
 

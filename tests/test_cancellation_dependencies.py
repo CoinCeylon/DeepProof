@@ -10,21 +10,21 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from backend.app.services.cancellation_dependencies import (
+from request_management.app.services.cancellation_dependencies import (
     CancellationDependencies,
     CancellationEligibility,
     CancellationTransactionError,
     cancellation_transaction,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationMembership,
 )
 
 
 
 from datetime import datetime, timezone
-from backend.app.services.submission_service import SubmissionContext
+from request_management.app.services.submission_service import SubmissionContext
 
 SUBMISSION = SubmissionContext(
     submission_id="sub_550e8400-e29b-41d4-a716-446655440000",

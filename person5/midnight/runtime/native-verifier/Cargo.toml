@@ -1,8 +1,0 @@
-[package]
-name = "deepproof-native-verifier"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-midnight-transient-crypto = { path = "../verification-research/midnight-ledger-9.0.2/transient-crypto" }
-midnight-serialize = { path = "../verification-research/midnight-ledger-9.0.2/serialize" }

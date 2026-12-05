@@ -9,17 +9,17 @@ from datetime import datetime, timezone
 
 import pytest
 
-from backend.app.models.request import (
+from request_management.app.models.request import (
     CreateRequestInput,
     StoredRequest,
 )
 
-from backend.app.services import (
+from request_management.app.services import (
     lifecycle_clock,
     request_creation_service as service,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationDependencies,
     CreationMembership,
     CreationEligibility,
@@ -29,23 +29,23 @@ from backend.app.services.request_creation_dependencies import (
     creation_transaction,
 )
 
-from backend.app.services.request_creation_service import (
+from request_management.app.services.request_creation_service import (
     create_request,
 )
 
-from backend.app.services.request_validation_service import (
+from request_management.app.services.request_validation_service import (
     RequestBusinessValidationError,
 )
 
-from backend.app.services.request_locking_service import (
+from request_management.app.services.request_locking_service import (
     verify_request_integrity,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     initialize_request_tables,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     initialize_challenge_tables,
 )
 

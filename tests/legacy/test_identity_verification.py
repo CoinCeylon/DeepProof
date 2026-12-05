@@ -63,9 +63,11 @@ class MockIdentityService:
         assert connection is self.connection
         assert connection.in_transaction
 
-    def is_device_trusted_now(
+    def is_circle_device_trusted_now(
         self,
+        *,
         device_id,
+        circle_id,
         connection=None,
     ):
 
@@ -77,9 +79,11 @@ class MockIdentityService:
             and self.trusted_now
         )
 
-    def is_device_trusted_at(
+    def is_circle_device_trusted_at(
         self,
+        *,
         device_id,
+        circle_id,
         checked_at,
         connection=None,
     ):
@@ -143,6 +147,7 @@ def verify(
         signature_b64=(
             SIGNATURE if signature is None else signature
         ),
+        circle_id="circle_other",
         connection=connection,
     )
 
@@ -345,10 +350,12 @@ with closing(sqlite3.connect(":memory:")) as connection:
     # Test 12: Service failure propagates.
     class UnavailableIdentityService(MockIdentityService):
 
-        def is_device_trusted_now(
-            self,
-            device_id,
-            connection=None,
+        def is_circle_device_trusted_now(
+        self,
+        *,
+        device_id,
+        circle_id,
+        connection=None,
         ):
 
             raise sqlite3.OperationalError(

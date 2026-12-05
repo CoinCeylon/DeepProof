@@ -9,11 +9,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from backend.app.models.receipt_verification import (
+from request_management.app.models.receipt_verification import (
     SignedEvidence,
 )
 
-from backend.app.services.identity_verification_adapter import (
+from request_management.app.services.identity_verification_adapter import (
     SigningActorResolver,
     IdentitySignatureVerifier,
     IdentityDeviceTrustVerifier,
@@ -614,7 +614,7 @@ def verify_signature(
 )
 def test_evidence_factory_matches_payload_contract(decision):
 
-    from backend.app.services.receipt_consistency_service import (
+    from request_management.app.services.receipt_consistency_service import (
         validate_signed_payload_contract,
     )
 

@@ -13,18 +13,18 @@ import hashlib
 import pytest
 from pydantic import ValidationError
 
-from backend.app.models.request import (
+from request_management.app.models.request import (
     CanonicalRequest,
     LockedRequest,
     MAX_SAFE_INTEGER,
 )
 
-from backend.app.services.canonicalisation_service import (
+from request_management.app.services.canonicalisation_service import (
     canonical_serialize,
     sha256_hash,
 )
 
-from backend.app.services.request_locking_service import (
+from request_management.app.services.request_locking_service import (
     CANONICAL_REQUEST_FIELDS,
     get_canonical_payload,
     calculate_request_hash,

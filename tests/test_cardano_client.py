@@ -1216,3 +1216,233 @@ def test_incomplete_http_error_response(
     assert result.value.http_status == 503
     assert result.value.retryable is None
     assert response_body.closed
+
+# Consolidated Cardano authentication regression
+
+MOCK_CARDANO_SERVICE_TOKEN = (
+    "DeepProof_Mock_Test_Token_0123456789"
+)
+
+
+@pytest.fixture(autouse=True)
+def configure_mock_cardano_authentication(monkeypatch):
+    """Configure isolated authentication for mocked HTTP tests."""
+
+    monkeypatch.setenv(
+        "DEEPPROOF_CARDANO_SERVICE_TOKEN",
+        MOCK_CARDANO_SERVICE_TOKEN,
+    )
+
+    def unexpected_network_call(*args, **kwargs):
+        pytest.fail("Unexpected live Cardano network communication")
+
+    monkeypatch.setattr(
+        cardano_client,
+        "urlopen",
+        unexpected_network_call,
+    )
+
+
+@pytest.mark.parametrize(
+    "token",
+    [
+        None,
+        "",
+        "short",
+        "a" * 31,
+        "a" * 257,
+        "a" * 32 + " ",
+        "a" * 32 + "!",
+        "a" * 32 + "\n",
+    ],
+)
+@pytest.mark.parametrize("operation", ["lookup", "register"])
+def test_invalid_service_authentication_fails_closed(
+    monkeypatch,
+    receipt,
+    token,
+    operation,
+):
+    if token is None:
+        monkeypatch.delenv(
+            "DEEPPROOF_CARDANO_SERVICE_TOKEN",
+            raising=False,
+        )
+    else:
+        monkeypatch.setenv(
+            "DEEPPROOF_CARDANO_SERVICE_TOKEN",
+            token,
+        )
+
+    def unexpected_network_call(*args, **kwargs):
+        pytest.fail("Invalid authentication reached transport")
+
+    monkeypatch.setattr(
+        cardano_client,
+        "urlopen",
+        unexpected_network_call,
+    )
+
+    client = CardanoClient()
+
+    with pytest.raises(CardanoUnavailableError) as result:
+        if operation == "lookup":
+            client.get_receipt_by_request_id(REQUEST_ID)
+        else:
+            client.register_receipt(receipt)
+
+    assert result.value.error_code == (
+        "SERVICE_AUTHENTICATION_UNAVAILABLE"
+    )
+    assert result.value.retryable is False
+
+
+@pytest.mark.parametrize("operation", ["lookup", "register"])
+def test_cardano_service_bearer_header(
+    monkeypatch,
+    receipt,
+    envelope,
+    operation,
+):
+    calls = []
+
+    def fake_urlopen(request, timeout):
+        calls.append(request)
+
+        assert request.get_header("Authorization") == (
+            "Bearer " + MOCK_CARDANO_SERVICE_TOKEN
+        )
+
+        assert request.get_header("Accept") == (
+            "application/json"
+        )
+
+        assert request.full_url.startswith(
+            "http://127.0.0.1:3001/"
+        )
+
+        return BytesIO(
+            json.dumps(envelope).encode("utf-8")
+        )
+
+    monkeypatch.setattr(
+        cardano_client,
+        "urlopen",
+        fake_urlopen,
+    )
+
+    client = CardanoClient()
+
+    if operation == "lookup":
+        result = client.get_receipt_by_request_id(REQUEST_ID)
+    else:
+        result = client.register_receipt(receipt)
+
+    assert result == envelope
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "status, error_code, expected_exception",
+    [
+        (
+            401,
+            "SERVICE_AUTHENTICATION_REQUIRED",
+            CardanoRejectedError,
+        ),
+        (
+            503,
+            "SERVICE_AUTHENTICATION_UNAVAILABLE",
+            CardanoUnavailableError,
+        ),
+    ],
+)
+@pytest.mark.parametrize("operation", ["lookup", "register"])
+def test_service_authentication_error_is_not_retried(
+    monkeypatch,
+    receipt,
+    status,
+    error_code,
+    expected_exception,
+    operation,
+):
+    calls = mock_structured_http_error(
+        monkeypatch,
+        status,
+        {
+            "error": error_code,
+            "retryable": False,
+        },
+    )
+
+    client = CardanoClient()
+
+    with pytest.raises(expected_exception) as result:
+        if operation == "lookup":
+            client.get_receipt_by_request_id(REQUEST_ID)
+        else:
+            client.register_receipt(receipt)
+
+    assert type(result.value) is expected_exception
+    assert result.value.error_code == error_code
+    assert result.value.http_status == status
+    assert result.value.retryable is False
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "status, error_code, retryability",
+    [
+        (403, "SERVICE_AUTHENTICATION_REQUIRED", False),
+        (500, "SERVICE_AUTHENTICATION_UNAVAILABLE", False),
+        (401, "SERVICE_AUTHENTICATION_REQUIRED", True),
+        (503, "SERVICE_AUTHENTICATION_UNAVAILABLE", True),
+        (401, "SERVICE_AUTHENTICATION_REQUIRED", "false"),
+        (503, "SERVICE_AUTHENTICATION_UNAVAILABLE", None),
+    ],
+)
+def test_inconsistent_authentication_error_rejected(
+    monkeypatch,
+    receipt,
+    status,
+    error_code,
+    retryability,
+):
+    calls = mock_structured_http_error(
+        monkeypatch,
+        status,
+        {
+            "error": error_code,
+            "retryable": retryability,
+        },
+    )
+
+    with pytest.raises(CardanoResponseError):
+        CardanoClient().register_receipt(receipt)
+
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "status, error_code",
+    [
+        (401, "SERVICE_AUTHENTICATION_REQUIRED"),
+        (503, "SERVICE_AUTHENTICATION_UNAVAILABLE"),
+    ],
+)
+def test_authentication_error_requires_retryability(
+    monkeypatch,
+    receipt,
+    status,
+    error_code,
+):
+    calls = mock_structured_http_error(
+        monkeypatch,
+        status,
+        {"error": error_code},
+    )
+
+    with pytest.raises(CardanoResponseError):
+        CardanoClient().register_receipt(receipt)
+
+    assert len(calls) == 1

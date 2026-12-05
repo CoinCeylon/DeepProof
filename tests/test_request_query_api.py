@@ -17,14 +17,14 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
+from request_management.app.main import app
 
-from backend.app.services import (
+from request_management.app.services import (
     lifecycle_clock,
     request_query_service as service,
 )
 
-from backend.app.services.request_api_dependencies import (
+from request_management.app.services.request_api_dependencies import (
     RequestQueryDependencies,
     get_authenticated_user_id,
     get_authenticated_device_id,
@@ -32,20 +32,20 @@ from backend.app.services.request_api_dependencies import (
     get_request_query_dependencies,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationDependencies,
     CreationMembership,
     CreationEligibility,
     CreationDependencyError,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     initialize_request_tables,
     get_request,
     update_request_status,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     initialize_challenge_tables,
     get_challenge,
     consume_challenge,
@@ -2250,26 +2250,26 @@ def test_static_inbox_route_not_shadowed(
 # C7.7B - Cancellation API integration tests
 # --------------------------------------------------
 
-from backend.app.services import request_lifecycle_service
+from request_management.app.services import request_lifecycle_service
 
-from backend.app.services.cancellation_dependencies import (
+from request_management.app.services.cancellation_dependencies import (
     CancellationDependencies,
     CancellationEligibility,
 )
 
-from backend.app.services.request_api_dependencies import (
+from request_management.app.services.request_api_dependencies import (
     get_request_cancellation_dependencies,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     get_request_cancellation,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     get_challenge_for_request,
 )
 
-from backend.app.services.request_lifecycle_service import (
+from request_management.app.services.request_lifecycle_service import (
     LifecycleDependencyError,
     LifecycleIntegrityError,
     LifecycleConflictError,
@@ -3387,7 +3387,7 @@ def test_cancellation_api_submission_context_failure(
 ):
 
     requests_router = importlib.import_module(
-        "backend.app.routers.requests"
+        "request_management.app.routers.requests"
     )
 
     def unavailable_submission_context():

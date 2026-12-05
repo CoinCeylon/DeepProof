@@ -18,37 +18,37 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
+from request_management.app.main import app
 
-from backend.app.models.request import StoredRequest
+from request_management.app.models.request import StoredRequest
 
-from backend.app.services import (
+from request_management.app.services import (
     lifecycle_clock,
     request_creation_service,
 )
 
-from backend.app.services.request_api_dependencies import (
+from request_management.app.services.request_api_dependencies import (
     get_authenticated_user_id,
     get_request_creation_dependencies,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationDependencies,
     CreationMembership,
     CreationEligibility,
     CreationDependencyError,
 )
 
-from backend.app.services.request_locking_service import (
+from request_management.app.services.request_locking_service import (
     verify_request_integrity,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     initialize_request_tables,
     get_request,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     initialize_challenge_tables,
     get_challenge_for_request,
 )
@@ -1420,7 +1420,7 @@ def test_creation_response_openapi_schema(
 # 11. Pre-commit response preparation and rollback
 # --------------------------------------------------
 
-from backend.app.routers import requests as requests_router
+from request_management.app.routers import requests as requests_router
 
 
 def test_response_prepared_before_commit(

@@ -13,7 +13,7 @@ from copy import deepcopy
 import pytest
 from pydantic import ValidationError
 
-from backend.app.models.receipt_verification import (
+from request_management.app.models.receipt_verification import (
     ReceiptEnvelope,
     CardanoVerificationResult,
     ReceiptVerificationResult,
@@ -307,7 +307,7 @@ def test_nullable_verification_results(sample_cardano_response):
 # 6. Multiple-evidence aggregation tests
 # --------------------------------------------------
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     aggregate_verification_results,
 )
 
@@ -341,7 +341,7 @@ def test_aggregate_verification_results(results, expected):
 # 7. Empty evidence handling tests
 # --------------------------------------------------
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     has_empty_evidence,
     get_empty_evidence_results,
 )
@@ -558,12 +558,12 @@ def test_combined_cardano_consistency(
 
 import asyncio
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     ReceiptVerificationService,
     UnavailableVerificationDependencies,
 )
 
-from backend.app.services.cardano_verification_client import (
+from request_management.app.services.cardano_verification_client import (
     CardanoServiceUnavailable,
     CardanoServiceHTTPError,
     CardanoServiceInvalidResponse,

@@ -1,6 +1,6 @@
 from unittest.mock import patch
 import pytest
-from backend.app.services.corroboration_submission_boundary import prepare_corroboration_submission
+from request_management.app.services.corroboration_submission_boundary import prepare_corroboration_submission
 
 
 def args():
@@ -8,7 +8,7 @@ def args():
 
 
 def test_capture_once():
-    with patch('backend.app.services.corroboration_submission_boundary.create_submission_context') as capture:
+    with patch('request_management.app.services.corroboration_submission_boundary.create_submission_context') as capture:
         result=prepare_corroboration_submission(**args())
         capture.assert_called_once_with()
         assert result['submission_id']==capture.return_value.submission_id
@@ -18,7 +18,7 @@ def test_capture_once():
 @pytest.mark.parametrize('field,value',[('request_id','other'),('response','RAISES_CONCERN'),('action','CONFIRM')])
 def test_mismatch(field,value):
     data=args(); data['proof'][field]=value
-    with patch('backend.app.services.corroboration_submission_boundary.create_submission_context') as capture:
+    with patch('request_management.app.services.corroboration_submission_boundary.create_submission_context') as capture:
         with pytest.raises(ValueError):
             prepare_corroboration_submission(**data)
         capture.assert_not_called()

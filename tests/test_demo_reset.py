@@ -492,22 +492,22 @@ def test_reset_clears_populated_workflow(
     demo_environment,
 ):
 
-    from backend.app.models.request import CanonicalRequest
+    from request_management.app.models.request import CanonicalRequest
 
-    from backend.app.services.request_locking_service import (
+    from request_management.app.services.request_locking_service import (
         lock_request,
     )
 
-    from backend.app.services.challenge_service import (
+    from request_management.app.services.challenge_service import (
         build_challenge,
     )
 
-    from backend.app.repositories.request_repository import (
+    from request_management.app.repositories.request_repository import (
         insert_request,
         get_request,
     )
 
-    from backend.app.repositories.challenge_repository import (
+    from request_management.app.repositories.challenge_repository import (
         insert_challenge,
         get_challenge,
     )

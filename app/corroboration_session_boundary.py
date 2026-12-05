@@ -50,6 +50,12 @@ def require_transactional_session(
                 authenticated_device_id=authenticated_device_id,
             )
 
+        except (
+            service.CorroborationError,
+            service.CorroborationDependencyError,
+        ):
+            raise
+
         except Exception as exc:
             raise service.CorroborationDependencyError(
                 "Authoritative session validation unavailable"

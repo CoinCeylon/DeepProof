@@ -18,15 +18,15 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
+from request_management.app.main import app
 
-from backend.app.services import (
+from request_management.app.services import (
     lifecycle_clock,
     request_lifecycle_service,
     request_status_service as service,
 )
 
-from backend.app.services.request_api_dependencies import (
+from request_management.app.services.request_api_dependencies import (
     RequestQueryDependencies,
     RequestStatusDependencies,
     RequestPolicySnapshot,
@@ -37,25 +37,25 @@ from backend.app.services.request_api_dependencies import (
     get_request_status_dependencies,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationDependencies,
     CreationMembership,
     CreationEligibility,
     CreationDependencyError,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     initialize_request_tables,
     get_request,
     update_request_status,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     initialize_challenge_tables,
     consume_challenge,
 )
 
-from backend.app.services.request_lifecycle_service import (
+from request_management.app.services.request_lifecycle_service import (
     process_request_expiry,
 )
 
@@ -2773,15 +2773,15 @@ def test_existing_health_endpoint(
 # Cancelled request status and integrity
 # --------------------------------------------------
 
-from backend.app.models.request import (
+from request_management.app.models.request import (
     RequestCancellation,
 )
 
-from backend.app.models.request_api import (
+from request_management.app.models.request_api import (
     WaitingStatusResponse,
 )
 
-from backend.app.repositories.cancellation_repository import (
+from request_management.app.repositories.cancellation_repository import (
     persist_request_cancellation,
 )
 
@@ -3000,7 +3000,7 @@ def test_cancelled_status_requires_metadata(
     monkeypatch,
 ):
 
-    from backend.app.services import cancellation_service
+    from request_management.app.services import cancellation_service
 
     monkeypatch.setattr(
         cancellation_service,

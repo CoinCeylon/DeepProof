@@ -227,12 +227,16 @@ class TestEnvironment:
             self.public_key
         )
 
-        self.identity_service.is_device_trusted_now.return_value = (
+        self.identity_service.is_circle_device_trusted_now.return_value = (
             True
         )
 
-        self.identity_service.is_device_trusted_at.return_value = (
+        self.identity_service.is_circle_device_trusted_at.return_value = (
             True
+        )
+
+        self.identity_service.capture_historical_trust_reference.side_effect = (
+            self.capture_test_historical_trust
         )
 
         self.identity_service.sign_as_device.side_effect = (
@@ -428,6 +432,38 @@ class TestEnvironment:
         }
 
 
+    def capture_test_historical_trust(
+        self,
+        *,
+        user_id,
+        member_id,
+        circle_id,
+        device_id,
+        connection,
+    ):
+        from app.clock import format_internal_timestamp
+
+        assert connection.in_transaction
+        assert user_id == SENDER_ID
+        assert member_id == f"member_perera_{SENDER_ID}"
+        assert circle_id == CIRCLE_ID
+        assert device_id == DEVICE_ID
+
+        return {
+            "schemaVersion": 1,
+            "userId": user_id,
+            "memberId": member_id,
+            "circleId": circle_id,
+            "deviceId": device_id,
+            "deviceTrustEventId": 1,
+            "circleTrustEventId": 1,
+            "membershipEventId": 1,
+            "observedAt": format_internal_timestamp(
+                self.clock_service.now()
+            ),
+        }
+
+
     def sign_as_device(
         self,
         *,
@@ -455,14 +491,14 @@ class TestEnvironment:
 
         assert conn.in_transaction
 
-        from person5.models.policy_models import EligibilityResult as PolicyResult
+        from policy.models.policy_models import EligibilityResult as PolicyResult
         return PolicyResult(
             eligible=True, reason_code="ELIGIBLE_SENDER", policy_version=1,
             action=kwargs["action"], request_id=kwargs["request_id"],
             circle_id=kwargs["circle_id"], member_id=kwargs["member_id"],
             device_id=kwargs["device_id"], submission_id=kwargs["submission_id"],
             decision=kwargs["decision"], received_at=kwargs["received_at"],
-            evaluated_at=parse_time(CURRENT_AT),
+            evaluated_at=kwargs["received_at"],
             request_hash=self.request_service.get_request(kwargs["request_id"], connection=conn)["requestHash"],
         )
 
@@ -534,7 +570,7 @@ class TestEnvironment:
             "device_id": DEVICE_ID,
             "decision": "CONFIRMED",
             "submitted_at": parse_time(CURRENT_AT),
-            "submission_id": __import__("backend.app.services.submission_service", fromlist=["generate_submission_id"]).generate_submission_id(),
+            "submission_id": __import__("request_management.app.services.submission_service", fromlist=["generate_submission_id"]).generate_submission_id(),
         }
 
         arguments.update(overrides)
@@ -543,10 +579,35 @@ class TestEnvironment:
             db_path=self.db_path
         ) as conn:
 
-            return accept_sender_decision(
-                **arguments,
-                connection=conn,
-            )
+            with patch(
+                "decisions.historical_trust_store.validate_historical_trust_reference",
+                side_effect=self.validate_test_historical_trust,
+            ):
+                return accept_sender_decision(
+                    **arguments,
+                    connection=conn,
+                )
+
+
+    def validate_test_historical_trust(
+        self,
+        *,
+        reference,
+        user_id,
+        member_id,
+        circle_id,
+        device_id,
+        connection,
+    ):
+        assert connection.in_transaction
+
+        return reference == self.capture_test_historical_trust(
+            user_id=user_id,
+            member_id=member_id,
+            circle_id=circle_id,
+            device_id=device_id,
+            connection=connection,
+        )
 
 
     def finalisation(self):
@@ -726,7 +787,7 @@ def run_tests():
             str(Path(folder) / "test.db")
         )
 
-        env.identity_service.is_device_trusted_now.return_value = (
+        env.identity_service.is_circle_device_trusted_now.return_value = (
             False
         )
 

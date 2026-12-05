@@ -12,12 +12,12 @@ import asyncio
 
 import pytest
 
-from backend.app.models.receipt_verification import (
+from request_management.app.models.receipt_verification import (
     ReceiptEnvelope,
     CardanoVerificationResult,
 )
 
-from backend.app.services.receipt_consistency_service import (
+from request_management.app.services.receipt_consistency_service import (
     validate_signed_payload_contract,
     validate_local_request_binding,
     validate_acceptance_timestamps,
@@ -27,7 +27,7 @@ from backend.app.services.receipt_consistency_service import (
     validate_local_outcome_consistency,
 )
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     ReceiptVerificationService,
     UnavailableVerificationDependencies,
 )

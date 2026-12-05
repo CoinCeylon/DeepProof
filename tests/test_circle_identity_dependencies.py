@@ -1,8 +1,8 @@
 import sqlite3
 from unittest.mock import Mock
 import pytest
-from backend.app.services.circle_identity_dependencies import CircleIdentityDependencies
-from backend.app.services.request_creation_dependencies import CreationDependencyError
+from request_management.app.services.circle_identity_dependencies import CircleIdentityDependencies
+from request_management.app.services.request_creation_dependencies import CreationDependencyError
 
 @pytest.fixture
 def setup():
@@ -72,12 +72,12 @@ def test_receipt_circle_binding(setup,historical):
 
 
 def test_schema_caller_rollback():
-    from backend.app.services.person2_schema import initialize_person2_schema
+    from request_management.app.services.request_schema import initialize_request_schema
     with sqlite3.connect(':memory:') as conn:
         conn.execute('PRAGMA foreign_keys=ON')
         conn.execute('BEGIN')
-        initialize_person2_schema(connection=conn)
-        initialize_person2_schema(connection=conn)
+        initialize_request_schema(connection=conn)
+        initialize_request_schema(connection=conn)
         assert conn.in_transaction
         conn.rollback()
         assert conn.execute("SELECT name FROM sqlite_master WHERE name='requests'").fetchone() is None

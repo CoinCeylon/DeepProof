@@ -10,9 +10,6 @@ from decisions.membership_service import resolve_member_id
 
 
 def get_decision_status(*, services, identity, challenge_id, connection):
-    verify_authenticated_device(membership_service=services.membership_service,
-        identity_service=services.identity_service, authenticated_user_id=identity.user_id,
-        device_id=identity.device_id, connection=connection)
     challenge = services.request_service.get_challenge(challenge_id, connection=connection)
     if challenge is None:
         raise ValueError("CHALLENGE_NOT_FOUND")
@@ -22,6 +19,14 @@ def get_decision_status(*, services, identity, challenge_id, connection):
         raise ValueError("REQUEST_NOT_FOUND")
     if request["expectedSenderId"] != identity.user_id:
         raise ValueError("ACCESS_DENIED")
+    verify_authenticated_device(
+        membership_service=services.membership_service,
+        identity_service=services.identity_service,
+        authenticated_user_id=identity.user_id,
+        device_id=identity.device_id,
+        circle_id=request["circleId"],
+        connection=connection,
+    )
     resolve_member_id(membership_service=services.membership_service,
         circle_id=request["circleId"], user_id=identity.user_id,
         connection=connection, require_active=True)

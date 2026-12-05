@@ -6,11 +6,11 @@ from copy import deepcopy
 
 import pytest
 
-from backend.app.services.request_api_dependencies import (
+from request_management.app.services.request_api_dependencies import (
     AcceptedCorroboration,
 )
 
-from backend.app.services.evidence_compatibility_service import (
+from request_management.app.services.evidence_compatibility_service import (
     EvidenceCompatibilityError,
     CorroborationCompatibilityAdapter,
     convert_corroboration_record,

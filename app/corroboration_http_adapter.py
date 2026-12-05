@@ -15,7 +15,7 @@ from typing import Callable
 
 from starlette.responses import JSONResponse, Response
 
-from person5.models.proof import MidnightProofSubmission
+from policy.models.proof import MidnightProofSubmission
 
 from . import corroboration_service as service
 from .corroboration_http_contract import validate_acceptance_result

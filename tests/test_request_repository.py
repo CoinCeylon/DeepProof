@@ -14,21 +14,21 @@ import sqlite3
 import pytest
 from pydantic import ValidationError
 
-from backend.app.models.request import (
+from request_management.app.models.request import (
     CanonicalRequest,
     LockedRequest,
     StoredRequest,
     MAX_SAFE_INTEGER,
 )
 
-from backend.app.services.request_locking_service import (
+from request_management.app.services.request_locking_service import (
     lock_request,
     verify_request_integrity,
 )
 
-from backend.app.repositories import request_repository
+from request_management.app.repositories import request_repository
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     REQUEST_COLUMNS,
     IMMUTABLE_REQUEST_COLUMNS,
     RequestIntegrityError,

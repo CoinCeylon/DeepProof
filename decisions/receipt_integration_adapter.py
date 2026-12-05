@@ -26,7 +26,7 @@ def create_authoritative_receipt_service(
     cardano_client=None,
 ):
 
-    from backend.app.repositories.request_repository import (
+    from request_management.app.repositories.request_repository import (
         get_request,
     )
 

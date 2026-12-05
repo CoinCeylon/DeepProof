@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 import rfc8785
-from backend.app.models.receipt_verification import ReceiptEnvelope
+from request_management.app.models.receipt_verification import ReceiptEnvelope
 
 EXPECTED = 'a1088e6406943cad0173c56888a9430cdc8b5aa9a8c3eb351603b782fc3de8fd'
 PREFIX = b'DeepProof:receipt:v1:'

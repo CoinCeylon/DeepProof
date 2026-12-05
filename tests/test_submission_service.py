@@ -15,16 +15,16 @@ from uuid import UUID
 
 import pytest
 
-from backend.app.services import lifecycle_clock
-from backend.app.services import submission_service
+from request_management.app.services import lifecycle_clock
+from request_management.app.services import submission_service
 
-from backend.app.services.lifecycle_clock import (
+from request_management.app.services.lifecycle_clock import (
     configure_lifecycle_clock,
     lifecycle_now,
     lifecycle_now_datetime,
 )
 
-from backend.app.services.submission_service import (
+from request_management.app.services.submission_service import (
     SubmissionContext,
     generate_submission_id,
     validate_submission_id,

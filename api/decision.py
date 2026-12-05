@@ -18,7 +18,7 @@ from decisions.acceptance_workflow import (
     accept_sender_decision,
 )
 
-from backend.app.services.submission_service import create_submission_context
+from request_management.app.services.submission_service import create_submission_context
 
 from decisions.receipt_trigger import (
     trigger_receipt_after_commit,
@@ -85,6 +85,7 @@ def submit_decision(
             decision=decision,
             submitted_at=submission.received_at,
             submission_id=submission.submission_id,
+            authenticated_identity=identity,
         )
 
     except Exception as error:

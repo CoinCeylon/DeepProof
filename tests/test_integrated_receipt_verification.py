@@ -23,21 +23,23 @@ from app.integration_adapters import (
     get_integrated_receipt_verification_service,
 )
 
-from backend.app.routers.receipt_verification import (
+from request_management.app.routers.receipt_verification import (
     get_receipt_verification_service,
     RECEIPT_REQUEST_EXAMPLE,
 )
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     ReceiptVerificationService,
     create_unavailable_cardano_result,
 )
 
-from backend.app.services.authoritative_verification_dependencies import (
+from request_management.app.services.authoritative_verification_dependencies import (
     AuthoritativeVerificationDependencies,
 )
 
 from shared.signatures import sign_with_test_key
+
+from request_management.app.models.receipt_verification import SignedEvidence
 
 from main import create_integrated_app
 
@@ -300,12 +302,15 @@ def verification_environment(connection, monkeypatch):
 
     private_key = Ed25519PrivateKey.generate()
 
-    evidence = SimpleNamespace(
+    evidence = SignedEvidence(
         signedPayload=payload,
         signature=sign_with_test_key(
             payload,
             private_key,
         ),
+        receivedAt="2026-11-26T12:05:01Z",
+        acceptedAt="2026-11-26T12:05:02Z",
+        policyDecisionId="test-policy-decision-001",
     )
 
     envelope = SimpleNamespace(
@@ -667,6 +672,7 @@ def test_authoritative_signature_missing_key(
     ],
 )
 def test_historical_and_current_trust_independent(
+    monkeypatch,
     verification_environment,
     historical,
     current,
@@ -674,6 +680,10 @@ def test_historical_and_current_trust_independent(
 
     dependencies, envelope, evidence, state = (
         verification_environment
+    )
+
+    _configure_persisted_receipt_trust(
+        monkeypatch, dependencies, evidence, state
     )
 
     state["historical_trust"] = historical
@@ -694,16 +704,22 @@ def test_historical_and_current_trust_independent(
     ) is current
 
 
+
 # --------------------------------------------------
 # 9. Evidence immutability
 # --------------------------------------------------
 
 def test_verification_does_not_modify_evidence(
+    monkeypatch,
     verification_environment,
 ):
 
     dependencies, envelope, evidence, state = (
         verification_environment
+    )
+
+    _configure_persisted_receipt_trust(
+        monkeypatch, dependencies, evidence, state
     )
 
     original_payload = deepcopy(
@@ -738,6 +754,7 @@ def test_verification_does_not_modify_evidence(
 
     assert evidence.signedPayload == original_payload
     assert evidence.signature == original_signature
+
 
 
 # --------------------------------------------------
@@ -1010,6 +1027,7 @@ def test_corroboration_missing_device(
 
 
 def test_later_suspension_does_not_change_actor_binding(
+    monkeypatch,
     corroboration_verification_environment,
 ):
 
@@ -1022,6 +1040,14 @@ def test_later_suspension_does_not_change_actor_binding(
     state["historical_trust"] = True
     state["current_trust"] = False
 
+    from app import integration_adapters
+
+    monkeypatch.setattr(
+        integration_adapters.circle_trust_service,
+        "is_device_trusted_now",
+        lambda **kwargs: state["current_trust"],
+    )
+
     async def check():
 
         assert await dependencies.verify_evidence_request_binding(
@@ -1029,10 +1055,13 @@ def test_later_suspension_does_not_change_actor_binding(
             evidence,
         ) is True
 
+        # P4 references are not yet integrated.
+        # Actor binding remains valid, but historical trust
+        # must not be asserted without authoritative evidence.
         assert await dependencies.verify_historical_device_trust(
             envelope,
             evidence,
-        ) is True
+        ) is None
 
         assert await dependencies.verify_current_device_trust(
             envelope,
@@ -1040,6 +1069,7 @@ def test_later_suspension_does_not_change_actor_binding(
         ) is False
 
     asyncio.run(check())
+
 
 
 # --------------------------------------------------
@@ -1066,12 +1096,6 @@ def integrated_verification_environment(
         "policyVersion": envelope.receipt.policyVersion,
     }
 
-    evidence.model_dump = lambda **kwargs: {
-        "signedPayload": deepcopy(
-            evidence.signedPayload
-        ),
-        "signature": evidence.signature,
-    }
 
     dependencies = IntegratedReceiptVerificationDependencies(
         connection=base._connection,
@@ -1480,3 +1504,103 @@ def test_authenticated_integrated_verification_endpoint(
             result["cardanoVerification"]["status"]
             == "UNAVAILABLE"
         )
+
+def _configure_persisted_receipt_trust(
+    monkeypatch, dependencies, evidence, state
+):
+    from app import integration_adapters
+    from app import historical_trust_service
+    from decisions import decision_store
+    from decisions import historical_trust_store
+
+    payload = evidence.signedPayload
+    connection = dependencies._connection
+
+    original = evidence.model_dump(mode="json")
+
+    def lookup_decision(request_id, connection=None):
+        assert connection is dependencies._connection
+        assert connection.in_transaction
+
+        if request_id != payload["requestId"]:
+            return None
+
+        return deepcopy(original)
+
+    request = integration_adapters.get_request(
+        payload["requestId"],
+        connection=connection,
+    )
+
+    assert request is not None
+
+    identity = {
+        "schemaVersion": 1,
+        "userId": request["expectedSenderId"],
+        "memberId": "test-only-member",
+        "circleId": request["circleId"],
+        "deviceId": payload["deviceId"],
+        "deviceTrustEventId": 1,
+        "circleTrustEventId": 1,
+        "membershipEventId": 1,
+    }
+
+    references = {
+        "signingReference": {
+            **identity,
+            "observedAt": payload["signedAt"],
+        },
+        "acceptanceReference": {
+            **identity,
+            "observedAt": original["acceptedAt"],
+        },
+    }
+
+    def lookup_references(*, request_id, connection):
+        assert connection is dependencies._connection
+        assert connection.in_transaction
+        assert request_id == payload["requestId"]
+        return deepcopy(references)
+
+    def validate_reference(**kwargs):
+        assert kwargs["connection"] is connection
+        assert connection.in_transaction
+        assert kwargs["circle_id"] == request["circleId"]
+        assert kwargs["device_id"] == payload["deviceId"]
+        assert kwargs["user_id"] == request["expectedSenderId"]
+        assert kwargs["member_id"] == identity["memberId"]
+        assert kwargs["reference"] in references.values()
+        return state["historical_trust"]
+
+    def current_trust(*, device_id, circle_id, connection):
+        assert connection is dependencies._connection
+        assert connection.in_transaction
+        assert device_id == payload["deviceId"]
+        assert circle_id == request["circleId"]
+        return state["current_trust"]
+
+    monkeypatch.setattr(
+        decision_store,
+        "get_accepted_sender_decision",
+        lookup_decision,
+    )
+
+    monkeypatch.setattr(
+        historical_trust_store,
+        "get_decision_trust",
+        lookup_references,
+    )
+
+    monkeypatch.setattr(
+        historical_trust_service,
+        "validate_historical_trust_reference",
+        validate_reference,
+    )
+
+    monkeypatch.setattr(
+        integration_adapters.circle_trust_service,
+        "is_device_trusted_now",
+        current_trust,
+    )
+
+    return references

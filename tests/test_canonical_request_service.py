@@ -14,18 +14,18 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
-from backend.app.models.request import (
+from request_management.app.models.request import (
     CanonicalRequest,
     CreateRequestInput,
     MAX_SAFE_INTEGER,
 )
 
-from backend.app.services.canonical_request_service import (
+from request_management.app.services.canonical_request_service import (
     build_canonical_request,
     generate_request_id,
 )
 
-from backend.app.services.request_validation_service import (
+from request_management.app.services.request_validation_service import (
     RequestBusinessValidationError,
 )
 
@@ -225,7 +225,7 @@ def test_exact_fixed_canonical_request(
 ):
 
     monkeypatch.setattr(
-        "backend.app.services.canonical_request_service."
+        "request_management.app.services.canonical_request_service."
         "generate_request_id",
         lambda: FIXED_REQUEST_ID,
     )

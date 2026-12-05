@@ -2,6 +2,11 @@ import logging
 import sqlite3
 
 from app.device_signing import SigningUnavailable
+from app.historical_trust_service import (
+    HistoricalTrustNotGranted,
+    HistoricalTrustError,
+)
+from app.account_service import AccountError
 from fastapi import HTTPException
 from app.device_registry import (
     DeviceRegistryError,
@@ -92,6 +97,34 @@ def convert_service_error(
 
     if isinstance(error, HTTPException):
         return error
+
+    if isinstance(error, AccountError):
+        headers = {"Cache-Control": "no-store"}
+        if error.status_code == 401:
+            headers["WWW-Authenticate"] = "Bearer"
+        return HTTPException(
+            status_code=error.status_code,
+            detail={"code": error.code, "message": str(error)},
+            headers=headers,
+        )
+
+    if isinstance(error, HistoricalTrustNotGranted):
+        return HTTPException(
+            status_code=403,
+            detail={
+                "code": "DEVICE_NOT_TRUSTED",
+                "message": "Authoritative historical trust was not granted",
+            },
+        )
+
+    if isinstance(error, HistoricalTrustError):
+        return HTTPException(
+            status_code=503,
+            detail={
+                "code": "DEPENDENCY_UNAVAILABLE",
+                "message": "Authoritative historical trust is unavailable",
+            },
+        )
 
     if isinstance(error, SigningUnavailable):
 

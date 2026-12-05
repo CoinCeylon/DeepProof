@@ -14,14 +14,14 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
+from request_management.app.main import app
 
-from backend.app.models.receipt_verification import (
+from request_management.app.models.receipt_verification import (
     CardanoVerificationResult,
     ReceiptVerificationResult,
 )
 
-from backend.app.routers.receipt_verification import (
+from request_management.app.routers.receipt_verification import (
     get_receipt_verification_service,
 )
 
@@ -599,11 +599,11 @@ def test_endpoint_cardano_invalid(
 import json
 import httpx
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     ReceiptVerificationService,
 )
 
-from backend.app.services.cardano_verification_client import (
+from request_management.app.services.cardano_verification_client import (
     CardanoVerificationClient,
 )
 
@@ -1622,7 +1622,7 @@ def test_acceptance_t19_independent_verification(
 # 12. Swagger documentation tests
 # --------------------------------------------------
 
-from backend.app.models.receipt_verification import (
+from request_management.app.models.receipt_verification import (
     ReceiptEnvelope,
 )
 

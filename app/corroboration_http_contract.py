@@ -82,6 +82,8 @@ def validate_acceptance_result(
     request_id,
     response,
     proof,
+    authenticated_member_id=None,
+    authenticated_user_id=None,
 ):
     """Return True only for a complete bound acceptance result."""
 
@@ -169,11 +171,23 @@ def validate_acceptance_result(
         ):
             return False
 
-        if payload["corroboratorId"] in {
-            payload["requesterId"],
-            payload["expectedSenderId"],
-        }:
-            return False
+        if authenticated_member_id is not None:
+            if (
+                not _nonempty(authenticated_member_id)
+                or payload["corroboratorId"]
+                    != authenticated_member_id
+            ):
+                return False
+
+        if authenticated_user_id is not None:
+            if (
+                not _nonempty(authenticated_user_id)
+                or authenticated_user_id in {
+                    payload["requesterId"],
+                    payload["expectedSenderId"],
+                }
+            ):
+                return False
 
         signature = evidence["signature"]
 

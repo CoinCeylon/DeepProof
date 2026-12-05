@@ -1,6 +1,6 @@
 import pytest
 from test_integrated_sender_acceptance import integrated_acceptance
-from test_p2_repository_integration import integrated_request
+from test_request_repository_integration import integrated_request
 
 @pytest.mark.parametrize("decision", ["CONFIRMED", "REJECTED"])
 def test_status_before_and_after_acceptance(integrated_acceptance, decision):

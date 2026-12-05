@@ -13,11 +13,11 @@ import json
 import httpx
 import pytest
 
-from backend.app.models.receipt_verification import (
+from request_management.app.models.receipt_verification import (
     ReceiptEnvelope,
 )
 
-from backend.app.services.cardano_verification_client import (
+from request_management.app.services.cardano_verification_client import (
     CardanoVerificationClient,
     CardanoServiceUnavailable,
     CardanoServiceHTTPError,

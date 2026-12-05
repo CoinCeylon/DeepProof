@@ -2,8 +2,8 @@ from types import SimpleNamespace
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.testclient import TestClient
 import pytest
-from backend.app.services.request_api_dependencies import get_authenticated_user_id, get_authenticated_device_id
-from backend.app.services.authentication_compatibility import install_authentication
+from request_management.app.services.request_api_dependencies import get_authenticated_user_id, get_authenticated_device_id
+from request_management.app.services.authentication_compatibility import install_authentication
 
 class FakeAuth:
     def __init__(self):

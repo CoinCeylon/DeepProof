@@ -2,19 +2,19 @@
 
 from app import database, clock
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     configure_request_repository,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     configure_challenge_repository,
 )
 
-from backend.app.services.lifecycle_clock import (
+from request_management.app.services.lifecycle_clock import (
     configure_lifecycle_clock,
 )
 
-from backend.app.services.request_lifecycle_service import (
+from request_management.app.services.request_lifecycle_service import (
     configure_accepted_decision_lookup,
 )
 

@@ -1,0 +1,88 @@
+PERSON 4 - FINAL INDEPENDENT BACKEND TEST RESULTS
+DeepProof
+Validation date: 2026-12-04
+
+FINAL REPOSITORY PYTHON REGRESSION
+Collected: 2583
+Passed: 2583
+Failed: 0
+Errors: 0
+Skipped or xfail: 0
+Incomplete: 0
+Execution time: 116.97 seconds
+Process exit code: 0
+
+Same-process test identity reconciliation: PASS
+Previous collection inventory comparison: PASS
+Registered legacy child executions: 40/40
+Separate-process demo reset: PASS
+Isolation preflight: PASS
+Protected files during final regression: 537 unchanged
+
+ADDITIONAL TARGETED CONCURRENCY VALIDATION
+Checkpoint: 3C23D.4
+Passed: 2/2
+Execution time: 2.22 seconds
+Process exit code: 0
+
+SUPPORTS_REQUEST: PASS
+RAISES_CONCERN: PASS
+
+Two distinct idempotency keys and submission identities.
+Two concurrent worker threads.
+Both durable proof preparations completed before acceptance.
+Exactly one accepted corroboration per scenario.
+Exactly one accepted policy decision per scenario.
+Losing submission refused with DUPLICATE_MEMBER.
+Both durable proof records preserved.
+Actual Ed25519 signature verification passed.
+SQLite integrity and foreign-key checks passed.
+Protected files during concurrency validation: 531 unchanged.
+
+These two tests were executed in an isolated adapted fixture.
+They are reported separately from the 2583 repository tests.
+
+CARDANO VALIDATION
+Wallet availability tests: 26/26 PASS
+TypeScript compilation: PASS
+Previously verified offline regression evidence retained.
+
+Additional earlier controlled diagnostics include:
+Receipt structure: 78 assertions passed.
+Receipt idempotency: 17 assertions passed.
+Wallet ownership: 15 assertions passed.
+Receipt store: 15 assertions passed.
+Recovered offline legacy entrypoints: 8/8 passed,
+including the Python commitment vector.
+RF17 permanent failure: 71 recorded behavioural assertions.
+
+These earlier diagnostics are not added to the repository
+Python test count or represented as unique repository tests.
+
+LIMITATIONS
+Genuine Midnight cryptographic verification is not claimed.
+Live Cardano registration and verification are not claimed
+by the final offline regression.
+Controlled policy and foundation dependencies were used.
+Shared consolidated end-to-end validation remains pending.
+Historical 39-group Cardano count was not independently
+reconciled.
+The original RF17 write-process exit status remains unresolved;
+its behavioural evidence and subsequent restart validation
+are preserved.
+
+A Starlette TestClient dependency deprecation warning was
+observed. It did not cause a regression failure.
+
+Production activation: DISABLED
+Independent implementation and targeted validation: COMPLETE
+Shared integration and production activation: PENDING
+
+PUBLICATION FORMATTING CORRECTION
+After the successful regression, trailing blank lines were removed from tests/test_corroboration_acceptance.py.
+Python AST including source positions remained identical.
+Both source versions passed syntax validation.
+No executable source changes were made.
+The full regression was not repeated for this formatting change.
+Original tested SHA256: C0C967CD3D1B8645CCDCD506C4BBA40AF3E07CDE53F78BF40A9F30EC51C8851E
+Publication SHA256: 6311C8EBC591CEA1828BBF501F0AA52CF24EB574B01F3101D58E62CDB40D5A74

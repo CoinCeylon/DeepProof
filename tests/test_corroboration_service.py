@@ -345,7 +345,7 @@ def eligible_member():
         "circleId": "circle_perera",
         "userId": "dilini",
         "status": "ACTIVE",
-        "roles": ["CORROBORATOR"],
+        "roles": ["MEMBER"],
         "permissions": ["CORROBORATE_REQUEST"],
     }
 
@@ -512,7 +512,7 @@ def test_reject_missing_corroborator_role(
     eligible_member,
     eligibility_dependencies,
 ):
-    eligible_member["roles"] = ["MEMBER"]
+    eligible_member["roles"] = []
 
     with pytest.raises(CorroborationError) as error:
         check_eligibility(
@@ -1663,7 +1663,7 @@ def test_reject_historically_untrusted_device(
     [
         None,
         {"status": "SUSPENDED"},
-        {"roles": ["MEMBER"]},
+        {"roles": []},
         {"permissions": []},
         {"memberId": "member_perera_kamal"},
     ],

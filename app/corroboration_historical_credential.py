@@ -73,7 +73,6 @@ def require_historical_credential(
             if (
                 not isinstance(instant, datetime)
                 or instant.utcoffset() != timedelta(0)
-                or instant.microsecond != 0
             ):
                 raise ValueError(
                     "Invalid historical timestamp"

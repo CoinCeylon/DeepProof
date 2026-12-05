@@ -13,30 +13,30 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from backend.app.models.request import CanonicalRequest
-from backend.app.models.challenge import Challenge
+from request_management.app.models.request import CanonicalRequest
+from request_management.app.models.challenge import Challenge
 
-from backend.app.services.request_locking_service import (
+from request_management.app.services.request_locking_service import (
     lock_request,
 )
 
-from backend.app.services import challenge_service
+from request_management.app.services import challenge_service
 
-from backend.app.services.challenge_service import (
+from request_management.app.services.challenge_service import (
     build_challenge,
     generate_challenge_id,
     calculate_challenge_commitment,
     generate_challenge_commitment,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     initialize_request_tables,
     insert_request,
 )
 
-from backend.app.repositories import challenge_repository
+from request_management.app.repositories import challenge_repository
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     CHALLENGE_COLUMNS,
     IMMUTABLE_CHALLENGE_COLUMNS,
     ChallengeBindingError,
@@ -49,15 +49,15 @@ from backend.app.repositories.challenge_repository import (
     get_challenge_commitment,
 )
 
-from backend.app.models.request import RequestCancellation
+from request_management.app.models.request import RequestCancellation
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     get_request,
     insert_request_cancellation,
     get_request_cancellation,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     _cancel_challenge,
 )
 
@@ -2262,7 +2262,7 @@ def test_challenge_cancellation_connection_remains_open(
     assert connection.in_transaction is True
 
 # Person 2 authoritative context contract regression tests.
-from backend.app.services.request_context_service import AuthoritativeRequestContextService
+from request_management.app.services.request_context_service import AuthoritativeRequestContextService
 
 
 def test_authoritative_context_exact_contract(connection, persisted_request, persisted_challenge):
@@ -2284,7 +2284,7 @@ def test_authoritative_context_missing_request(connection):
 
 
 def test_authoritative_context_missing_challenge(connection, persisted_request):
-    from backend.app.repositories.request_repository import RequestIntegrityError
+    from request_management.app.repositories.request_repository import RequestIntegrityError
     connection.execute("BEGIN")
     with pytest.raises(RequestIntegrityError, match="CHALLENGE_NOT_FOUND"):
         AuthoritativeRequestContextService().get_request_context(persisted_request.requestId, connection)

@@ -11,24 +11,24 @@ import pytest
 
 from pydantic import ValidationError
 
-from backend.app.models.request import RequestCancellation
+from request_management.app.models.request import RequestCancellation
 
 import sqlite3
 
-from backend.app.models.request import CanonicalRequest
+from request_management.app.models.request import CanonicalRequest
 
-from backend.app.services.request_locking_service import (
+from request_management.app.services.request_locking_service import (
     lock_request,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     CANCELLATION_COLUMNS,
     initialize_request_tables,
     insert_request,
     get_request,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     CancellationIntegrityError,
     RequestRepositoryConfigurationError,
     configure_request_repository,
@@ -36,29 +36,29 @@ from backend.app.repositories.request_repository import (
     get_request_cancellation,
 )
 
-from backend.app.repositories import request_repository
+from request_management.app.repositories import request_repository
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     _cancel_request,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     initialize_challenge_tables,
     insert_challenge,
     get_challenge_for_request,
     _cancel_challenge,
 )
 
-from backend.app.services.challenge_service import (
+from request_management.app.services.challenge_service import (
     build_challenge,
 )
 
 
 from datetime import datetime, timezone
 
-from backend.app.repositories import cancellation_repository
+from request_management.app.repositories import cancellation_repository
 
-from backend.app.repositories.cancellation_repository import (
+from request_management.app.repositories.cancellation_repository import (
     CancellationPersistenceError,
     persist_request_cancellation,
 )

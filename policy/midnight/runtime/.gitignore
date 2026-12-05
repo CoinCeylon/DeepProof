@@ -1,0 +1,15 @@
+node_modules/
+verification-research/
+# Local runtime artifacts pending redistribution approval
+native-verifier/target/
+generated/
+SHA256SUMS
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+*.key
+*.pem
+*.log
+__pycache__/

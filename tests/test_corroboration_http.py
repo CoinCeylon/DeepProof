@@ -2,13 +2,13 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.responses import JSONResponse
-from backend.app.routers.corroborations import router, get_corroboration_acceptance, MAX_BODY_BYTES
-from backend.app.services.request_api_dependencies import get_authenticated_user_id, get_authenticated_device_id
+from request_management.app.routers.corroborations import router, get_corroboration_acceptance, MAX_BODY_BYTES
+from request_management.app.services.request_api_dependencies import get_authenticated_user_id, get_authenticated_device_id
 
 @pytest.fixture
 def setup(monkeypatch):
     from datetime import datetime, timezone
-    from backend.app.services import lifecycle_clock
+    from request_management.app.services import lifecycle_clock
     monkeypatch.setattr(lifecycle_clock, "_clock", lambda: datetime(2026,12,3,tzinfo=timezone.utc))
     app = FastAPI(); app.include_router(router)
     calls = []
@@ -64,7 +64,7 @@ def test_invalid_adapter(setup):
     assert client.post(URL,json=payload()).status_code==503
 
 def test_openapi():
-    from backend.app.main import app
+    from request_management.app.main import app
     paths=app.openapi()['paths']
     expected={'/api/receipts/verify':{'post'},'/api/requests':{'get','post'},'/api/requests/{requestId}':{'get'},'/api/requests/{requestId}/status':{'get'},'/api/requests/{requestId}/early-corroboration':{'post'},'/api/requests/{requestId}/cancel':{'post'},'/api/challenges/inbox':{'get'},'/api/challenges/{challengeId}':{'get'},'/api/requests/{request_id}/corroborations':{'post'},'/health':{'get'}}
     for path,methods in expected.items():

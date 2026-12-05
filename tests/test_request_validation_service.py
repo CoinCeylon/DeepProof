@@ -17,11 +17,11 @@ from copy import deepcopy
 
 import pytest
 
-from backend.app.models.request import (
+from request_management.app.models.request import (
     CreateRequestInput,
 )
 
-from backend.app.services.request_validation_service import (
+from request_management.app.services.request_validation_service import (
     RequestBusinessValidationError,
     validate_request_business_rules,
 )

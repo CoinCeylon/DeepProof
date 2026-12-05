@@ -61,9 +61,11 @@ class MockIdentityService:
         assert connection is self.connection
         assert connection.in_transaction
 
-    def is_device_trusted_now(
+    def is_circle_device_trusted_now(
         self,
+        *,
         device_id,
+        circle_id,
         connection=None,
     ):
 
@@ -74,9 +76,11 @@ class MockIdentityService:
             and self.trusted_now
         )
 
-    def is_device_trusted_at(
+    def is_circle_device_trusted_at(
         self,
+        *,
         device_id,
+        circle_id,
         checked_at,
         connection=None,
     ):

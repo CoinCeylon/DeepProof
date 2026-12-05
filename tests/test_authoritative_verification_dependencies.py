@@ -2,9 +2,9 @@
 import asyncio
 import sqlite3
 import pytest
-from backend.app.models.receipt_verification import CardanoVerificationResult
-from backend.app.services.receipt_verification_service import ReceiptVerificationService, UnavailableVerificationDependencies
-from backend.app.services.authoritative_verification_dependencies import AuthoritativeVerificationDependencies
+from request_management.app.models.receipt_verification import CardanoVerificationResult
+from request_management.app.services.receipt_verification_service import ReceiptVerificationService, UnavailableVerificationDependencies
+from request_management.app.services.authoritative_verification_dependencies import AuthoritativeVerificationDependencies
 from test_finalisation_compatibility import conn, adapter, envelope, final_record, direct_record
 
 

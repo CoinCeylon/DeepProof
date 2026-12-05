@@ -16,29 +16,29 @@ from uuid import uuid4
 
 import pytest
 
-from backend.app.models.request import CanonicalRequest
+from request_management.app.models.request import CanonicalRequest
 
-from backend.app.services.request_locking_service import (
+from request_management.app.services.request_locking_service import (
     lock_request,
 )
 
-from backend.app.services.challenge_service import (
+from request_management.app.services.challenge_service import (
     build_challenge,
 )
 
-from backend.app.services.lifecycle_clock import (
+from request_management.app.services.lifecycle_clock import (
     configure_lifecycle_clock,
     lifecycle_now,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     initialize_request_tables,
     insert_request,
     get_request,
     update_request_status,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     initialize_challenge_tables,
     insert_challenge,
     get_challenge,
@@ -46,9 +46,9 @@ from backend.app.repositories.challenge_repository import (
     expire_challenge,
 )
 
-from backend.app.services import request_lifecycle_service
+from request_management.app.services import request_lifecycle_service
 
-from backend.app.services.request_lifecycle_service import (
+from request_management.app.services.request_lifecycle_service import (
     configure_accepted_decision_lookup,
     has_accepted_direct_decision,
     calculate_normal_unlock_at,
@@ -81,7 +81,7 @@ def clock(monkeypatch):
     state = {"now": start}
 
     # Restore clock module configuration after each test.
-    from backend.app.services import lifecycle_clock
+    from request_management.app.services import lifecycle_clock
 
     with monkeypatch.context() as patch:
 

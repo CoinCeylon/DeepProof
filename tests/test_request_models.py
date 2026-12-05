@@ -12,7 +12,7 @@ import pytest
 
 from pydantic import ValidationError
 
-from backend.app.models.request import (
+from request_management.app.models.request import (
     CreateRequestInput,
     MAX_SAFE_INTEGER,
 )

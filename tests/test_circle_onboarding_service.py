@@ -4142,3 +4142,351 @@ def test_interrupted_onboarding_compromised_application_recovery(
     assert accepted["application"]["deviceId"] == (
         replacement["deviceId"]
     )
+
+
+# --------------------------------------------------
+# Corroboration authoritative account-session binding
+# --------------------------------------------------
+
+@pytest.fixture
+def corroboration_account_session_env(
+    shared_auth_env,
+    monkeypatch,
+):
+    from app import corroboration_account_session as adapter
+
+    device, result, identity = shared_auth_env
+
+    def request_lookup(request_id, *, connection):
+        assert connection.in_transaction
+        assert request_id == "request_session_test"
+
+        return {
+            "requestId": request_id,
+            "circleId": identity.circle_id,
+        }
+
+    monkeypatch.setattr(
+        adapter,
+        "get_request",
+        request_lookup,
+    )
+
+    validator = adapter.build_account_session_validator(
+        identity=identity,
+        request_id="request_session_test",
+    )
+
+    return device, identity, validator
+
+
+def test_corroboration_account_session_valid(
+    corroboration_account_session_env,
+):
+    from app.corroboration_session_boundary import (
+        require_transactional_session,
+    )
+
+    _, identity, validator = corroboration_account_session_env
+
+    with database.transaction() as conn:
+        assert require_transactional_session(
+            connection=conn,
+            validate_session=validator,
+            authenticated_user_id=identity.user_id,
+            authenticated_device_id=identity.device_id,
+        ) is True
+
+        assert conn.in_transaction
+
+
+def test_corroboration_account_session_wrong_user(
+    corroboration_account_session_env,
+):
+    _, identity, validator = corroboration_account_session_env
+
+    with database.transaction() as conn:
+        assert validator(
+            connection=conn,
+            authenticated_user_id="usr_other",
+            authenticated_device_id=identity.device_id,
+        ) is False
+
+
+def test_corroboration_account_session_wrong_device(
+    corroboration_account_session_env,
+):
+    _, identity, validator = corroboration_account_session_env
+
+    with database.transaction() as conn:
+        assert validator(
+            connection=conn,
+            authenticated_user_id=identity.user_id,
+            authenticated_device_id="device_other",
+        ) is False
+
+
+def test_corroboration_account_session_logout(
+    corroboration_account_session_env,
+):
+    from app import corroboration_service as service
+
+    from app.corroboration_session_boundary import (
+        require_transactional_session,
+    )
+
+    device, identity, validator = corroboration_account_session_env
+
+    accounts.logout_account(device["accessToken"])
+
+    with database.transaction() as conn:
+        with pytest.raises(service.CorroborationError) as exc:
+            require_transactional_session(
+                connection=conn,
+                validate_session=validator,
+                authenticated_user_id=identity.user_id,
+                authenticated_device_id=identity.device_id,
+            )
+
+        assert exc.value.code == "UNAUTHENTICATED"
+        assert conn.in_transaction
+
+
+def test_corroboration_account_session_expired(
+    corroboration_account_session_env,
+):
+    _, identity, validator = corroboration_account_session_env
+
+    with database.transaction() as conn:
+        conn.execute(
+            """
+            UPDATE account_sessions
+            SET created_at = ?, expires_at = ?
+            WHERE token_hash = ?
+            """,
+            (
+                accounts._stamp(
+                    accounts._now() - timedelta(hours=2)
+                ),
+                accounts._stamp(
+                    accounts._now() - timedelta(hours=1)
+                ),
+                identity._session_reference,
+            ),
+        )
+
+        assert validator(
+            connection=conn,
+            authenticated_user_id=identity.user_id,
+            authenticated_device_id=identity.device_id,
+        ) is False
+
+        assert conn.in_transaction
+
+
+def test_corroboration_account_session_compromised(
+    corroboration_account_session_env,
+    circle_db,
+):
+    device, identity, validator = corroboration_account_session_env
+
+    circle_db()
+
+    onboarding.report_account_device_compromised(
+        token=device["accessToken"],
+        device_id=device["deviceId"],
+    )
+
+    with database.transaction() as conn:
+        assert validator(
+            connection=conn,
+            authenticated_user_id=identity.user_id,
+            authenticated_device_id=identity.device_id,
+        ) is False
+
+
+def test_corroboration_account_session_wrong_circle(
+    corroboration_account_session_env,
+    monkeypatch,
+):
+    from app import corroboration_account_session as adapter
+    from app import corroboration_service as service
+
+    from app.corroboration_session_boundary import (
+        require_transactional_session,
+    )
+
+    _, identity, validator = corroboration_account_session_env
+
+    monkeypatch.setattr(
+        adapter,
+        "get_request",
+        lambda *args, **kwargs: {
+            "circleId": "circle_other",
+        },
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(service.CorroborationError) as exc:
+            require_transactional_session(
+                connection=conn,
+                validate_session=validator,
+                authenticated_user_id=identity.user_id,
+                authenticated_device_id=identity.device_id,
+            )
+
+        assert exc.value.code == "ACCESS_DENIED"
+        assert conn.in_transaction
+
+
+def test_corroboration_account_session_missing_request(
+    corroboration_account_session_env,
+    monkeypatch,
+):
+    from app import corroboration_account_session as adapter
+    from app import corroboration_service as service
+
+    from app.corroboration_session_boundary import (
+        require_transactional_session,
+    )
+
+    _, identity, validator = corroboration_account_session_env
+
+    monkeypatch.setattr(
+        adapter,
+        "get_request",
+        lambda *args, **kwargs: None,
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(service.CorroborationError) as exc:
+            require_transactional_session(
+                connection=conn,
+                validate_session=validator,
+                authenticated_user_id=identity.user_id,
+                authenticated_device_id=identity.device_id,
+            )
+
+        assert exc.value.code == "REQUEST_NOT_FOUND"
+        assert conn.in_transaction
+
+
+def test_corroboration_account_session_revoked_recognition(
+    corroboration_account_session_env,
+):
+    from app import corroboration_service as service
+
+    from app.corroboration_session_boundary import (
+        require_transactional_session,
+    )
+
+    device, identity, validator = corroboration_account_session_env
+
+    with database.transaction() as conn:
+        conn.execute(
+            """
+            UPDATE account_device_credentials
+            SET revoked_at = ?
+            WHERE device_id = ?
+            """,
+            (
+                accounts._stamp(accounts._now()),
+                device["deviceId"],
+            ),
+        )
+
+        with pytest.raises(service.CorroborationError) as exc:
+            require_transactional_session(
+                connection=conn,
+                validate_session=validator,
+                authenticated_user_id=identity.user_id,
+                authenticated_device_id=identity.device_id,
+            )
+
+        assert exc.value.code in {
+            "ACCESS_DENIED",
+            "UNAUTHENTICATED",
+        }
+
+        assert conn.in_transaction
+
+
+def test_corroboration_account_session_simulated_refused(
+    shared_auth_env,
+):
+    from app import corroboration_service as service
+
+    from app.corroboration_account_session import (
+        build_account_session_validator,
+    )
+
+    _, _, identity = shared_auth_env
+
+    simulated = replace(identity, simulated=True)
+
+    with pytest.raises(service.CorroborationError) as exc:
+        build_account_session_validator(
+            identity=simulated,
+            request_id="request_session_test",
+        )
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_corroboration_account_session_plain_identity_refused(
+    shared_auth_env,
+):
+    from app import corroboration_service as service
+
+    from app.corroboration_account_session import (
+        build_account_session_validator,
+    )
+
+    _, _, identity = shared_auth_env
+
+    incomplete = AuthenticatedIdentity(
+        user_id=identity.user_id,
+        device_id=identity.device_id,
+    )
+
+    with pytest.raises(service.CorroborationError) as exc:
+        build_account_session_validator(
+            identity=incomplete,
+            request_id="request_session_test",
+        )
+
+    assert exc.value.code == "UNAUTHENTICATED"
+
+
+def test_corroboration_account_session_dependency_failure(
+    corroboration_account_session_env,
+    monkeypatch,
+):
+    from app import corroboration_account_session as adapter
+    from app import corroboration_service as service
+
+    from app.corroboration_session_boundary import (
+        require_transactional_session,
+    )
+
+    _, identity, validator = corroboration_account_session_env
+
+    def unavailable(**kwargs):
+        raise RuntimeError("Controlled dependency failure")
+
+    monkeypatch.setattr(
+        adapter,
+        "revalidate_authenticated_identity",
+        unavailable,
+    )
+
+    with database.transaction() as conn:
+        with pytest.raises(service.CorroborationDependencyError):
+            require_transactional_session(
+                connection=conn,
+                validate_session=validator,
+                authenticated_user_id=identity.user_id,
+                authenticated_device_id=identity.device_id,
+            )
+
+        assert conn.in_transaction

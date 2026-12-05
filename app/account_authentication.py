@@ -189,7 +189,7 @@ def revalidate_authenticated_identity(
     The caller must hold an active BEGIN IMMEDIATE transaction
     for protected acceptance or other authoritative writes.
 
-    The identity must originate from backend authentication,
+    The identity must originate from request_management authentication,
     never from a client-supplied identity object.
 
     This function does not commit, roll back or close

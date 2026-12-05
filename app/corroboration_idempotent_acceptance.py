@@ -30,6 +30,7 @@ def execute_idempotent_corroboration(
     request_id,
     response,
     proof,
+    return_submission_identity=False,
 ):
     """Reserve the original context before authoritative acceptance.
 
@@ -66,21 +67,26 @@ def execute_idempotent_corroboration(
             authenticated_device_id=authenticated_device_id,
         )
 
-        identity = resolve_submission_identity(
-            connection=connection,
-            authenticated_user_id=authenticated_user_id,
-            authenticated_device_id=authenticated_device_id,
-            request_id=request_id,
-            idempotency_key=idempotency_key,
-            response=response,
-            proof=proof_payload,
-            candidate_identity=candidate,
-        )
+        if idempotency_key is None:
+            # Each independent HTTP submission retains its
+            # backend-generated identity and receipt timestamp.
+            identity = candidate
+        else:
+            identity = resolve_submission_identity(
+                connection=connection,
+                authenticated_user_id=authenticated_user_id,
+                authenticated_device_id=authenticated_device_id,
+                request_id=request_id,
+                idempotency_key=idempotency_key,
+                response=response,
+                proof=proof_payload,
+                candidate_identity=candidate,
+            )
 
     # Reservation is committed before the executor
     # begins independent proof preparation.
 
-    return (
+    result = (
         service._execute_session_bound_authoritative_corroboration_acceptance(
             validate_session=validate_session,
             submission_id=identity.submission_id,
@@ -92,3 +98,8 @@ def execute_idempotent_corroboration(
             proof=proof,
         )
     )
+
+    if return_submission_identity:
+        return result, identity
+
+    return result

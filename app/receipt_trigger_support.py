@@ -19,6 +19,25 @@ from app.receipt_service import (
 )
 
 
+class ReceiptAttemptSkipped(CardanoResponseError):
+    """An existing durable recovery state prevents another attempt."""
+
+    def __init__(self, state):
+        statuses = {
+            "COMPLETE": "ALREADY_COMPLETE",
+            "IN_PROGRESS": "ALREADY_IN_PROGRESS",
+            "BLOCKED": "RECOVERY_BLOCKED",
+        }
+
+        if state not in statuses:
+            raise ValueError("INVALID_RECEIPT_RECOVERY_STATE")
+
+        self.state = state
+        self.status = statuses[state]
+
+        super().__init__(self.status)
+
+
 def classify_receipt_failure(error):
     """
     Classify receipt failures for the finalisation workflow.
@@ -61,6 +80,12 @@ def classify_receipt_failure(error):
         return {
             "status": "RETRY_REQUIRED",
             "retryable": error.retryable,
+        }
+
+    if isinstance(error, ReceiptAttemptSkipped):
+        return {
+            "status": error.status,
+            "retryable": False,
         }
 
     if isinstance(error, CardanoResponseError):

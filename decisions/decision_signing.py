@@ -64,8 +64,9 @@ def sign_sender_decision(
         )
 
     # Check current authoritative device trust.
-    if identity_service.is_device_trusted_now(
-        device_id,
+    if identity_service.is_circle_device_trusted_now(
+        device_id=device_id,
+        circle_id=circle_id,
         connection=connection,
     ) is not True:
 
@@ -99,6 +100,7 @@ def sign_sender_decision(
         identity_service=identity_service,
         signed_payload=signed_payload,
         signature_b64=signature,
+        circle_id=circle_id,
         connection=connection,
     )
 

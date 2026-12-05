@@ -48,7 +48,7 @@ from uuid import UUID
 
 if TYPE_CHECKING:
 
-    from person5.models.proof import MidnightProofSubmission
+    from policy.models.proof import MidnightProofSubmission
 
 from app.membership_service import get_circle_member
 
@@ -86,7 +86,7 @@ from app import database
 
 
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
 
     get_request,
 
@@ -96,7 +96,7 @@ from backend.app.repositories.request_repository import (
 
 
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
 
     get_challenge_for_request,
 
@@ -106,7 +106,7 @@ from backend.app.repositories.challenge_repository import (
 
 
 
-from backend.app.services.request_lifecycle_service import (
+from request_management.app.services.request_lifecycle_service import (
 
     get_waiting_timing_status,
 
@@ -678,13 +678,13 @@ def require_eligible_corroborator(
 
 
 
-    if "CORROBORATOR" not in member["roles"]:
+    if "MEMBER" not in member["roles"]:
 
         raise CorroborationError(
 
             "ACCESS_DENIED",
 
-            "The corroborator role is required",
+            "The member role is required",
 
         )
 
@@ -1123,6 +1123,7 @@ def sign_validated_corroboration(
     lifecycle_provider: LifecycleStatusProvider,
 
     connection: sqlite3.Connection,
+    historical_references: dict | None = None,
 
 ) -> dict[str, Any]:
 
@@ -1204,7 +1205,36 @@ def sign_validated_corroboration(
 
 
 
-    signed_at = format_timestamp(now())
+    if historical_references is None:
+        signed_at = format_timestamp(now())
+    else:
+        from app.historical_trust_service import (
+            capture_historical_trust_reference,
+        )
+        from app.corroboration_historical_timestamps import (
+            require_precise_observation,
+        )
+
+        if (
+            not isinstance(historical_references, dict)
+            or historical_references
+        ):
+            raise CorroborationDependencyError(
+                "Invalid historical signing reference collector"
+            )
+
+        signing_reference = capture_historical_trust_reference(
+            user_id=authenticated_user_id,
+            member_id=member["memberId"],
+            circle_id=request_context["circleId"],
+            device_id=authenticated_device_id,
+            connection=connection,
+        )
+
+        signed_at = format_timestamp(
+            require_precise_observation(signing_reference)
+        )
+
 
 
 
@@ -1257,6 +1287,11 @@ def sign_validated_corroboration(
     )
 
 
+
+    if historical_references is not None:
+        historical_references["signingReference"] = deepcopy(
+            signing_reference
+        )
 
     return {
 
@@ -1770,8 +1805,7 @@ def verify_corroboration_submission(
 
         or historical_member["status"] != "ACTIVE"
 
-        or "CORROBORATOR"
-
+        or "MEMBER"
         not in historical_member["roles"]
 
         or "CORROBORATE_REQUEST"
@@ -2969,6 +3003,7 @@ def _sign_and_verify_corroboration_stage_two(
     context: dict[str, Any],
 
     connection: sqlite3.Connection,
+    historical_references: dict | None = None,
 
 ) -> dict[str, Any]:
 
@@ -3030,23 +3065,14 @@ def _sign_and_verify_corroboration_stage_two(
 
 
 
-    signed = sign_validated_corroboration(
+    signing_options = {}
 
-        request_context=request,
+    if historical_references is not None:
+        signing_options["historical_references"] = (
+            historical_references
+        )
 
-        challenge_context=challenge,
-
-        authenticated_user_id=context["authenticated_user_id"],
-
-        authenticated_device_id=context["authenticated_device_id"],
-
-        response=context["response"],
-
-        lifecycle_provider=get_waiting_timing_status,
-
-        connection=connection,
-
-    )
+    signed = sign_validated_corroboration(request_context=request, challenge_context=challenge, authenticated_user_id=context['authenticated_user_id'], authenticated_device_id=context['authenticated_device_id'], response=context['response'], lifecycle_provider=get_waiting_timing_status, connection=connection, **signing_options)
 
 
 
@@ -4270,7 +4296,7 @@ def _resolve_authoritative_accepted_corroboration_retry_in_transaction(
 
 
 
-    from person5.models.policy_models import PolicyDecisionRecord
+    from policy.models.policy_models import PolicyDecisionRecord
 
 
 
@@ -4710,6 +4736,117 @@ def _resolve_authoritative_accepted_corroboration_retry_in_transaction(
 
     _validate_original_retry_evidence_shape(evidence)
 
+    historical_signing_at = None
+    historical_accepted_at = decision.accepted_at
+
+    if binding.context_version == 1:
+        from app.corroboration_history_store import (
+            get_corroboration_history,
+            validate_corroboration_history,
+        )
+
+        from app.corroboration_historical_timestamps import (
+            require_precise_observation,
+        )
+
+        try:
+            history = get_corroboration_history(
+                policy_decision_id=decision.policy_decision_id,
+                connection=connection,
+            )
+
+            if history is None:
+                raise ValueError(
+                    "Native acceptance historical references missing"
+                )
+
+            if set(history) != {
+                "signingReference",
+                "acceptanceReference",
+                "credentialReference",
+            }:
+                raise ValueError(
+                    "Invalid historical reference structure"
+                )
+
+            history_valid = validate_corroboration_history(
+                policy_decision_id=decision.policy_decision_id,
+                signing_reference=history["signingReference"],
+                acceptance_reference=history["acceptanceReference"],
+                credential_reference=history["credentialReference"],
+                connection=connection,
+            )
+
+            if history_valid is not True:
+                raise ValueError(
+                    "Original acceptance history validation failed"
+                )
+
+            signing_reference = history["signingReference"]
+            acceptance_reference = history["acceptanceReference"]
+
+            for reference in (
+                signing_reference,
+                acceptance_reference,
+            ):
+                if (
+                    reference["memberId"] != decision.member_id
+                    or reference["circleId"] != decision.circle_id
+                    or reference["deviceId"] != decision.device_id
+                ):
+                    raise ValueError(
+                        "Original historical identity mismatch"
+                    )
+
+            if (
+                signing_reference["userId"]
+                != acceptance_reference["userId"]
+            ):
+                raise ValueError(
+                    "Inconsistent historical user identity"
+                )
+
+            if (
+                signing_reference["userId"]
+                != authenticated_user_id
+            ):
+                raise CorroborationError(
+                    "ACCESS_DENIED",
+                    "User does not match original acceptance",
+                )
+
+            historical_signing_at = require_precise_observation(
+                signing_reference
+            )
+
+            historical_accepted_at = require_precise_observation(
+                acceptance_reference
+            )
+
+            if (
+                format_timestamp(historical_signing_at)
+                != evidence["signedPayload"]["signedAt"]
+                or format_timestamp(historical_accepted_at)
+                != evidence["acceptedAt"]
+            ):
+                raise ValueError(
+                    "Historical retry timestamp binding mismatch"
+                )
+
+            if not connection.in_transaction:
+                raise RuntimeError(
+                    "Historical validation interrupted transaction"
+                )
+
+        except CorroborationError:
+            raise
+
+        except Exception as exc:
+            raise CorroborationDependencyError(
+                "Original acceptance history cannot be established"
+            ) from exc
+
+
 
 
     try:
@@ -4730,7 +4867,7 @@ def _resolve_authoritative_accepted_corroboration_retry_in_transaction(
 
             <= decision.evaluated_at
 
-            <= decision.accepted_at
+            <= historical_accepted_at
 
         ):
 
@@ -4764,7 +4901,11 @@ def _resolve_authoritative_accepted_corroboration_retry_in_transaction(
 
         user_id=authenticated_user_id,
 
-        checked_at=signed_at,
+        checked_at=(
+            historical_signing_at
+            if historical_signing_at is not None
+            else signed_at
+        ),
 
         connection=connection,
 
@@ -4806,7 +4947,7 @@ def _resolve_authoritative_accepted_corroboration_retry_in_transaction(
         require_historical_credential(
             binding=binding,
             verified_at=stored.verified_at,
-            accepted_at=decision.accepted_at,
+            accepted_at=historical_accepted_at,
             connection=connection,
         )
     except HistoricalCredentialUnavailable as exc:
@@ -5378,9 +5519,9 @@ def _load_corroboration_policy_dependencies():
 
     try:
 
-        from person5.services import eligibility_service as eligibility
+        from policy.services import eligibility_service as eligibility
 
-        from person5.repositories import policy_repository as repository
+        from policy.repositories import policy_repository as repository
 
 
 
@@ -5396,7 +5537,7 @@ def _load_corroboration_policy_dependencies():
 
     try:
 
-        from person5.repositories import policy_repository as proof_reference_repository
+        from policy.repositories import policy_repository as proof_reference_repository
 
     except ImportError as exc:
 
@@ -5502,7 +5643,7 @@ def _load_authoritative_bound_proof_digest():
 
     try:
 
-        from person5.models.proof import bound_proof_digest
+        from policy.models.proof import bound_proof_digest
 
     except ImportError as exc:
 
@@ -5538,7 +5679,7 @@ def _require_authoritative_stored_proof_type(record):
 
     try:
 
-        from person5.models.policy_models import StoredProofRecord
+        from policy.models.policy_models import StoredProofRecord
 
     except ImportError as exc:
 
@@ -5586,9 +5727,9 @@ def _extract_authoritative_stage_one_verification(result):
 
     try:
 
-        from person5.models.policy_models import EligibilityResult
+        from policy.models.policy_models import EligibilityResult
 
-        from person5.models.proof import ProofVerificationResult
+        from policy.models.proof import ProofVerificationResult
 
     except ImportError as exc:
 
@@ -5706,7 +5847,7 @@ def _require_authoritative_corroboration_eligibility(
 
     try:
 
-        from person5.models.policy_models import EligibilityResult
+        from policy.models.policy_models import EligibilityResult
 
     except ImportError as exc:
 
@@ -6027,8 +6168,8 @@ def _validate_authoritative_stored_corroboration_context(
                     "Native stored proof mode is invalid"
                 )
 
-            from person5.midnight.context import context_digest
-            from person5.midnight.proof_engine import (
+            from policy.midnight.context import context_digest
+            from policy.midnight.proof_engine import (
                 VERIFIER_KEY_SHA256,
             )
 
@@ -6234,9 +6375,9 @@ def _authoritative_corroboration_stage_two(
 
     try:
 
-        from person5.models.policy_models import EligibilityResult
+        from policy.models.policy_models import EligibilityResult
 
-        from person5.models.proof import ProofVerificationResult
+        from policy.models.proof import ProofVerificationResult
 
     except ImportError as exc:
 
@@ -7255,6 +7396,8 @@ def _execute_corroboration_acceptance(
     persist_policy_acceptance,
 
     resolve_accepted_retry,
+    require_historical_references=False,
+    validate_acceptance_session=None,
 
 ):
 
@@ -7525,16 +7668,29 @@ def _execute_corroboration_acceptance(
 
 
 
-                verified_evidence = (
+                history = None
+                signing_options = {}
 
-                    _sign_and_verify_corroboration_stage_two(
-
-                        context=context,
-
-                        connection=connection,
-
+                if require_historical_references:
+                    from app.corroboration_acceptance_history import (
+                        capture_acceptance_history,
+                        persist_acceptance_history,
                     )
 
+                    signing_options["historical_references"] = {}
+
+
+                if validate_acceptance_session is not None:
+                    validate_acceptance_session(
+                        connection=connection,
+                    )
+
+                verified_evidence = (
+                    _sign_and_verify_corroboration_stage_two(
+                        context=context,
+                        connection=connection,
+                        **signing_options,
+                    )
                 )
 
 
@@ -7548,32 +7704,52 @@ def _execute_corroboration_acceptance(
 
 
                 accepted_at = (
-
                     _require_corroboration_acceptance_deadline(
-
                         expires_at=expires_at,
-
                         connection=connection,
+                    )
+                )
 
+                policy_accepted_at = accepted_at
+
+                if require_historical_references:
+                    try:
+                        history = capture_acceptance_history(
+                            context=context,
+                            stored_proof=stored_proof,
+                            verified_evidence=verified_evidence,
+                            historical_references=signing_options[
+                                "historical_references"
+                            ],
+                            connection=connection,
+                        )
+                    except CorroborationError:
+                        raise
+                    except Exception as exc:
+                        raise CorroborationDependencyError(
+                            "Historical acceptance capture failed"
+                        ) from exc
+
+                    policy_accepted_at = history["acceptedAt"]
+
+                    accepted_at = format_timestamp(
+                        policy_accepted_at
                     )
 
-                )
+                    _require_corroboration_acceptance_deadline(
+                        expires_at=expires_at,
+                        connection=connection,
+                    )
 
 
 
-                policy_decision_id = persist_policy_acceptance(
 
-                    context=context,
+                if validate_acceptance_session is not None:
+                    validate_acceptance_session(
+                        connection=connection,
+                    )
 
-                    eligibility=eligibility,
-
-                    stored_proof=stored_proof,
-
-                    accepted_at=accepted_at,
-
-                    connection=connection,
-
-                )
+                policy_decision_id = persist_policy_acceptance(context=context, eligibility=eligibility, stored_proof=stored_proof, accepted_at=policy_accepted_at, connection=connection)
 
 
 
@@ -7620,6 +7796,30 @@ def _execute_corroboration_acceptance(
                     )
 
                 )
+
+                if require_historical_references:
+                    if history is None:
+                        raise CorroborationDependencyError(
+                            "Historical acceptance references unavailable"
+                        )
+
+                    try:
+                        persist_acceptance_history(
+                            policy_decision_id=policy_decision_id,
+                            history=history,
+                            connection=connection,
+                        )
+                    except CorroborationError:
+                        raise
+                    except Exception as exc:
+                        raise CorroborationDependencyError(
+                            "Historical acceptance persistence failed"
+                        ) from exc
+
+                    if not connection.in_transaction:
+                        raise CorroborationDependencyError(
+                            "Historical persistence ended acceptance transaction"
+                        )
 
 
 
@@ -7683,7 +7883,7 @@ def _authoritative_corroboration_policy_persistence(
 
     try:
 
-        from person5.models.policy_models import (
+        from policy.models.policy_models import (
 
             EligibilityResult,
 
@@ -7771,7 +7971,6 @@ def _authoritative_corroboration_policy_persistence(
 
         )
 
-        or accepted_time.microsecond != 0
 
     ):
 
@@ -7857,40 +8056,7 @@ def _execute_authoritative_corroboration_acceptance(
 
     dependencies = _load_corroboration_policy_dependencies()
 
-    return _execute_corroboration_acceptance(
-        submission_id=submission_id,
-        received_at=received_at,
-        authenticated_user_id=authenticated_user_id,
-        authenticated_device_id=authenticated_device_id,
-        request_id=request_id,
-        response=response,
-        proof=proof,
-        dependencies=dependencies,
-        verify_stage_one=partial(
-            _authoritative_corroboration_stage_one,
-            dependencies=dependencies,
-        ),
-        persist_verified_proof=partial(
-            _authoritative_corroboration_proof_persistence,
-            dependencies=dependencies,
-        ),
-        validate_stored_context=(
-            _validate_authoritative_stored_corroboration_context
-        ),
-        verify_stage_two=partial(
-            _authoritative_corroboration_stage_two,
-            dependencies=dependencies,
-            submitted_proof=proof,
-        ),
-        persist_policy_acceptance=partial(
-            _authoritative_corroboration_policy_persistence,
-            dependencies=dependencies,
-        ),
-        resolve_accepted_retry=partial(
-            _resolve_authoritative_accepted_corroboration_retry,
-            dependencies=dependencies,
-        ),
-    )
+    return _execute_corroboration_acceptance(submission_id=submission_id, received_at=received_at, authenticated_user_id=authenticated_user_id, authenticated_device_id=authenticated_device_id, request_id=request_id, response=response, proof=proof, dependencies=dependencies, verify_stage_one=partial(_authoritative_corroboration_stage_one, dependencies=dependencies), persist_verified_proof=partial(_authoritative_corroboration_proof_persistence, dependencies=dependencies), validate_stored_context=_validate_authoritative_stored_corroboration_context, verify_stage_two=partial(_authoritative_corroboration_stage_two, dependencies=dependencies, submitted_proof=proof), persist_policy_acceptance=partial(_authoritative_corroboration_policy_persistence, dependencies=dependencies), resolve_accepted_retry=partial(_resolve_authoritative_accepted_corroboration_retry, dependencies=dependencies), require_historical_references=True)
 
 
 
@@ -8264,7 +8430,21 @@ def _execute_session_bound_corroboration_acceptance(
 
         return original_resolver(**retry_arguments)
 
+
+    def validate_acceptance_session(*, connection):
+        require_transactional_session(
+            connection=connection,
+            validate_session=validate_session,
+            authenticated_user_id=user_id,
+            authenticated_device_id=device_id,
+        )
+
     bound_arguments = dict(arguments)
+
+    bound_arguments["validate_acceptance_session"] = (
+        validate_acceptance_session
+    )
+
 
     bound_arguments["resolve_accepted_retry"] = (
         authenticated_resolver
@@ -8281,4 +8461,4 @@ def _execute_session_bound_authoritative_corroboration_acceptance(*, validate_se
         raise CorroborationDependencyError('Authoritative session validator unavailable')
     from functools import partial
     dependencies = _load_corroboration_policy_dependencies()
-    return _execute_session_bound_corroboration_acceptance(validate_session=validate_session, submission_id=submission_id, received_at=received_at, authenticated_user_id=authenticated_user_id, authenticated_device_id=authenticated_device_id, request_id=request_id, response=response, proof=proof, dependencies=dependencies, verify_stage_one=partial(_authoritative_corroboration_stage_one, dependencies=dependencies), persist_verified_proof=partial(_authoritative_corroboration_proof_persistence, dependencies=dependencies), validate_stored_context=_validate_authoritative_stored_corroboration_context, verify_stage_two=partial(_authoritative_corroboration_stage_two, dependencies=dependencies, submitted_proof=proof), persist_policy_acceptance=partial(_authoritative_corroboration_policy_persistence, dependencies=dependencies), resolve_accepted_retry=partial(_resolve_authoritative_accepted_corroboration_retry, dependencies=dependencies))
+    return _execute_session_bound_corroboration_acceptance(validate_session=validate_session, submission_id=submission_id, received_at=received_at, authenticated_user_id=authenticated_user_id, authenticated_device_id=authenticated_device_id, request_id=request_id, response=response, proof=proof, dependencies=dependencies, verify_stage_one=partial(_authoritative_corroboration_stage_one, dependencies=dependencies), persist_verified_proof=partial(_authoritative_corroboration_proof_persistence, dependencies=dependencies), validate_stored_context=_validate_authoritative_stored_corroboration_context, verify_stage_two=partial(_authoritative_corroboration_stage_two, dependencies=dependencies, submitted_proof=proof), persist_policy_acceptance=partial(_authoritative_corroboration_policy_persistence, dependencies=dependencies), resolve_accepted_retry=partial(_resolve_authoritative_accepted_corroboration_retry, dependencies=dependencies), require_historical_references=True)
