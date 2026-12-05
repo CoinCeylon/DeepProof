@@ -24,7 +24,7 @@ def environment():
         "status": "ACTIVE",
     }
 
-    identity.is_device_trusted_now.return_value = True
+    identity.is_circle_device_trusted_now.return_value = True
 
     try:
 
@@ -45,6 +45,7 @@ def validate(environment):
         identity_service=identity,
         authenticated_user_id="mum",
         device_id="device_mum_01",
+        circle_id="circle_test",
         connection=conn,
     )
 
@@ -120,7 +121,7 @@ def test_authoritative_trust_rejection(environment):
 
     membership, identity, conn = environment
 
-    identity.is_device_trusted_now.return_value = False
+    identity.is_circle_device_trusted_now.return_value = False
 
     with pytest.raises(
         ValueError,
@@ -140,8 +141,9 @@ def test_shared_transaction(environment):
         connection=conn,
     )
 
-    identity.is_device_trusted_now.assert_called_once_with(
-        "device_mum_01",
+    identity.is_circle_device_trusted_now.assert_called_once_with(
+        device_id="device_mum_01",
+        circle_id="circle_test",
         connection=conn,
     )
 
@@ -161,4 +163,32 @@ def test_missing_active_transaction(environment):
         validate(environment)
 
     membership.get_device.assert_not_called()
+    identity.is_circle_device_trusted_now.assert_not_called()
+
+def test_global_trust_does_not_override_circle_trust(environment):
+    membership, identity, conn = environment
+
+    identity.is_device_trusted_now.return_value = True
+    identity.is_circle_device_trusted_now.return_value = False
+
+    with pytest.raises(ValueError, match="DEVICE_NOT_TRUSTED"):
+        validate(environment)
+
     identity.is_device_trusted_now.assert_not_called()
+
+
+@pytest.mark.parametrize("circle_id", [None, "", " "])
+def test_missing_circle_rejected(environment, circle_id):
+    membership, identity, conn = environment
+
+    with pytest.raises(ValueError, match="ACCESS_DENIED"):
+        verify_authenticated_device(
+            membership_service=membership,
+            identity_service=identity,
+            authenticated_user_id="mum",
+            device_id="device_mum_01",
+            circle_id=circle_id,
+            connection=conn,
+        )
+
+    identity.is_circle_device_trusted_now.assert_not_called()

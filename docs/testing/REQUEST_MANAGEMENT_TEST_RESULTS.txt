@@ -1,0 +1,22 @@
+DeepProof - Person 2 Independent Backend
+Validation date: 2026-12-03
+Python: 3.13.17
+
+Original baseline: 3959 passed
+Final regression: 4000 passed
+Failures: 0
+Warnings: 2 (existing)
+Execution time: 49.15 seconds
+
+Command:
+python -m pytest tests -q --tb=short
+
+Scope:
+Independent Person 2 backend validation.
+
+Consolidated foundation authentication, historical trust
+references, migration registration, corroboration acceptance,
+finalisation and receipt wiring remain subject to integration.
+
+The final acceptance response/error contract and HTTP body
+limit must be reconciled during consolidation.

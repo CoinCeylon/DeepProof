@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime
 
 from dataclasses import dataclass
 from typing import Protocol
@@ -28,9 +29,15 @@ class PolicyDecisionRecord:
     policy_version: int
     proof_status: str | None
     verification_mode: str | None
-    evaluated_at: str
-    received_at: str | None
-    accepted_at: str | None
+    evaluated_at: datetime
+    received_at: datetime
+    accepted_at: datetime
+    submission_id: str | None = None
+    decision: str | None = None
+    request_hash: str = ""
+    response: str | None = None
+    proof_ref: str | None = None
+    proof_digest: str | None = None
 
 
 class PolicyService(Protocol):
@@ -46,6 +53,9 @@ class PolicyService(Protocol):
         expected_sender_id: str | None = None,
         device_id: str | None = None,
         proof: object | None = None,
+        decision: str,
+        submission_id: str,
+        received_at: datetime,
         connection: sqlite3.Connection | None = None,
     ) -> EligibilityResult:
         ...
@@ -57,22 +67,9 @@ class PolicyService(Protocol):
     ) -> PolicyDecisionRecord | None:
         ...
 
-    def record_policy_acceptance(
-        self,
-        *,
-        policy_decision_id: str,
-        received_at: str,
-        accepted_at: str,
-        connection: sqlite3.Connection,
-    ) -> None:
-        """
-        Persist acceptance metadata for an eligible
-        policy decision within the caller's transaction.
-
-        Must not independently commit, roll back,
-        or close the supplied connection.
-
-        Existing accepted metadata must not be
-        overwritten with different values.
-        """
+    def record_accepted_policy_decision(
+        self, *, connection: sqlite3.Connection,
+        result: EligibilityResult, received_at: datetime,
+        accepted_at: datetime,
+    ) -> PolicyDecisionRecord:
         ...

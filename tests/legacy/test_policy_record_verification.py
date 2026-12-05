@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timezone
 
 from contextlib import closing
 from dataclasses import replace
@@ -19,6 +20,8 @@ REQUEST_ID = (
 )
 
 POLICY_DECISION_ID = "policy_decision_001"
+SUBMISSION_ID = "sub_550e8400-e29b-41d4-a716-446655440000"
+REQUEST_HASH = "ab" * 32
 
 
 VALID_RECORD = PolicyDecisionRecord(
@@ -33,9 +36,12 @@ VALID_RECORD = PolicyDecisionRecord(
     policy_version=1,
     proof_status=None,
     verification_mode=None,
-    evaluated_at="2026-11-23T12:04:00Z",
-    received_at="2026-11-23T12:04:00Z",
-    accepted_at="2026-11-23T12:04:01Z",
+    evaluated_at=datetime(2026, 11, 23, 12, 4, tzinfo=timezone.utc),
+    received_at=datetime(2026, 11, 23, 12, 4, tzinfo=timezone.utc),
+    accepted_at=datetime(2026, 11, 23, 12, 4, 1, tzinfo=timezone.utc),
+    submission_id=SUBMISSION_ID,
+    decision="CONFIRMED",
+    request_hash=REQUEST_HASH,
 )
 
 
@@ -73,6 +79,9 @@ def verify(service, connection, **overrides):
         "device_id": "device_mum",
         "policy_version": 1,
         "connection": connection,
+        "submission_id": SUBMISSION_ID,
+        "decision": "CONFIRMED",
+        "request_hash": REQUEST_HASH,
     }
 
     arguments.update(overrides)
@@ -202,6 +211,20 @@ with closing(sqlite3.connect(":memory:")) as connection:
             f"Test {number} passed: "
             f"Incorrect {field} rejected"
         )
+
+
+    # New persisted submission bindings must fail closed.
+    for field, value in (
+        ("submission_id", "sub_other"),
+        ("decision", "REJECTED"),
+        ("request_hash", "cd" * 32),
+        ("response", "SUPPORTS_REQUEST"),
+        ("proof_ref", "unexpected"),
+        ("proof_digest", "ab" * 32),
+    ):
+        service = MockPolicyService(connection)
+        service.record = replace(VALID_RECORD, **{field: value})
+        expect_error("INVALID_POLICY_RESPONSE", lambda: verify(service, connection))
 
 
     # Test 10: Unsuccessful policy decision.

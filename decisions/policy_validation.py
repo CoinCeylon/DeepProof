@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime
 
 from decisions.policy_service import PolicyService
 
@@ -23,12 +24,15 @@ def verify_sender_eligibility(
     device_id: str,
     policy_version: int,
     connection: sqlite3.Connection,
-) -> str:
+    decision: str,
+    submission_id: str,
+    received_at: datetime,
+):
     """
     Verify direct sender eligibility using
     the authoritative family policy service.
 
-    Return the successful policy decision ID.
+    Return the original authoritative eligibility result.
     """
 
     # Require an active shared transaction.
@@ -93,6 +97,9 @@ def verify_sender_eligibility(
         expected_sender_id=expected_sender_id,
         device_id=device_id,
         proof=None,
+        decision=decision,
+        submission_id=submission_id,
+        received_at=received_at,
         connection=connection,
     )
 
@@ -134,16 +141,4 @@ def verify_sender_eligibility(
             "INVALID_POLICY_RESPONSE"
         )
 
-    # Require a successful policy decision reference.
-    policy_decision_id = result.policy_decision_id
-
-    if (
-        not isinstance(policy_decision_id, str)
-        or not policy_decision_id.strip()
-    ):
-
-        raise PolicyEligibilityError(
-            "MISSING_POLICY_DECISION_ID"
-        )
-
-    return policy_decision_id
+    return result

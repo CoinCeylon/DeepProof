@@ -342,7 +342,7 @@ def run_tests():
 
         expire_clock(env)
 
-        env.identity_service.is_device_trusted_now.return_value = (
+        env.identity_service.is_circle_device_trusted_now.return_value = (
             False
         )
 
@@ -353,7 +353,8 @@ def run_tests():
 
         env.assert_rolled_back()
 
-        env.request_service.get_request.assert_not_called()
+        env.request_service.get_request.assert_called_once()
+        assert env.request_service.get_request.call_args.args[0] == REQUEST_ID
 
         env.receipt_service.create_receipt_for_request.assert_not_called()
 
@@ -381,7 +382,8 @@ def run_tests():
 
         env.assert_rolled_back()
 
-        env.request_service.get_request.assert_not_called()
+        env.request_service.get_request.assert_called_once()
+        assert env.request_service.get_request.call_args.args[0] == REQUEST_ID
 
         env.receipt_service.create_receipt_for_request.assert_not_called()
 
@@ -413,7 +415,8 @@ def run_tests():
 
         env.assert_rolled_back()
 
-        env.request_service.get_request.assert_not_called()
+        env.request_service.get_request.assert_called_once()
+        assert env.request_service.get_request.call_args.args[0] == REQUEST_ID
 
         env.receipt_service.create_receipt_for_request.assert_not_called()
 
@@ -433,7 +436,7 @@ def run_tests():
 
         original = env.finalisation()
 
-        env.identity_service.is_device_trusted_now.return_value = (
+        env.identity_service.is_circle_device_trusted_now.return_value = (
             False
         )
 

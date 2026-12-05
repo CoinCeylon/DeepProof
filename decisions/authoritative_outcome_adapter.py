@@ -2,11 +2,12 @@
 
 from app import clock
 
-from backend.app.services.request_api_dependencies import (
+from request_management.app.services.request_api_dependencies import (
     AuthoritativeOutcome,
+    RequestFinalisationRequired,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationDependencyError,
 )
 
@@ -115,7 +116,7 @@ def get_authoritative_outcome(
         )
 
     if clock.format_timestamp(clock.now()) >= challenge["expiresAt"]:
-        raise CreationDependencyError(
+        raise RequestFinalisationRequired(
             "Request requires finalisation."
         )
 

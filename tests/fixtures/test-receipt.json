@@ -1,0 +1,22 @@
+
+{
+  "receipt": {
+    "version": 1,
+    "receiptId": "rcpt_550e8400-e29b-41d4-a716-446655440001",
+    "requestId": "req_550e8400-e29b-41d4-a716-446655440000",
+    "requestHash": "ab1d301ab1f6e503e9a2257a3895e689bc2bbb5556d61b21e1be287e1b4d07c7",
+    "outcome": "UNVERIFIED",
+    "policyVersion": 1,
+    "reasonCode": "NO_CORROBORATION",
+    "evidence": [],
+    "createdAt": "2026-11-23T12:10:00Z"
+  },
+  "salt": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "cardano": {
+    "network": "preprod",
+    "metadataLabel": 2026,
+    "commitment": "a1088e6406943cad0173c56888a9430cdc8b5aa9a8c3eb351603b782fc3de8fd",
+    "txHash": null,
+    "status": "PENDING"
+  }
+}

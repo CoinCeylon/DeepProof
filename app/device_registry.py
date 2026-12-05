@@ -76,8 +76,7 @@ def provision_demo_devices():
     with database.transaction() as conn:
         initialize_device_keys(conn)
         stamp = clock.format_timestamp(clock.now())
-        cur = conn.execute("""INSERT INTO devices(id,owner_id,device_name,device_type,trust_status,created_at)
-          VALUES('device_mum_02','mum','Mum tablet','tablet','active',?) ON CONFLICT(id) DO NOTHING""", (stamp,))
+        cur = conn.execute("INSERT INTO devices(id,owner_id,device_name,device_type,trust_status,created_at)\n          \n        SELECT\n            'device_mum_02',\n            'mum',\n            'Mum tablet',\n            'tablet',\n            'active',\n            ?\n        WHERE NOT EXISTS (\n            SELECT 1 FROM devices\n            WHERE id = 'device_mum_02'\n        )\n        ", (stamp,))
         if cur.rowcount:
             conn.execute("INSERT INTO device_trust_history(device_id,new_status,effective_at,reason) VALUES('device_mum_02','ACTIVE',?,'Initial demo registration')", (stamp,))
         expected = {'device_alex_01':'alex','device_mum_01':'mum','device_mum_02':'mum','device_dilini_01':'dilini','device_kamal_01':'kamal'}
@@ -120,22 +119,67 @@ def get_device_trust_history(device_id, connection=None):
     with _read(connection) as conn:
         if get_device_by_id(device_id, conn) is None:
             raise UnknownDeviceError(device_id)
-        return [dict(r) for r in conn.execute('SELECT event_id,device_id,previous_status,new_status,effective_at,reason FROM device_trust_history WHERE device_id=? ORDER BY effective_at,event_id', (device_id,))]
+
+        records = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT event_id, device_id, previous_status,
+                       new_status, effective_at, reason
+                FROM device_trust_history
+                WHERE device_id = ?
+                """,
+                (device_id,),
+            )
+        ]
+
+        return sorted(
+            records,
+            key=lambda event: (
+                _parse(event["effective_at"]),
+                event["event_id"],
+            ),
+        )
 
 def is_device_trusted_at(device_id, checked_at, connection=None):
-    stamp = clock.format_timestamp(checked_at)
+    instant = clock.parse_internal_timestamp(
+        clock.format_internal_timestamp(checked_at)
+    )
+
     with _read(connection) as conn:
         device = get_device_by_id(device_id, conn)
+
         if device is None:
             raise UnknownDeviceError(device_id)
-        if _parse(stamp) < _parse(device['registeredAt']):
+
+        if instant < _parse(device["registeredAt"]):
             return False
-        if device['compromisedAt'] is not None and _parse(stamp) >= _parse(device['compromisedAt']):
+
+        if (
+            device["compromisedAt"] is not None
+            and instant >= _parse(device["compromisedAt"])
+        ):
             return False
-        row = conn.execute('SELECT new_status FROM device_trust_history WHERE device_id=? AND effective_at<=? ORDER BY effective_at DESC,event_id DESC LIMIT 1', (device_id,stamp)).fetchone()
-        if row is None:
+
+        history = get_device_trust_history(
+            device_id,
+            connection=conn,
+        )
+
+        selected = None
+
+        for event in history:
+            effective = _parse(event["effective_at"])
+
+            if effective > instant:
+                break
+
+            selected = event
+
+        if selected is None:
             raise TrustHistoryUnavailable(device_id)
-        return row[0] == 'ACTIVE'
+
+        return selected["new_status"] == "ACTIVE"
 
 def is_device_trusted_now(device_id, connection=None):
     with _read(connection) as conn:
@@ -157,26 +201,89 @@ def get_device_trust_status(device, signed_at, current_time, connection=None):
         return {'trustedAtSigning': is_trusted_at(device, signed_at, conn),
                 'trustedNow': current['status'] == 'ACTIVE' and current['compromisedAt'] is None and is_trusted_at(device, current_time, conn)}
 
-def mark_device_compromised(device_id, authenticated_user_id, connection=None):
-    """Internal owner-only operation; caller must resolve authenticated identity."""
+def mark_device_compromised(
+    device_id,
+    authenticated_user_id,
+    connection=None,
+):
+    """Internal owner-only operation; caller resolves identity."""
+
     with _write(connection) as conn:
         device = get_device_by_id(device_id, conn)
+
         if device is None:
             raise UnknownDeviceError(device_id)
-        if device['ownerId'] != authenticated_user_id:
-            raise PermissionError('Device ownership mismatch')
-        if device['status'] == 'COMPROMISED':
+
+        if device["ownerId"] != authenticated_user_id:
+            raise PermissionError("Device ownership mismatch")
+
+        if device["status"] == "COMPROMISED":
             return False
-        if device['status'] == 'REVOKED':
-            raise DeviceRegistryError('Revoked device cannot transition')
-        if device['status'] not in ('ACTIVE','SUSPENDED'):
-            raise DeviceRegistryError('Unknown device state')
-        stamp = clock.format_timestamp(clock.now())
-        history = get_device_trust_history(device_id, conn)
-        if _parse(stamp) < _parse(device['registeredAt']) or (history and _parse(stamp) <= _parse(history[-1]['effective_at'])):
-            raise DeviceRegistryError('Trust event requires a later UTC second; do not rewind demo clock')
-        conn.execute("UPDATE devices SET trust_status='compromised',compromised_at=? WHERE id=?", (stamp,device_id))
-        conn.execute("INSERT INTO device_trust_history(device_id,previous_status,new_status,effective_at,reason) VALUES(?,?,'COMPROMISED',?,'Owner reported compromise')", (device_id,device['status'],stamp))
+
+        if device["status"] == "REVOKED":
+            raise DeviceRegistryError(
+                "Revoked device cannot transition"
+            )
+
+        if device["status"] not in ("ACTIVE", "SUSPENDED"):
+            raise DeviceRegistryError("Unknown device state")
+
+        stamp = clock.format_internal_timestamp(
+            clock.now()
+        )
+
+        instant = _parse(stamp)
+
+        history = get_device_trust_history(
+            device_id,
+            connection=conn,
+        )
+
+        if not history:
+            raise TrustHistoryUnavailable(device_id)
+
+        if history[-1]["new_status"] != device["status"]:
+            raise TrustHistoryUnavailable(
+                "Device status differs from its history"
+            )
+
+        if (
+            instant < _parse(device["registeredAt"])
+            or instant < _parse(history[-1]["effective_at"])
+        ):
+            raise DeviceRegistryError(
+                "Trust event precedes existing device history"
+            )
+
+        conn.execute(
+            """
+            UPDATE devices
+            SET trust_status = 'compromised',
+                compromised_at = ?
+            WHERE id = ?
+            """,
+            (stamp, device_id),
+        )
+
+        conn.execute(
+            """
+            INSERT INTO device_trust_history (
+                device_id,
+                previous_status,
+                new_status,
+                effective_at,
+                reason
+            )
+            VALUES (?, ?, 'COMPROMISED', ?,
+                    'Owner reported compromise')
+            """,
+            (
+                device_id,
+                device["status"],
+                stamp,
+            ),
+        )
+
         return True
 
 if __name__ == '__main__':

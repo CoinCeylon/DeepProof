@@ -210,6 +210,75 @@ def get_verified_corroborations(
         ]
 
 
+# --------------------------------------------------
+# 67E.5B: Accepted evidence retrieval for internal retry
+# --------------------------------------------------
+
+def get_corroboration_by_policy_decision_id(
+    policy_decision_id: str,
+    connection: sqlite3.Connection | None = None,
+) -> dict | None:
+    """
+    Retrieve original accepted evidence by its unique policy ID.
+
+    None means no matching evidence exists.
+    Database and malformed-record failures must propagate.
+
+    A supplied connection remains owned by the caller.
+    """
+
+    if (
+        not isinstance(policy_decision_id, str)
+        or not policy_decision_id.strip()
+    ):
+        raise ValueError("Invalid policy decision identifier")
+
+    with _read_connection(connection) as conn:
+
+        row = conn.execute("""
+            SELECT
+                request_id,
+                corroborator_member_id,
+                device_id,
+                signed_payload_json,
+                signature,
+                received_at,
+                accepted_at,
+                policy_decision_id
+            FROM corroborations
+            WHERE policy_decision_id = ?
+        """, (policy_decision_id,)).fetchone()
+
+        if row is None:
+            return None
+
+        payload = json.loads(row["signed_payload_json"])
+
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid stored corroboration payload")
+
+        if (
+            payload.get("requestId") != row["request_id"]
+            or payload.get("corroboratorId")
+                != row["corroborator_member_id"]
+            or payload.get("deviceId") != row["device_id"]
+            or row["policy_decision_id"] != policy_decision_id
+        ):
+            raise ValueError(
+                "Stored corroboration identity mismatch"
+            )
+
+        return {
+            "signedPayload": payload,
+            "signature": row["signature"],
+            "verified": True,
+            "eligible": True,
+            "receivedAt": row["received_at"],
+            "acceptedAt": row["accepted_at"],
+            "policyDecisionId": row["policy_decision_id"],
+        }
+
+
 def get_accepted_corroborator_ids(
     request_id: str,
     connection: sqlite3.Connection | None = None,

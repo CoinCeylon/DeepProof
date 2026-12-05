@@ -233,6 +233,10 @@ from uuid import uuid4
 
 from app import database, clock
 from app import membership_service
+from app.credential_commitment import (
+    COMMITMENT_VERSION,
+    calculate_credential_commitment,
+)
 
 
 def _require_text(value, name):
@@ -248,32 +252,16 @@ def _require_text(value, name):
 
 
 def _timestamp(value):
+    """Canonical precise UTC lifecycle timestamp."""
 
-    if (
-        not isinstance(value, datetime)
-        or value.utcoffset() is None
-    ):
-        raise ValueError(
-            "Timezone-aware datetime required."
-        )
-
-    return clock.format_timestamp(
-        value.astimezone(timezone.utc)
-    )
+    return clock.format_internal_timestamp(value)
 
 
 def _parse_timestamp(value):
+    """Read canonical legacy and precise UTC timestamps."""
 
     try:
-        parsed = datetime.strptime(
-            value,
-            "%Y-%m-%dT%H:%M:%SZ",
-        ).replace(tzinfo=timezone.utc)
-
-        if _timestamp(parsed) != value:
-            raise ValueError("Noncanonical timestamp.")
-
-        return parsed
+        return clock.parse_internal_timestamp(value)
 
     except (TypeError, ValueError) as error:
         raise CredentialHistoryUnavailable(
@@ -282,10 +270,7 @@ def _parse_timestamp(value):
 
 
 def _now():
-
-    return clock.now().astimezone(
-        timezone.utc
-    ).replace(microsecond=0)
+    return clock.now().astimezone(timezone.utc)
 
 
 @contextmanager
@@ -514,10 +499,10 @@ def get_member_credential_history(
 
                 if (
                     previous["status"] != "REVOKED"
-                    or previous["revokedAt"]
-                        > record["createdAt"]
-                    or previous["createdAt"]
-                        >= record["createdAt"]
+                    or _parse_timestamp(previous["revokedAt"])
+                        > _parse_timestamp(record["createdAt"])
+                    or _parse_timestamp(previous["createdAt"])
+                        >= _parse_timestamp(record["createdAt"])
                 ):
                     raise CredentialHistoryUnavailable(
                         "Inconsistent credential history."
@@ -527,18 +512,25 @@ def get_member_credential_history(
 
 
 def _valid_at(record, instant):
-
     if record is None:
         return False
 
-    if not (
+    created = _parse_timestamp(
         record["createdAt"]
-        <= instant
-        < record["expiresAt"]
-    ):
-        return False
+    )
 
-    revoked = record["revokedAt"]
+    expires = _parse_timestamp(
+        record["expiresAt"]
+    )
+
+    revoked = (
+        _parse_timestamp(record["revokedAt"])
+        if record["revokedAt"] is not None
+        else None
+    )
+
+    if not created <= instant < expires:
+        return False
 
     return revoked is None or instant < revoked
 
@@ -551,7 +543,9 @@ def is_credential_valid_at(
 
     """Check validity using the original timestamps."""
 
-    instant = _timestamp(checked_at)
+    instant = clock.parse_internal_timestamp(
+        clock.format_internal_timestamp(checked_at)
+    )
 
     with _read(connection) as conn:
 
@@ -574,7 +568,9 @@ def get_member_credential_at(
     None means no credential was valid at that time.
     """
 
-    instant = _timestamp(checked_at)
+    instant = clock.parse_internal_timestamp(
+        clock.format_internal_timestamp(checked_at)
+    )
 
     with _read(connection) as conn:
 
@@ -653,9 +649,11 @@ def _insert_credential(
     credential_version,
     created_at,
     expires_at,
+    credential_id=None,
 ):
 
-    credential_id = "cred_" + str(uuid4())
+    if credential_id is None:
+        credential_id = "cred_" + str(uuid4())
 
     connection.execute(
         """
@@ -716,10 +714,66 @@ def issue_credential(
     connection=None,
 ):
 
-    """Issue a credential through trusted internal code.
+    """Backward-compatible trusted credential issuance."""
 
-    This is not a public provisioning endpoint.
+    return _issue_credential(
+        member_id=member_id,
+        credential_commitment=credential_commitment,
+        commitment_version=commitment_version,
+        expires_at=expires_at,
+        connection=connection,
+    )
+
+
+def issue_credential_v1(
+    *,
+    member_id,
+    secret,
+    expires_at,
+    connection=None,
+):
+
+    """Issue a Midnight-compatible credential.
+
+    Trusted provisioning code supplies a fresh 32-byte
+    private witness and remains responsible for its
+    secure management.
+
+    Only the public commitment and credential metadata
+    are persisted by this registry.
+
+    This function is not a public API endpoint.
     """
+
+    credential_id = "cred_" + str(uuid4())
+
+    commitment = calculate_credential_commitment(
+        member_id=member_id,
+        credential_id=credential_id,
+        secret=secret,
+    )
+
+    return _issue_credential(
+        member_id=member_id,
+        credential_commitment=commitment,
+        commitment_version=COMMITMENT_VERSION,
+        expires_at=expires_at,
+        connection=connection,
+        credential_id=credential_id,
+    )
+
+
+def _issue_credential(
+    *,
+    member_id,
+    credential_commitment,
+    commitment_version,
+    expires_at,
+    connection=None,
+    credential_id=None,
+):
+
+    """Shared authoritative issuance implementation."""
 
     expiry = _validate_issuance(
         member_id,
@@ -739,7 +793,10 @@ def issue_credential(
 
         created = _timestamp(_now())
 
-        if expiry <= created:
+        if (
+            _parse_timestamp(expiry)
+            <= _parse_timestamp(created)
+        ):
             raise ValueError(
                 "Expiry must be after issuance."
             )
@@ -755,8 +812,10 @@ def issue_credential(
                 )
 
             if (
-                created <= latest["createdAt"]
-                or created < latest["revokedAt"]
+                _parse_timestamp(created)
+                    <= _parse_timestamp(latest["createdAt"])
+                or _parse_timestamp(created)
+                    < _parse_timestamp(latest["revokedAt"])
             ):
                 raise CredentialConflictError(
                     "Credential issuance time "
@@ -777,6 +836,7 @@ def issue_credential(
             credential_version=len(history) + 1,
             created_at=created,
             expires_at=expiry,
+            credential_id=credential_id,
         )
 
 
@@ -790,7 +850,69 @@ def replace_credential(
     connection=None,
 ):
 
-    """Atomically revoke and replace an active record."""
+    """Backward-compatible atomic credential replacement."""
+
+    return _replace_credential(
+        member_id=member_id,
+        expected_credential_id=expected_credential_id,
+        credential_commitment=credential_commitment,
+        commitment_version=commitment_version,
+        expires_at=expires_at,
+        connection=connection,
+    )
+
+
+def replace_credential_v1(
+    *,
+    member_id,
+    expected_credential_id,
+    secret,
+    expires_at,
+    connection=None,
+):
+
+    """Replace a credential using the Midnight v1 commitment.
+
+    Trusted provisioning code must supply a fresh private
+    witness and manage it securely.
+
+    The registry stores only public commitments and
+    credential lifecycle metadata.
+
+    This function is not a public API endpoint.
+    """
+
+    credential_id = "cred_" + str(uuid4())
+
+    commitment = calculate_credential_commitment(
+        member_id=member_id,
+        credential_id=credential_id,
+        secret=secret,
+    )
+
+    return _replace_credential(
+        member_id=member_id,
+        expected_credential_id=expected_credential_id,
+        credential_commitment=commitment,
+        commitment_version=COMMITMENT_VERSION,
+        expires_at=expires_at,
+        connection=connection,
+        credential_id=credential_id,
+    )
+
+
+def _replace_credential(
+    *,
+    member_id,
+    expected_credential_id,
+    credential_commitment,
+    commitment_version,
+    expires_at,
+    connection=None,
+    credential_id=None,
+):
+
+    """Shared authoritative atomic replacement."""
 
     expiry = _validate_issuance(
         member_id,
@@ -829,16 +951,18 @@ def replace_credential(
 
         created = _timestamp(_now())
 
-        if expiry <= created:
+        if (
+            _parse_timestamp(expiry)
+            <= _parse_timestamp(created)
+        ):
             raise ValueError(
                 "Expiry must be after issuance."
             )
 
-        if created <= previous["createdAt"]:
-            raise CredentialConflictError(
-                "Replacement requires a later "
-                "canonical timestamp."
-            )
+        _require_compatible_lifecycle_transition(
+            previous["createdAt"],
+            created,
+        )
 
         _require_new_commitment(
             history,
@@ -873,6 +997,7 @@ def replace_credential(
             credential_version=len(history) + 1,
             created_at=created,
             expires_at=expiry,
+            credential_id=credential_id,
         )
 
 
@@ -906,11 +1031,10 @@ def revoke_credential(
 
         revoked_at = _timestamp(_now())
 
-        if revoked_at <= previous["createdAt"]:
-            raise CredentialConflictError(
-                "Revocation requires a later "
-                "canonical timestamp."
-            )
+        _require_compatible_lifecycle_transition(
+            previous["createdAt"],
+            revoked_at,
+        )
 
         cursor = conn.execute(
             """
@@ -935,3 +1059,88 @@ def revoke_credential(
             credential_id,
             connection=conn,
         )
+
+
+
+def _require_compatible_lifecycle_transition(
+    previous_created_at,
+    transition_at,
+):
+    """Preserve compatibility with legacy SQLite constraints.
+
+    Existing whole-second records are never rewritten.
+    A transition within their original creation second
+    is refused if the existing textual database constraint
+    cannot represent it safely.
+    """
+
+    previous = _parse_timestamp(
+        previous_created_at
+    )
+
+    transition = _parse_timestamp(
+        transition_at
+    )
+
+    if transition <= previous:
+        raise CredentialConflictError(
+            "Credential transition requires a later timestamp."
+        )
+
+    if transition_at < previous_created_at:
+        raise CredentialConflictError(
+            "Legacy credential timestamp boundary requires retry."
+        )
+
+def revoke_member_credential(
+    *,
+    member_id,
+    connection,
+):
+    """Revoke the current credential on permanent removal.
+
+    The caller is responsible for authorizing the
+    membership removal and owns the surrounding transaction.
+
+    Existing credential history must remain available.
+    An absent or previously revoked credential is not
+    an error.
+    """
+
+    _require_text(member_id, "member ID")
+
+    if not connection.in_transaction:
+        raise CredentialRegistryError(
+            "Active caller-owned transaction required."
+        )
+
+    member = membership_service.get_member_by_id(
+        member_id,
+        connection=connection,
+    )
+
+    if member is None:
+        raise CredentialRegistryError(
+            "Canonical member does not exist."
+        )
+
+    if member["status"] != "REMOVED":
+        raise CredentialConflictError(
+            "Permanent membership removal required."
+        )
+
+    current = get_member_credential(
+        member_id,
+        connection=connection,
+    )
+
+    if current is None:
+        return None
+
+    if current["status"] == "REVOKED":
+        return current
+
+    return revoke_credential(
+        credential_id=current["credentialId"],
+        connection=connection,
+    )

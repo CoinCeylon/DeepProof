@@ -32,13 +32,45 @@ def _read(connection=None):
 
 @contextmanager
 def _write(connection=None):
-    if connection is not None:
-        if not connection.in_transaction:
-            raise ValueError('Active caller transaction required')
-        yield connection
-    else:
+    """Preserve atomic membership mutations."""
+
+    if connection is None:
         with database.transaction() as conn:
             yield conn
+
+        return
+
+    if not connection.in_transaction:
+        raise ValueError(
+            "Active caller transaction required"
+        )
+
+    from uuid import uuid4
+
+    savepoint = "membership_" + uuid4().hex
+
+    connection.execute(
+        f"SAVEPOINT {savepoint}"
+    )
+
+    try:
+        yield connection
+
+    except BaseException:
+        connection.execute(
+            f"ROLLBACK TO SAVEPOINT {savepoint}"
+        )
+
+        connection.execute(
+            f"RELEASE SAVEPOINT {savepoint}"
+        )
+
+        raise
+
+    else:
+        connection.execute(
+            f"RELEASE SAVEPOINT {savepoint}"
+        )
 
 def initialize_membership_tables(connection):
     """Caller owns transaction; do not use executescript (implicit commit)."""
@@ -46,7 +78,8 @@ def initialize_membership_tables(connection):
         '''CREATE TABLE IF NOT EXISTS circles (
             id TEXT PRIMARY KEY, name TEXT NOT NULL,
             created_by_user_id TEXT NOT NULL REFERENCES users(id),
-            created_at TEXT NOT NULL)''',
+            created_at TEXT NOT NULL,
+            description TEXT)''',
         '''CREATE TABLE IF NOT EXISTS circle_members (
             member_id TEXT PRIMARY KEY, circle_id TEXT NOT NULL REFERENCES circles(id),
             user_id TEXT NOT NULL REFERENCES users(id), status TEXT NOT NULL CHECK(status IN
@@ -68,6 +101,21 @@ def initialize_membership_tables(connection):
         'CREATE INDEX IF NOT EXISTS idx_membership_history ON membership_history(member_id,effective_at,event_id)',
     ):
         connection.execute(sql)
+
+    # Additive migration for circles created before
+    # optional descriptions were introduced.
+    columns = {
+        row[1]
+        for row in connection.execute(
+            "PRAGMA table_info(circles)"
+        )
+    }
+
+    if "description" not in columns:
+        connection.execute(
+            "ALTER TABLE circles ADD COLUMN description TEXT"
+        )
+
 
 def _record(conn, row):
     if row is None:
@@ -101,32 +149,100 @@ def get_device(device_id,connection=None):
     from app.device_registry import get_device_by_id
     return get_device_by_id(device_id,connection)
 
-def get_membership_history(member_id,connection=None):
+def get_membership_history(member_id, connection=None):
     with _read(connection) as conn:
-        if get_member_by_id(member_id,conn) is None:
+        if get_member_by_id(member_id, conn) is None:
             return []
-        rows = conn.execute('SELECT * FROM membership_history WHERE member_id=? ORDER BY effective_at,event_id',(member_id,)).fetchall()
-        if not rows:
-            raise MembershipHistoryUnavailable('No authoritative membership history')
-        return [dict(eventId=r['event_id'], effectiveAt=r['effective_at'], reason=r['reason'], membership=json.loads(r['snapshot_json'])) for r in rows]
 
-def get_membership_at(circle_id,user_id,checked_at,connection=None):
-    if not isinstance(checked_at,datetime) or checked_at.utcoffset() is None:
-        raise ValueError('Timezone-aware datetime required')
-    instant = clock.format_timestamp(checked_at)
-    if instant > clock.format_timestamp(clock.now()):
-        raise ValueError('Future historical query')
+        rows = conn.execute(
+            """
+            SELECT *
+            FROM membership_history
+            WHERE member_id = ?
+            """,
+            (member_id,),
+        ).fetchall()
+
+        if not rows:
+            raise MembershipHistoryUnavailable(
+                "No authoritative membership history"
+            )
+
+        try:
+            records = [
+                {
+                    "eventId": row["event_id"],
+                    "effectiveAt": row["effective_at"],
+                    "reason": row["reason"],
+                    "membership": json.loads(
+                        row["snapshot_json"]
+                    ),
+                }
+                for row in rows
+            ]
+
+            return sorted(
+                records,
+                key=lambda event: (
+                    clock.parse_internal_timestamp(
+                        event["effectiveAt"]
+                    ),
+                    event["eventId"],
+                ),
+            )
+
+        except (TypeError, ValueError) as exc:
+            raise MembershipHistoryUnavailable(
+                "Invalid persisted membership history"
+            ) from exc
+
+def get_membership_at(
+    circle_id,
+    user_id,
+    checked_at,
+    connection=None,
+):
+    instant = clock.parse_internal_timestamp(
+        clock.format_internal_timestamp(checked_at)
+    )
+
+    if instant > clock.now():
+        raise ValueError("Future historical query")
+
     with _read(connection) as conn:
-        current = get_circle_member(circle_id,user_id,conn)
+        current = get_circle_member(
+            circle_id,
+            user_id,
+            conn,
+        )
+
         if current is None:
             return None
-        history = get_membership_history(current['memberId'],conn)
-        if history[-1]['membership'] != current:
-            raise MembershipHistoryUnavailable('Current membership differs from persisted history')
-        eligible = [e for e in history if e['effectiveAt'] <= instant]
+
+        history = get_membership_history(
+            current["memberId"],
+            conn,
+        )
+
+        if history[-1]["membership"] != current:
+            raise MembershipHistoryUnavailable(
+                "Current membership differs from persisted history"
+            )
+
+        eligible = [
+            event
+            for event in history
+            if clock.parse_internal_timestamp(
+                event["effectiveAt"]
+            ) <= instant
+        ]
+
         if not eligible:
-            raise MembershipHistoryUnavailable('No recorded membership state at requested time')
-        return eligible[-1]['membership']
+            raise MembershipHistoryUnavailable(
+                "No recorded membership state at requested time"
+            )
+
+        return eligible[-1]["membership"]
 
 def _save_snapshot(conn,member_id,stamp,reason):
     record = get_member_by_id(member_id,conn)
@@ -152,7 +268,12 @@ def provision_demo_memberships(*,admin_user_id,grant_suspend=False):
             if ('SUSPEND_MEMBER' in initial['permissions']) != grant_suspend:
                 raise MembershipError('Existing initial permission differs; use explicit authorised migration')
             return get_circle_members(CIRCLE_ID,conn)
-        conn.execute('INSERT INTO circles VALUES(?,?,?,?)',(CIRCLE_ID,'Perera Family',admin_user_id,stamp))
+        conn.execute(
+            'INSERT INTO circles '
+            '(id,name,created_by_user_id,created_at) '
+            'VALUES(?,?,?,?)',
+            (CIRCLE_ID,'Perera Family',admin_user_id,stamp),
+        )
         for user in USERS:
             mid = 'member_perera_'+user
             roles = {'MEMBER'}
@@ -181,9 +302,9 @@ def update_demo_membership(member_id, *, status, roles, permissions, reason, con
         if old['status']=='REMOVED' and status!='REMOVED': raise MembershipError('Removed membership cannot be restored')
         if old['status']==status and set(old['roles'])==roles and set(old['permissions'])==permissions:
             return old
-        stamp = clock.format_timestamp(clock.now())
+        stamp = clock.format_internal_timestamp(clock.now())
         history = get_membership_history(member_id,conn)
-        if history[-1]['membership'] != old or stamp <= history[-1]['effectiveAt']:
+        if history[-1]['membership'] != old or clock.parse_internal_timestamp(stamp) <= clock.parse_internal_timestamp(history[-1]['effectiveAt']):
             raise MembershipHistoryUnavailable('Inconsistent history or non-increasing event time')
         if 'CIRCLE_ADMIN' in roles and status!='ACTIVE':
             raise MembershipError('Administrator must be active')
@@ -196,6 +317,15 @@ def update_demo_membership(member_id, *, status, roles, permissions, reason, con
         conn.executemany('INSERT INTO member_roles VALUES(?,?)',[(member_id,r) for r in sorted(roles)])
         conn.executemany('INSERT INTO member_permissions VALUES(?,?)',[(member_id,p) for p in sorted(permissions)])
         _save_snapshot(conn,member_id,stamp,reason)
+
+        if status == "REMOVED":
+            from app import credential_registry
+
+            credential_registry.revoke_member_credential(
+                member_id=member_id,
+                connection=conn,
+            )
+
         return get_member_by_id(member_id,conn)
 
 if __name__=='__main__':

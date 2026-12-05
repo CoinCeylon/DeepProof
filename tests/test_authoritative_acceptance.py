@@ -67,6 +67,69 @@ def authoritative(tmp_path, monkeypatch):
             grant_suspend=True,
         )
 
+        # Provision circle-specific trust in the isolated test database.
+        # Global device registration alone does not grant circle access.
+        from app import circle_trust_service
+
+        with database.transaction() as conn:
+            member = membership_service.get_membership(
+                circle_id=legacy.CIRCLE_ID,
+                user_id="mum",
+                connection=conn,
+            )
+
+            assert member is not None
+            assert member["status"] == "ACTIVE"
+
+            stamp = clock.format_internal_timestamp(clock.now())
+
+            conn.execute(
+                '''
+                INSERT INTO circle_device_trust (
+                    circle_id,
+                    device_id,
+                    member_id,
+                    status,
+                    requested_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?, 'TRUSTED', ?, ?)
+                ''',
+                (
+                    legacy.CIRCLE_ID,
+                    DEVICE_ID,
+                    member["memberId"],
+                    stamp,
+                    stamp,
+                ),
+            )
+
+            conn.execute(
+                '''
+                INSERT INTO circle_device_trust_history (
+                    circle_id,
+                    device_id,
+                    previous_status,
+                    new_status,
+                    effective_at,
+                    reason
+                )
+                VALUES (?, ?, NULL, 'TRUSTED', ?, ?)
+                ''',
+                (
+                    legacy.CIRCLE_ID,
+                    DEVICE_ID,
+                    stamp,
+                    "Isolated authoritative acceptance fixture",
+                ),
+            )
+
+            assert circle_trust_service.is_device_trusted_now(
+                circle_id=legacy.CIRCLE_ID,
+                device_id=DEVICE_ID,
+                connection=conn,
+            ) is True
+
         clock.advance_time(2)
 
         issued = clock.now()
@@ -494,3 +557,266 @@ def test_authoritative_signing_circle_forwarded(authoritative):
     assert kwargs["circle_id"] == env.details["circleId"]
     assert "circleId" not in kwargs["payload"]
     assert kwargs["connection"] is not None
+
+# Batch 33: Historical trust persistence regression
+
+from contextlib import closing
+
+from app.historical_trust_service import (
+    validate_historical_trust_reference,
+)
+
+from decisions.historical_trust_store import (
+    get_decision_trust,
+    save_decision_trust,
+)
+
+
+def read_persisted_trust():
+    with closing(database.get_connection()) as conn:
+        conn.execute("BEGIN")
+
+        return get_decision_trust(
+            request_id=legacy.REQUEST_ID,
+            connection=conn,
+        )
+
+
+@pytest.mark.parametrize(
+    "decision",
+    ["CONFIRMED", "REJECTED"],
+)
+def test_historical_trust_persisted(
+    authoritative,
+    decision,
+):
+    env, services, client = authoritative
+
+    headers = create_session(client)
+
+    response = submit_decision(
+        client,
+        headers=headers,
+        decision=decision,
+    )
+
+    assert response.status_code == 200, response.text
+
+    references = read_persisted_trust()
+
+    assert references is not None
+
+    assert set(references) == {
+        "signingReference",
+        "acceptanceReference",
+    }
+
+    signing = references["signingReference"]
+    acceptance = references["acceptanceReference"]
+
+    assert signing["userId"] == "mum"
+    assert acceptance["userId"] == "mum"
+
+    assert signing["deviceId"] == DEVICE_ID
+    assert acceptance["deviceId"] == DEVICE_ID
+
+    assert signing["circleId"] == legacy.CIRCLE_ID
+    assert acceptance["circleId"] == legacy.CIRCLE_ID
+
+    assert clock.parse_internal_timestamp(
+        signing["observedAt"]
+    ) <= clock.parse_internal_timestamp(
+        acceptance["observedAt"]
+    )
+
+    with closing(database.get_connection()) as conn:
+        conn.execute("BEGIN")
+
+        for reference in (signing, acceptance):
+            assert validate_historical_trust_reference(
+                reference=reference,
+                user_id="mum",
+                member_id=reference["memberId"],
+                circle_id=legacy.CIRCLE_ID,
+                device_id=DEVICE_ID,
+                connection=conn,
+            ) is True
+
+    evidence = env.evidence()
+
+    assert set(evidence) == {
+        "signedPayload",
+        "signature",
+        "receivedAt",
+        "acceptedAt",
+        "policyDecisionId",
+    }
+
+    assert verify_signature(
+        evidence["signedPayload"],
+        evidence["signature"],
+        device_registry.get_device_public_key(DEVICE_ID),
+    ) is True
+
+
+def test_historical_trust_duplicate_preservation(
+    authoritative,
+):
+    env, services, client = authoritative
+
+    headers = create_session(client)
+
+    first = submit_decision(
+        client,
+        headers=headers,
+    )
+
+    assert first.status_code == 200, first.text
+
+    original_references = read_persisted_trust()
+    original_evidence = env.evidence()
+    original_finalisation = env.finalisation()
+
+    assert original_references is not None
+
+    second = submit_decision(
+        client,
+        headers=headers,
+        decision="REJECTED",
+    )
+
+    assert second.status_code == 409, second.text
+
+    assert read_persisted_trust() == original_references
+    assert env.evidence() == original_evidence
+    assert env.finalisation() == original_finalisation
+
+    assert env.policy_count() == 1
+
+    with closing(database.get_connection()) as conn:
+        assert conn.execute(
+            "SELECT COUNT(*) FROM decision_historical_trust"
+        ).fetchone()[0] == 1
+
+
+def test_historical_trust_atomic_rollback(
+    authoritative,
+):
+    env, services, client = authoritative
+
+    headers = create_session(client)
+
+    observations = []
+
+    def persist_then_fail(**kwargs):
+        save_decision_trust(**kwargs)
+
+        stored = get_decision_trust(
+            request_id=kwargs["request_id"],
+            connection=kwargs["connection"],
+        )
+
+        assert stored is not None
+
+        observations.append(stored)
+
+        raise RuntimeError(
+            "FORCED_FAILURE_AFTER_TRUST_PERSISTENCE"
+        )
+
+    with patch(
+        "decisions.acceptance_workflow.save_decision_trust",
+        side_effect=persist_then_fail,
+    ) as persistence:
+
+        response = submit_decision(
+            client,
+            headers=headers,
+        )
+
+    assert response.status_code == 500, response.text
+
+    persistence.assert_called_once()
+
+    assert len(observations) == 1
+
+    assert_no_acceptance(env)
+
+    assert read_persisted_trust() is None
+
+
+def test_historical_trust_survives_later_compromise(
+    authoritative,
+):
+    env, services, client = authoritative
+
+    headers = create_session(client)
+
+    response = submit_decision(
+        client,
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+
+    original = read_persisted_trust()
+    original_evidence = env.evidence()
+
+    assert original is not None
+
+    clock.advance_time(2)
+
+    device_registry.mark_device_compromised(
+        DEVICE_ID,
+        "mum",
+    )
+
+    with closing(database.get_connection()) as conn:
+        conn.execute("BEGIN")
+
+        for reference in original.values():
+
+            assert validate_historical_trust_reference(
+                reference=reference,
+                user_id="mum",
+                member_id=reference["memberId"],
+                circle_id=legacy.CIRCLE_ID,
+                device_id=DEVICE_ID,
+                connection=conn,
+            ) is True
+
+    assert read_persisted_trust() == original
+    assert env.evidence() == original_evidence
+
+
+def test_historical_trust_rejects_wrong_circle(
+    authoritative,
+):
+    env, services, client = authoritative
+
+    headers = create_session(client)
+
+    response = submit_decision(
+        client,
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+
+    references = read_persisted_trust()
+
+    assert references is not None
+
+    reference = references["acceptanceReference"]
+
+    with closing(database.get_connection()) as conn:
+        conn.execute("BEGIN")
+
+        assert validate_historical_trust_reference(
+            reference=reference,
+            user_id="mum",
+            member_id=reference["memberId"],
+            circle_id="unrelated_circle",
+            device_id=DEVICE_ID,
+            connection=conn,
+        ) is False

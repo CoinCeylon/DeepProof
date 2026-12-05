@@ -4,9 +4,9 @@ import pytest
 from app import database
 from main import create_integrated_app
 from decisions.corroboration_service import AuthoritativeCorroborationService
-from api.p2_integration import accepted_corroborations_lookup, unavailable_device_eligibility
-from backend.app.services.request_creation_dependencies import CreationDependencyError
-from backend.app.services.request_api_dependencies import get_authenticated_user_id, get_request_query_dependencies
+from api.request_integration import accepted_corroborations_lookup, unavailable_device_eligibility
+from request_management.app.services.request_creation_dependencies import CreationDependencyError
+from request_management.app.services.request_api_dependencies import get_authenticated_user_id, get_request_query_dependencies
 
 
 def test_consolidated_routes_and_repository(tmp_path, monkeypatch):

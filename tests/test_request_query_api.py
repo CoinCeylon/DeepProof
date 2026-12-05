@@ -17,14 +17,14 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
+from request_management.app.main import app
 
-from backend.app.services import (
+from request_management.app.services import (
     lifecycle_clock,
     request_query_service as service,
 )
 
-from backend.app.services.request_api_dependencies import (
+from request_management.app.services.request_api_dependencies import (
     RequestQueryDependencies,
     get_authenticated_user_id,
     get_authenticated_device_id,
@@ -32,20 +32,20 @@ from backend.app.services.request_api_dependencies import (
     get_request_query_dependencies,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationDependencies,
     CreationMembership,
     CreationEligibility,
     CreationDependencyError,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     initialize_request_tables,
     get_request,
     update_request_status,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     initialize_challenge_tables,
     get_challenge,
     consume_challenge,
@@ -2243,3 +2243,1371 @@ def test_static_inbox_route_not_shadowed(
     assert response.json() == {
         "challenges": [],
     }
+
+
+
+# --------------------------------------------------
+# C7.7B - Cancellation API integration tests
+# --------------------------------------------------
+
+from request_management.app.services import request_lifecycle_service
+
+from request_management.app.services.cancellation_dependencies import (
+    CancellationDependencies,
+    CancellationEligibility,
+)
+
+from request_management.app.services.request_api_dependencies import (
+    get_request_cancellation_dependencies,
+)
+
+from request_management.app.repositories.request_repository import (
+    get_request_cancellation,
+)
+
+from request_management.app.repositories.challenge_repository import (
+    get_challenge_for_request,
+)
+
+from request_management.app.services.request_lifecycle_service import (
+    LifecycleDependencyError,
+    LifecycleIntegrityError,
+    LifecycleConflictError,
+)
+
+
+@pytest.fixture
+def cancellation_api_dependencies(
+    api_client,
+    connection_factory,
+    membership_lookup,
+    state,
+    monkeypatch,
+):
+
+    state["policy_acceptance_calls"] = []
+    state["cancellation_eligibility_calls"] = []
+    state["idempotency_calls"] = []
+    state["accepted_direct_decisions"] = set()
+
+    # Simulate authoritative direct-decision lookup.
+
+    monkeypatch.setattr(
+        request_lifecycle_service,
+        "_accepted_decision_lookup",
+        lambda request_id, connection=None: (
+            request_id in state["accepted_direct_decisions"]
+        ),
+    )
+
+    # Construct policy eligibility using the actual
+    # backend-generated submission and request context.
+
+    def eligibility_lookup(**kwargs):
+
+        connection = kwargs["connection"]
+
+        assert connection.in_transaction is True
+
+        request = get_request(
+            kwargs["request_id"],
+            connection=connection,
+        )
+
+        cancelled = request["status"] == "cancelled"
+
+        state["cancellation_eligibility_calls"].append({
+            key: value
+            for key, value in kwargs.items()
+            if key != "connection"
+        })
+
+        return CancellationEligibility(
+            eligible=not cancelled,
+            reason_code=(
+                "REQUEST_CANCELLED"
+                if cancelled
+                else "ELIGIBLE_CANCELLATION"
+            ),
+            policy_version=kwargs["policy_version"],
+            evaluation_id="evaluation_001",
+            submission_id=kwargs["submission_id"],
+            received_at=kwargs["received_at"],
+            action="CANCEL_REQUEST",
+            request_id=kwargs["request_id"],
+            circle_id=kwargs["circle_id"],
+            member_id=kwargs["member_id"],
+            requester_id=kwargs["requester_id"],
+            expected_sender_id=kwargs["expected_sender_id"],
+            device_id=kwargs["authenticated_device_id"],
+            stage=(
+                "PRELIMINARY"
+                if cancelled
+                else "TRANSACTIONAL"
+            ),
+            authoritative_result=object(),
+        )
+
+    def policy_acceptance(**kwargs):
+
+        assert kwargs["connection"].in_transaction is True
+
+        state["policy_acceptance_calls"].append({
+            key: value
+            for key, value in kwargs.items()
+            if key != "connection"
+        })
+
+        return "policy_decision_001"
+
+    def idempotency_check(eligibility):
+
+        state["idempotency_calls"].append(eligibility)
+
+        return True
+
+    def unexpected_refusal_audit(*args, **kwargs):
+
+        pytest.fail(
+            "Unexpected cancellation refusal audit."
+        )
+
+    dependencies = CancellationDependencies(
+        connection_factory=connection_factory,
+        membership_lookup=membership_lookup,
+        eligibility_lookup=eligibility_lookup,
+        policy_acceptance=policy_acceptance,
+        finalisation_lookup=lambda **kwargs: None,
+        refusal_audit=unexpected_refusal_audit,
+        idempotency_check=idempotency_check,
+        accepted_policy_lookup=lambda **kwargs: None,
+    )
+
+    app.dependency_overrides[
+        get_request_cancellation_dependencies
+    ] = lambda: dependencies
+
+    return dependencies
+
+
+def cancellation_url(created):
+
+    return (
+        f'{REQUESTS}/{created["requestId"]}/cancel'
+    )
+
+
+def override_cancellation_dependencies(dependencies):
+
+    app.dependency_overrides[
+        get_request_cancellation_dependencies
+    ] = lambda: dependencies
+
+
+@pytest.fixture
+def cancellation_database_snapshot(
+    connection_factory,
+):
+
+    def retrieve():
+
+        with closing(connection_factory()) as connection:
+
+            # Include every persisted database table,
+            # including cancellation metadata.
+
+            return tuple(connection.iterdump())
+
+    return retrieve
+
+
+@pytest.fixture
+def api_cancelled_request(
+    api_client,
+    created,
+    state,
+    cancellation_api_dependencies,
+):
+
+    state["now"] = START + timedelta(minutes=3)
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert response.status_code == 200, response.text
+
+    return created, response.json()
+
+
+
+# --------------------------------------------------
+# C7.7B.1 - Successful cancellation and persistence
+# --------------------------------------------------
+
+def test_cancellation_api_success(
+    api_cancelled_request,
+    connection_factory,
+    state,
+):
+
+    created, metadata = api_cancelled_request
+
+    assert metadata == {
+        "requestId": created["requestId"],
+        "cancelledAt": "2026-11-23T12:03:00Z",
+        "cancelledBy": "alex",
+        "cancellationPolicyDecisionId": (
+            "policy_decision_001"
+        ),
+    }
+
+    with closing(connection_factory()) as connection:
+
+        request = get_request(
+            created["requestId"],
+            connection=connection,
+        )
+
+        challenge = get_challenge_for_request(
+            created["requestId"],
+            connection=connection,
+        )
+
+        stored_metadata = get_request_cancellation(
+            created["requestId"],
+            connection=connection,
+        )
+
+        assert request["status"] == "cancelled"
+
+        assert challenge["state"] == "cancelled"
+
+        assert stored_metadata == metadata
+
+        assert request["requestHash"] == (
+            created["requestHash"]
+        )
+
+        assert challenge["requestHash"] == (
+            created["requestHash"]
+        )
+
+    assert len(state["policy_acceptance_calls"]) == 1
+
+
+# --------------------------------------------------
+# C7.7B.2 - Backend-owned submission context
+# --------------------------------------------------
+
+def test_cancellation_api_submission_context(
+    api_cancelled_request,
+    state,
+):
+
+    created, metadata = api_cancelled_request
+
+    calls = state["cancellation_eligibility_calls"]
+
+    assert len(calls) == 1
+
+    context = calls[0]
+
+    assert context["submission_id"].startswith("sub_")
+
+    assert context["received_at"] == (
+        START + timedelta(minutes=3)
+    )
+
+    assert context["request_id"] == created["requestId"]
+
+    assert context["request_hash"] == created["requestHash"]
+
+    assert context["requester_id"] == "alex"
+
+    assert context["authenticated_device_id"] == (
+        "device_alex"
+    )
+
+    acceptance = state["policy_acceptance_calls"][0]
+
+    assert acceptance["submission_id"] == (
+        context["submission_id"]
+    )
+
+    assert acceptance["received_at"] == (
+        context["received_at"]
+    )
+
+
+# --------------------------------------------------
+# C7.7B.3 - Idempotent HTTP retries
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "minutes",
+    [3, 5, 9, 10, 60, 1440],
+)
+def test_cancellation_api_idempotent_retry(
+    api_client,
+    api_cancelled_request,
+    state,
+    cancellation_database_snapshot,
+    minutes,
+):
+
+    created, original_metadata = api_cancelled_request
+
+    before = cancellation_database_snapshot()
+
+    state["now"] = START + timedelta(minutes=minutes)
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert response.status_code == 200, response.text
+
+    assert response.json() == original_metadata
+
+    assert cancellation_database_snapshot() == before
+
+    assert len(state["policy_acceptance_calls"]) == 1
+
+    assert len(state["idempotency_calls"]) == 1
+
+    calls = state["cancellation_eligibility_calls"]
+
+    assert len(calls) == 2
+
+    assert calls[0]["submission_id"] != (
+        calls[1]["submission_id"]
+    )
+
+
+# --------------------------------------------------
+# C7.7B.4 - Authentication and ownership
+# --------------------------------------------------
+
+def test_cancellation_api_requires_authentication(
+    api_client,
+    created,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+):
+
+    before = cancellation_database_snapshot()
+
+    app.dependency_overrides.pop(
+        get_authenticated_user_id,
+        None,
+    )
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        401,
+        "AUTHENTICATION_REQUIRED",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+def test_cancellation_api_requires_device_context(
+    api_client,
+    created,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+):
+
+    before = cancellation_database_snapshot()
+
+    app.dependency_overrides.pop(
+        get_authenticated_device_id,
+        None,
+    )
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        503,
+        "DEVICE_CONTEXT_UNAVAILABLE",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+@pytest.mark.parametrize(
+    "user_id",
+    ["mum", "dilini", "kamal", "unknown_user"],
+)
+def test_cancellation_api_refuses_non_owner(
+    api_client,
+    created,
+    state,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    user_id,
+):
+
+    before = cancellation_database_snapshot()
+
+    state["user"] = user_id
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        403,
+        "CANCELLATION_FORBIDDEN",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+    assert state["policy_acceptance_calls"] == []
+
+
+@pytest.mark.parametrize(
+    "membership_state",
+    ["inactive", "missing_members"],
+)
+def test_cancellation_api_requires_active_membership(
+    api_client,
+    created,
+    state,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    membership_state,
+):
+
+    before = cancellation_database_snapshot()
+
+    state[membership_state].add("alex")
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        403,
+        "CANCELLATION_FORBIDDEN",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+# --------------------------------------------------
+# C7.7B.5 - Invalid request input
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"cancelledBy": "alex"},
+        {"cancelledAt": "2026-11-23T12:03:00Z"},
+        {"submissionId": "client-controlled"},
+        {"deviceId": "client-controlled"},
+    ],
+)
+def test_cancellation_api_rejects_request_body(
+    api_client,
+    created,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    state,
+    body,
+):
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        cancellation_url(created),
+        json=body,
+    )
+
+    assert_error(
+        response,
+        422,
+        "UNEXPECTED_REQUEST_BODY",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+    assert state["cancellation_eligibility_calls"] == []
+
+
+def test_cancellation_api_unknown_request(
+    api_client,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+):
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        f"{REQUESTS}/{UNKNOWN_REQUEST}/cancel"
+    )
+
+    assert_error(
+        response,
+        404,
+        "RESOURCE_NOT_FOUND",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+def test_cancellation_api_malformed_request_id(
+    api_client,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+):
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        f"{REQUESTS}/invalid-id/cancel"
+    )
+
+    assert response.status_code == 422
+
+    assert cancellation_database_snapshot() == before
+
+
+# --------------------------------------------------
+# C7.7B.6 - Expiry and lifecycle conflicts
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "minutes",
+    [10, 11, 60],
+)
+def test_cancellation_api_refuses_after_expiry(
+    api_client,
+    created,
+    state,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    minutes,
+):
+
+    state["now"] = START + timedelta(minutes=minutes)
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        409,
+        "LIFECYCLE_CONFLICT",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+    assert state["policy_acceptance_calls"] == []
+
+
+# --------------------------------------------------
+# C7.7B.7 - Dependency failure and HTTP mapping
+# --------------------------------------------------
+
+def test_cancellation_api_missing_dependencies(
+    api_client,
+    created,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+):
+
+    before = cancellation_database_snapshot()
+
+    app.dependency_overrides.pop(
+        get_request_cancellation_dependencies,
+        None,
+    )
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        503,
+        "DEPENDENCY_UNAVAILABLE",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+@pytest.mark.parametrize(
+    "exception_type,status,code",
+    [
+        (
+            LifecycleDependencyError,
+            503,
+            "DEPENDENCY_UNAVAILABLE",
+        ),
+        (
+            LifecycleIntegrityError,
+            500,
+            "INTERNAL_ERROR",
+        ),
+        (
+            LifecycleConflictError,
+            409,
+            "LIFECYCLE_CONFLICT",
+        ),
+        (
+            sqlite3.OperationalError,
+            503,
+            "DATABASE_UNAVAILABLE",
+        ),
+        (
+            RuntimeError,
+            500,
+            "INTERNAL_ERROR",
+        ),
+    ],
+)
+def test_cancellation_api_dependency_error_mapping(
+    api_client,
+    created,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    exception_type,
+    status,
+    code,
+):
+
+    before = cancellation_database_snapshot()
+
+    def unavailable_lookup(**kwargs):
+
+        raise exception_type("Simulated dependency failure")
+
+    dependencies = replace(
+        cancellation_api_dependencies,
+        membership_lookup=unavailable_lookup,
+    )
+
+    override_cancellation_dependencies(dependencies)
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(response, status, code)
+
+    assert cancellation_database_snapshot() == before
+
+
+# --------------------------------------------------
+# C7.7C - Cancelled request retrieval
+# --------------------------------------------------
+
+def test_cancelled_request_details_remain_visible(
+    api_client,
+    api_cancelled_request,
+    cancellation_database_snapshot,
+):
+
+    created, metadata = api_cancelled_request
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.get(
+        request_url(created)
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response.json()
+
+    assert data["request"]["requestId"] == (
+        created["requestId"]
+    )
+
+    assert data["request"]["requestHash"] == (
+        created["requestHash"]
+    )
+
+    assert data["request"]["status"] == "cancelled"
+
+    assert data["challenge"]["state"] == "cancelled"
+
+    assert cancellation_database_snapshot() == before
+
+
+def test_cancelled_request_hidden_from_non_owner(
+    api_client,
+    api_cancelled_request,
+    state,
+    cancellation_database_snapshot,
+):
+
+    created, metadata = api_cancelled_request
+
+    before = cancellation_database_snapshot()
+
+    state["user"] = "mum"
+
+    response = api_client.get(
+        request_url(created)
+    )
+
+    assert_error(
+        response,
+        404,
+        "RESOURCE_NOT_FOUND",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+
+def test_cancelled_challenge_excluded_from_sender_inbox(
+    api_client,
+    api_cancelled_request,
+    create,
+    state,
+    cancellation_database_snapshot,
+):
+
+    created, metadata = api_cancelled_request
+
+    # Create another active request for the same sender.
+
+    active_request = create()
+
+    before = cancellation_database_snapshot()
+
+    select_sender(state)
+
+    response = api_client.get(INBOX)
+
+    assert response.status_code == 200, response.text
+
+    items = response.json()["challenges"]
+
+    # The active challenge remains visible.
+
+    assert len(items) == 1
+
+    assert items[0]["requestId"] == (
+        active_request["requestId"]
+    )
+
+    assert items[0]["challengeId"] == (
+        active_request["challenge"]["challengeId"]
+    )
+
+    # The cancelled challenge must not appear.
+
+    assert all(
+        item["challengeId"] != (
+            created["challenge"]["challengeId"]
+        )
+        for item in items
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+
+def test_cancelled_challenge_details_not_actionable(
+    api_client,
+    api_cancelled_request,
+    state,
+    cancellation_database_snapshot,
+):
+
+    created, metadata = api_cancelled_request
+
+    before = cancellation_database_snapshot()
+
+    select_sender(state)
+
+    response = api_client.get(
+        challenge_url(created)
+    )
+
+    assert_error(
+        response,
+        404,
+        "RESOURCE_NOT_FOUND",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+@pytest.mark.parametrize(
+    "minutes",
+    [5, 10, 60, 1440],
+)
+def test_cancelled_request_details_remain_terminal(
+    api_client,
+    api_cancelled_request,
+    state,
+    cancellation_database_snapshot,
+    minutes,
+):
+
+    created, metadata = api_cancelled_request
+
+    before = cancellation_database_snapshot()
+
+    state["now"] = START + timedelta(minutes=minutes)
+
+    response = api_client.get(
+        request_url(created)
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response.json()
+
+    assert data["request"]["status"] == "cancelled"
+
+    assert data["challenge"]["state"] == "cancelled"
+
+    assert cancellation_database_snapshot() == before
+
+
+
+def test_cancelled_request_remains_in_owner_listing(
+    api_client,
+    api_cancelled_request,
+    create,
+    cancellation_database_snapshot,
+):
+
+    created, metadata = api_cancelled_request
+
+    active_request = create()
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.get(REQUESTS)
+
+    assert response.status_code == 200, response.text
+
+    items = response.json()["requests"]
+
+    assert len(items) == 2
+
+    records = {
+        item["requestId"]: item
+        for item in items
+    }
+
+    assert set(records) == {
+        created["requestId"],
+        active_request["requestId"],
+    }
+
+    cancelled = records[created["requestId"]]
+
+    active = records[active_request["requestId"]]
+
+    assert cancelled["status"] == "cancelled"
+
+    assert cancelled["requestHash"] == (
+        created["requestHash"]
+    )
+
+    assert active["status"] == "delivered"
+
+    assert active["requestHash"] == (
+        active_request["requestHash"]
+    )
+
+    assert cancellation_database_snapshot() == before
+
+
+
+# --------------------------------------------------
+# C7.7B.8 - Accepted direct decisions block cancellation
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "terminal_status",
+    ["confirmed", "rejected"],
+)
+def test_cancellation_api_refuses_accepted_direct_decision(
+    api_client,
+    created,
+    state,
+    connection_factory,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    terminal_status,
+):
+
+    request_id = created["requestId"]
+
+    challenge_id = created["challenge"]["challengeId"]
+
+    state["now"] = START + timedelta(minutes=2)
+
+    # Establish an accepted direct decision lifecycle.
+
+    with closing(connection_factory()) as connection:
+
+        connection.execute("BEGIN IMMEDIATE")
+
+        assert consume_challenge(
+            challenge_id=challenge_id,
+            connection=connection,
+        )
+
+        assert update_request_status(
+            request_id=request_id,
+            status=terminal_status,
+            connection=connection,
+        )
+
+        connection.commit()
+
+    # Simulate Person 3's authoritative accepted
+    # direct decision repository.
+
+    state["accepted_direct_decisions"].add(
+        request_id
+    )
+
+    state["now"] = START + timedelta(minutes=3)
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        409,
+        "LIFECYCLE_CONFLICT",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+    assert state["policy_acceptance_calls"] == []
+
+    assert state["cancellation_eligibility_calls"] == []
+
+
+# --------------------------------------------------
+# C7.7B.9 - Existing finalisation blocks cancellation
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "outcome,reason_code",
+    [
+        (
+            "DIRECTLY_AUTHORISED",
+            "SENDER_CONFIRMED",
+        ),
+        (
+            "REJECTED",
+            "SENDER_REJECTED",
+        ),
+        (
+            "CORROBORATED_NOT_AUTHORISED",
+            "THRESHOLD_MET",
+        ),
+        (
+            "UNVERIFIED",
+            "CORROBORATION_CONFLICT",
+        ),
+        (
+            "UNVERIFIED",
+            "CORROBORATION_CONCERN",
+        ),
+        (
+            "UNVERIFIED",
+            "THRESHOLD_NOT_MET",
+        ),
+        (
+            "UNVERIFIED",
+            "NO_CORROBORATION",
+        ),
+    ],
+)
+def test_cancellation_api_refuses_existing_finalisation(
+    api_client,
+    created,
+    state,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    outcome,
+    reason_code,
+):
+
+    state["now"] = START + timedelta(minutes=3)
+
+    finalisation = {
+        "requestId": created["requestId"],
+        "requestHash": created["requestHash"],
+        "outcome": outcome,
+        "reasonCode": reason_code,
+        "policyVersion": 1,
+        "isFinal": True,
+        "finalisedAt": "2026-11-23T12:02:00Z",
+    }
+
+    calls = []
+
+    def finalisation_lookup(**kwargs):
+
+        assert kwargs["connection"].in_transaction
+
+        assert kwargs["request_id"] == (
+            created["requestId"]
+        )
+
+        calls.append(kwargs["request_id"])
+
+        return finalisation
+
+    dependencies = replace(
+        cancellation_api_dependencies,
+        finalisation_lookup=finalisation_lookup,
+    )
+
+    override_cancellation_dependencies(dependencies)
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        409,
+        "LIFECYCLE_CONFLICT",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+    assert calls
+
+    assert state["policy_acceptance_calls"] == []
+
+    assert state["cancellation_eligibility_calls"] == []
+
+
+# --------------------------------------------------
+# C7.7B.10 - Contradictory finalisation binding
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("requestHash", "c" * 64),
+        ("policyVersion", 2),
+    ],
+)
+def test_cancellation_api_refuses_invalid_finalisation_binding(
+    api_client,
+    created,
+    state,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    field,
+    value,
+):
+
+    state["now"] = START + timedelta(minutes=3)
+
+    finalisation = {
+        "requestId": created["requestId"],
+        "requestHash": created["requestHash"],
+        "outcome": "UNVERIFIED",
+        "reasonCode": "NO_CORROBORATION",
+        "policyVersion": 1,
+        "isFinal": True,
+        "finalisedAt": "2026-11-23T12:02:00Z",
+    }
+
+    finalisation[field] = value
+
+    dependencies = replace(
+        cancellation_api_dependencies,
+        finalisation_lookup=lambda **kwargs: (
+            finalisation
+        ),
+    )
+
+    override_cancellation_dependencies(dependencies)
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        500,
+        "INTERNAL_ERROR",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+    assert state["policy_acceptance_calls"] == []
+
+
+# --------------------------------------------------
+# C7.7B.11 - Submission context generation failure
+# --------------------------------------------------
+
+import importlib
+
+
+def test_cancellation_api_submission_context_failure(
+    api_client,
+    created,
+    state,
+    monkeypatch,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+):
+
+    requests_router = importlib.import_module(
+        "request_management.app.routers.requests"
+    )
+
+    def unavailable_submission_context():
+
+        raise RuntimeError(
+            "Simulated submission context failure"
+        )
+
+    monkeypatch.setattr(
+        requests_router,
+        "create_submission_context",
+        unavailable_submission_context,
+    )
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        cancellation_url(created)
+    )
+
+    assert_error(
+        response,
+        503,
+        "DEPENDENCY_UNAVAILABLE",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+    assert state["policy_acceptance_calls"] == []
+
+    assert state["cancellation_eligibility_calls"] == []
+
+
+
+# --------------------------------------------------
+# I4.1 - Query transaction ownership regression
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "query_only",
+    [0, 1],
+)
+def test_query_transaction_preserves_borrowed_connection(
+    query_only,
+):
+
+    with closing(sqlite3.connect(":memory:")) as connection:
+
+        connection.execute(
+            "CREATE TABLE ownership_test (value INTEGER)"
+        )
+
+        connection.commit()
+
+        connection.execute("BEGIN IMMEDIATE")
+
+        connection.execute(
+            "INSERT INTO ownership_test VALUES (123)"
+        )
+
+        connection.execute(
+            f"PRAGMA query_only = {query_only}"
+        )
+
+        dependencies = RequestQueryDependencies(
+            connection_factory=lambda: connection,
+            membership_lookup=None,
+            requester_name_lookup=None,
+            sender_device_eligibility_lookup=None,
+        )
+
+        # An active connection must be rejected
+        # before entering the query context.
+
+        with pytest.raises(
+            CreationDependencyError,
+            match="A fresh query connection is required",
+        ):
+
+            with service.query_transaction(dependencies):
+
+                pytest.fail(
+                    "Borrowed transaction was accepted."
+                )
+
+        # The original transaction must remain active.
+
+        assert connection.in_transaction is True
+
+        # The connection must remain open and usable.
+
+        assert connection.execute(
+            "SELECT value FROM ownership_test"
+        ).fetchone() == (123,)
+
+        # Existing connection settings must be preserved.
+
+        assert connection.execute(
+            "PRAGMA query_only"
+        ).fetchone() == (query_only,)
+
+        # The original owner remains responsible
+        # for transaction cleanup.
+
+        connection.rollback()
+
+        assert connection.in_transaction is False
+
+        assert connection.execute(
+            "SELECT COUNT(*) FROM ownership_test"
+        ).fetchone() == (0,)
+
+
+@pytest.mark.parametrize(
+    "raise_inside",
+    [False, True],
+)
+def test_query_transaction_closes_owned_connection(
+    raise_inside,
+):
+
+    connection = sqlite3.connect(":memory:")
+
+    dependencies = RequestQueryDependencies(
+        connection_factory=lambda: connection,
+        membership_lookup=None,
+        requester_name_lookup=None,
+        sender_device_eligibility_lookup=None,
+    )
+
+    def execute_query():
+
+        with service.query_transaction(
+            dependencies
+        ) as active_connection:
+
+            assert active_connection is connection
+
+            assert active_connection.in_transaction
+
+            assert active_connection.execute(
+                "PRAGMA query_only"
+            ).fetchone() == (1,)
+
+            assert active_connection.execute(
+                "PRAGMA foreign_keys"
+            ).fetchone() == (1,)
+
+            assert active_connection.execute(
+                "SELECT 1"
+            ).fetchone() == (1,)
+
+            if raise_inside:
+
+                raise RuntimeError(
+                    "Simulated query failure"
+                )
+
+    if raise_inside:
+
+        with pytest.raises(
+            RuntimeError,
+            match="Simulated query failure",
+        ):
+
+            execute_query()
+
+    else:
+
+        execute_query()
+
+    # An owned connection must be closed on both
+    # successful completion and exceptional exit.
+
+    with pytest.raises(sqlite3.ProgrammingError):
+
+        connection.execute("SELECT 1")
+
+
+
+# --------------------------------------------------
+# I4.2 - Strict cancellation request body validation
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b" ",
+        b"\t",
+        b"\n",
+        b"\r\n",
+        b" \t\r\n ",
+    ],
+)
+def test_cancellation_api_rejects_whitespace_body(
+    api_client,
+    created,
+    state,
+    cancellation_api_dependencies,
+    cancellation_database_snapshot,
+    body,
+):
+
+    state["now"] = START + timedelta(minutes=3)
+
+    before = cancellation_database_snapshot()
+
+    response = api_client.post(
+        cancellation_url(created),
+        content=body,
+    )
+
+    assert_error(
+        response,
+        422,
+        "UNEXPECTED_REQUEST_BODY",
+    )
+
+    assert cancellation_database_snapshot() == before
+
+    assert state["policy_acceptance_calls"] == []
+
+    assert state["cancellation_eligibility_calls"] == []

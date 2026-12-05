@@ -150,6 +150,58 @@ def sign_as_device(
                 "Device is not currently trusted"
             )
 
+        # Account-enrolled devices require circle-specific trust.
+        account_device = conn.execute(
+            """
+            SELECT 1
+            FROM account_devices
+            WHERE device_id = ?
+            """,
+            (device_id,),
+        ).fetchone()
+
+        if account_device is not None:
+            from app import circle_device_trust
+
+            member = membership.get_circle_member(
+                circle_id,
+                authenticated_user_id,
+                connection=conn,
+            )
+
+            if member is None:
+                raise PermissionError(
+                    "Active circle membership required"
+                )
+
+            if not circle_device_trust.is_circle_device_trusted_now(
+                circle_id=circle_id,
+                member_id=member["memberId"],
+                user_id=authenticated_user_id,
+                device_id=device_id,
+                connection=conn,
+            ):
+                raise PermissionError(
+                    "Circle-specific device trust required"
+                )
+
+            recognition = conn.execute(
+                """
+                SELECT revoked_at
+                FROM account_device_credentials
+                WHERE device_id = ?
+                """,
+                (device_id,),
+            ).fetchone()
+
+            if (
+                recognition is None
+                or recognition["revoked_at"] is not None
+            ):
+                raise PermissionError(
+                    "Device recognition credential unavailable"
+                )
+
         # Retrieve the existing simulated device key.
 
         row = conn.execute(

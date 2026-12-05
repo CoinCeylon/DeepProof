@@ -38,6 +38,56 @@ from decisions.device_access import (
     verify_authenticated_device,
 )
 
+def _normalise_policy_snapshot(snapshot) -> dict:
+    """Adapt the authoritative historical policy without changing its values."""
+    from policy.services.policy_config_service import Policy
+
+    if isinstance(snapshot, Policy):
+        result = {
+            "policyVersion": snapshot.policy_version,
+            "circleId": snapshot.circle_id,
+            "requiredCorroborations": snapshot.required_corroborations,
+            "corroborationUnlockMinutes": snapshot.unlock_minutes,
+            "earlyCorroborationAllowed": snapshot.early_corroboration_allowed,
+        }
+
+    elif isinstance(snapshot, dict):
+        required_fields = (
+            "policyVersion",
+            "circleId",
+            "requiredCorroborations",
+            "corroborationUnlockMinutes",
+            "earlyCorroborationAllowed",
+        )
+
+        if any(field not in snapshot for field in required_fields):
+            raise ValueError("INVALID_POLICY_SNAPSHOT")
+
+        result = {
+            field: snapshot[field]
+            for field in required_fields
+        }
+
+    else:
+        raise ValueError("INVALID_POLICY_SNAPSHOT")
+
+    if (
+        type(result["policyVersion"]) is not int
+        or result["policyVersion"] <= 0
+        or not isinstance(result["circleId"], str)
+        or not result["circleId"].strip()
+        or result["circleId"] != result["circleId"].strip()
+        or type(result["requiredCorroborations"]) is not int
+        or result["requiredCorroborations"] <= 0
+        or type(result["corroborationUnlockMinutes"]) is not int
+        or result["corroborationUnlockMinutes"] < 0
+        or type(result["earlyCorroborationAllowed"]) is not bool
+    ):
+        raise ValueError("INVALID_POLICY_SNAPSHOT")
+
+    return result
+
+
 def parse_timestamp(value):
 
     return datetime.strptime(
@@ -251,6 +301,7 @@ def finalise_authoritative_request(
     receipt_service,
     authenticated_user_id: str,
     authenticated_device_id: str,
+    authenticated_identity=None,
 ) -> dict:
     """
     Retrieve authoritative information within one
@@ -261,13 +312,32 @@ def finalise_authoritative_request(
 
     with write_connection() as conn:
 
-        verify_authenticated_device(
-            membership_service=membership_service,
-            identity_service=identity_service,
-            authenticated_user_id=authenticated_user_id,
-            device_id=authenticated_device_id,
-            connection=conn,
+        from app.account_authentication import (
+            AccountAuthenticatedIdentity,
+            revalidate_authenticated_identity,
         )
+        from app.account_service import AccountError
+
+        if isinstance(
+            authenticated_identity,
+            AccountAuthenticatedIdentity,
+        ):
+            if (
+                authenticated_identity.simulated is not False
+                or authenticated_identity.user_id != authenticated_user_id
+                or authenticated_identity.device_id != authenticated_device_id
+            ):
+                raise AccountError(
+                    "UNAUTHENTICATED",
+                    "Authenticated identity binding mismatch.",
+                    401,
+                )
+
+            revalidate_authenticated_identity(
+                identity=authenticated_identity,
+                circle_id=authenticated_identity.circle_id,
+                connection=conn,
+            )
 
         request = request_service.get_request(
             request_id,
@@ -287,6 +357,77 @@ def finalise_authoritative_request(
             request["expectedSenderId"],
         ):
             raise ValueError("ACCESS_DENIED")
+
+        def revalidate_account_session():
+            if not isinstance(
+                authenticated_identity,
+                AccountAuthenticatedIdentity,
+            ):
+                return
+
+            if (
+                authenticated_identity.simulated is not False
+                or authenticated_identity.user_id != authenticated_user_id
+                or authenticated_identity.device_id != authenticated_device_id
+            ):
+                raise AccountError(
+                    "UNAUTHENTICATED",
+                    "Authenticated identity binding mismatch.",
+                    401,
+                )
+
+            if authenticated_identity.circle_id != request["circleId"]:
+                raise AccountError(
+                    "ACCESS_DENIED",
+                    "Authenticated circle binding mismatch.",
+                    403,
+                )
+
+            if (
+                not conn.in_transaction
+                or conn.execute("PRAGMA query_only").fetchone()[0] != 0
+            ):
+                raise ValueError("DEPENDENCY_UNAVAILABLE")
+
+            current = revalidate_authenticated_identity(
+                identity=authenticated_identity,
+                circle_id=request["circleId"],
+                connection=conn,
+            )
+
+            if (
+                not isinstance(current, AccountAuthenticatedIdentity)
+                or current.simulated is not False
+                or current.user_id != authenticated_identity.user_id
+                or current.device_id != authenticated_identity.device_id
+                or current.member_id != authenticated_identity.member_id
+                or current.circle_id != authenticated_identity.circle_id
+                or current.membership_status != "ACTIVE"
+                or current.device_status != "ACTIVE"
+                or current.circle_trust_status != "TRUSTED"
+                or current.verification_access_granted is not True
+                or current._session_reference
+                    != authenticated_identity._session_reference
+            ):
+                raise AccountError(
+                    "ACCESS_DENIED",
+                    "Account verification access is unavailable.",
+                    403,
+                )
+
+            if not conn.in_transaction:
+                raise ValueError("DEPENDENCY_UNAVAILABLE")
+
+        revalidate_account_session()
+
+        verify_authenticated_device(
+            membership_service=membership_service,
+            identity_service=identity_service,
+            authenticated_user_id=authenticated_user_id,
+            device_id=authenticated_device_id,
+            circle_id=request["circleId"],
+            connection=conn,
+        )
 
         resolve_member_id(
             membership_service=membership_service,
@@ -342,6 +483,10 @@ def finalise_authoritative_request(
 
             if policy_snapshot is None:
                 raise ValueError("POLICY_NOT_FOUND")
+
+            policy_snapshot = _normalise_policy_snapshot(
+                policy_snapshot
+            )
 
             requester_member_id = resolve_member_id(
                 membership_service=membership_service,
@@ -442,6 +587,10 @@ def finalise_authoritative_request(
                         raise ValueError(
                             "INVALID_REQUEST_STATUS"
                         )
+
+        # Revalidate before committing any finalisation or
+        # returning an existing authoritative outcome.
+        revalidate_account_session()
 
     # The owned transaction has committed.
     if result["isFinal"] is True:

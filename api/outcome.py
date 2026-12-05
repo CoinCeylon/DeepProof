@@ -1,4 +1,9 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, HTTPException
+
+from app.account_authentication import (
+    AccountAuthenticationService,
+    AccountAuthenticatedIdentity,
+)
 
 from shared.schemas import OutcomeResponse
 
@@ -50,6 +55,22 @@ def get_request_result(
             services=services,
         )
 
+        if isinstance(
+            services.authentication_service,
+            AccountAuthenticationService,
+        ) and (
+            not isinstance(identity, AccountAuthenticatedIdentity)
+            or identity.simulated is not False
+        ):
+            raise HTTPException(
+                status_code=401,
+                detail={"code": "UNAUTHENTICATED"},
+                headers={
+                    "WWW-Authenticate": "Bearer",
+                    "Cache-Control": "no-store",
+                },
+            )
+
         result = finalise_authoritative_request(
             request_id=requestId,
             request_service=(
@@ -75,6 +96,7 @@ def get_request_result(
             ),
             authenticated_user_id=identity.user_id,
             authenticated_device_id=identity.device_id,
+            authenticated_identity=identity,
         )
 
         return build_result_response(result)

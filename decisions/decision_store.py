@@ -175,6 +175,13 @@ def initialise_store(db_path: str) -> None:
             )
 
 
+        from decisions.historical_trust_migrations import (
+            apply_decision_migrations,
+        )
+
+        apply_decision_migrations(connection)
+
+
 def save_challenge(
     *,
     challenge_id: str,
