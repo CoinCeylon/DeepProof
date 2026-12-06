@@ -1,0 +1,149 @@
+DEEPProof - PERSON 4 FINAL BACKEND TEST RESULTS
+=================================================
+
+Final branch:
+feature/person4-final-compatibility
+
+Final commit:
+8c7221c29a1c32e58eb60d9513326a141034fa33
+
+VALIDATED RESULTS
+-----------------
+Repository Python regression: 2583/2583 PASS
+Additional isolated concurrency tests: 2/2 PASS
+Original Cardano TypeScript scripts: 16/16 reported PASS
+Wallet availability: 26/26 PASS
+Receipt structure: 78/78 PASS
+Receipt idempotency: 17/17 PASS
+RF17 durable ownership: 15/15 PASS
+RF17 permanent failure: 24/24 behavioural assertions PASS
+RF17 restart: 6/6 PASS, native exit code 0
+Historical receipt persistence: 13/13 PASS
+Combined Cardano service/security: 51/51 PASS
+Historical automated recovery: 15/15 PASS
+Genuine automated registration: 12/12 PASS
+
+GENUINE CARDANO VALIDATION
+-------------------------
+Network: preprod
+Genuine transaction registration: PASS
+Independent blockchain inclusion: PASS
+Transaction validity: PASS
+Block height: 5487673
+Metadata label: 2026
+On-chain commitment match: PASS
+Actual fee: 0.174697 preprod test ADA
+
+APPLICATION RECONCILIATION
+--------------------------
+Actual application PENDING -> CONFIRMED: PASS
+Confirmed receipt after service restart: PASS
+Original receipt identity: preserved
+Original transaction hash: preserved
+Original salt and commitment: preserved
+Original signed and unsigned transaction: preserved
+Submission intent: unchanged
+Additional transaction authorization: none
+SQLite integrity and foreign keys: PASS
+
+VALIDATION BOUNDARIES
+---------------------
+The full Python regression contains 2583 tests.
+The two concurrency tests were executed separately.
+Cardano assertion counts overlap original script counts.
+Do not aggregate overlapping counts into a grand total.
+
+The RF17 original write-process exit remains unresolved.
+All 24 write assertions and completion marker were recovered.
+All six restart assertions passed with native exit code 0.
+RF17 permanent-failure tests used synthetic transaction data.
+
+The historical 39-group count was not independently reconciled.
+The 16 original TypeScript scripts were separately reconciled.
+
+Structure and idempotency used controlled isolated execution.
+Genuine registration used the actual preprod wallet.
+Application reconciliation used a guarded temporary service
+and an isolated copy of the original registration database.
+Production source was not modified by that validation.
+
+The original registration database remains preserved.
+The separate reconciliation database reached CONFIRMED.
+
+Shared integration and genuine Midnight end-to-end validation
+remain outside the independently validated Person 4 boundary.
+
+Production activation: DISABLED
+GitHub push: NONE
+
+========================================================================
+FINAL INDEPENDENT VALIDATION ADDENDUM
+Checkpoint: 3C25C-D.2
+Source commit: 8c7221c29a1c32e58eb60d9513326a141034fa33
+
+This addendum supersedes earlier statements that fresh dependency
+installation, independent startup or RF17 native exit validation
+remain outstanding.
+
+COMPLETED VALIDATION
+
+- RF17 permanent failure write: 24/24 assertions, native exit 0.
+- RF17 restart: 6/6 assertions, native exit 0.
+- Fresh Python virtual environment and requirements installation: PASS.
+- Python dependency consistency (pip check): PASS.
+- Fresh Cardano npm ci: PASS, 284 packages installed.
+- TypeScript no-emit compilation and service compilation: PASS.
+- Python application isolation/startup tests: 9/9, native exit 0.
+- Python database initialization and external connection refusal: PASS.
+- Cardano application-level isolation preflight: 7/7 PASS.
+- Actual compiled Cardano service startup: PASS.
+- Authenticated health endpoint: HTTP 200.
+- Unauthenticated health endpoint: HTTP 401.
+- Cardano network: preprod.
+- Fresh Cardano SQLite integrity and foreign key checks: PASS.
+- Receipt, submission intent, wallet owner and resolution rows: 0.
+- Temporary Cardano service stopped after validation.
+- Original source, ZIP and previous evidence preserved.
+- No additional blockchain transaction authorized or submitted.
+
+VALIDATION SCOPE AND LIMITATIONS
+
+The Python startup tests use the actual delivered application through
+ASGI TestClient. They do not establish consolidated production startup.
+
+The Cardano startup check uses the actual compiled service with a
+temporary loopback listener and application-level isolation guards.
+These safeguards are not an operating-system sandbox.
+
+The initial Python and Cardano startup failures were caused by the
+temporary validation guards. The guards were corrected without
+changing the delivered application source.
+
+RF17 was repeated with synthetic transaction data in a fresh isolated
+database. Both native exit codes were captured successfully. This
+replaces the practical validation gap but does not reconstruct the
+missing historical write-process exit code.
+
+The historical count of 39 Cardano regression groups is not
+independently reconciled. The original 16-script registry and verified
+individual results remain the supported evidence. No additional test
+count is inferred from the historical 39-group statement.
+
+Python dependency installation was validated using the delivered
+requirements manifest. The observed installed versions are included
+as evidence, not as a newly imposed dependency lock.
+
+Python deprecation and pytest import-rewrite warnings were observed.
+They did not prevent the successful startup validation.
+
+The genuine preprod registration, blockchain confirmation and
+application reconciliation evidence remain preserved from the
+previous authorized execution.
+
+Shared integration dependencies, genuine Midnight runtime wiring,
+authoritative session and historical credential integration, shared
+migration and consolidated end-to-end validation remain subject to
+the team integration process.
+
+Production activation remains DISABLED.
+No GitHub push or pull request was performed.
