@@ -1,0 +1,127 @@
+.dp-receipt-checks {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  background: #111b2e;
+  color: #e5edf8;
+  color-scheme: dark;
+}
+
+.dp-receipt-checks-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.dp-receipt-checks-heading h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.dp-receipt-checks-heading > svg {
+  flex-shrink: 0;
+  color: #93c5fd;
+}
+
+.dp-receipt-check-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.dp-receipt-check-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.dp-receipt-check-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dp-receipt-check-copy strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.dp-receipt-check-copy p {
+  margin: 0.3rem 0 0;
+  color: #aebed4;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.dp-receipt-check-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dp-receipt-check-state svg {
+  flex-shrink: 0;
+}
+
+.dp-receipt-check-passed {
+  color: #86efac;
+}
+
+.dp-receipt-check-failed {
+  color: #fca5a5;
+}
+
+.dp-receipt-check-unavailable {
+  color: #fcd34d;
+}
+
+.dp-receipt-check-not-applicable {
+  color: #cbd5e1;
+}
+
+.dp-receipt-check-note {
+  margin: 0.85rem 0 0;
+  color: #b7c5d8;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.dp-receipt-preview-notice,
+.dp-receipt-trust-warning {
+  padding: 0.8rem;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.07);
+  color: #fde68a;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.dp-receipt-trust-warning {
+  margin: 1rem 0 0;
+}
+
+@media (max-width: 480px) {
+  .dp-receipt-checks {
+    padding: 1rem;
+  }
+
+  .dp-receipt-check-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.55rem;
+  }
+
+  .dp-receipt-check-state {
+    white-space: normal;
+  }
+}
