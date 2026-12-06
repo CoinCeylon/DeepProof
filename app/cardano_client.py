@@ -388,7 +388,47 @@ def handle_http_error(
             http_status=status,
         ) from exc
 
+    # RF17: wallet availability failures have a strict
+    # HTTP 503 contract. Initialization can require operator
+    # configuration repair; UTXO lookup remains retryable.
+    if error_code in {
+        "BACKEND_WALLET_INITIALIZATION_FAILED",
+        "BACKEND_WALLET_UTXO_LOOKUP_FAILED",
+    }:
+        retryable = error_body.get("retryable")
+
+        if (
+            status != 503
+            or set(error_body) != {"error", "retryable"}
+            or type(retryable) is not bool
+            or (
+                error_code == "BACKEND_WALLET_UTXO_LOOKUP_FAILED"
+                and retryable is not True
+            )
+        ):
+            raise CardanoResponseError(
+                "Invalid Cardano wallet availability response",
+                http_status=status,
+            ) from exc
+
+        raise CardanoUnavailableError(
+            f"Cardano service error: {error_code}",
+            error_code=error_code,
+            http_status=status,
+            retryable=retryable,
+        ) from exc
+
     error_rules = {
+        "SERVICE_AUTHENTICATION_REQUIRED": (
+            401,
+            False,
+            CardanoRejectedError,
+        ),
+        "SERVICE_AUTHENTICATION_UNAVAILABLE": (
+            503,
+            False,
+            CardanoUnavailableError,
+        ),
         "INVALID_RECEIPT": (
             400,
             False,
@@ -465,6 +505,8 @@ def handle_http_error(
                 ) from exc
 
         elif error_code in {
+            "SERVICE_AUTHENTICATION_REQUIRED",
+            "SERVICE_AUTHENTICATION_UNAVAILABLE",
             "CARDANO_VERIFICATION_FAILED",
             "SUBMISSION_HASH_MISMATCH",
             "CARDANO_VERIFICATION_UNAVAILABLE",
@@ -497,6 +539,27 @@ def handle_http_error(
         http_status=status,
     ) from exc
 
+def _cardano_service_token():
+    """Read the internal credential without logging it."""
+    import os
+    import re
+
+    token = os.environ.get(
+        "DEEPPROOF_CARDANO_SERVICE_TOKEN"
+    )
+
+    if (
+        not isinstance(token, str)
+        or re.fullmatch(
+            r"[A-Za-z0-9_-]{32,256}",
+            token,
+        ) is None
+    ):
+        return None
+
+    return token
+
+
 class CardanoClient:
     """Communicate with the local TypeScript Cardano service."""
 
@@ -514,8 +577,18 @@ class CardanoClient:
     ):
         data = None
 
+        token = _cardano_service_token()
+
+        if token is None:
+            raise CardanoUnavailableError(
+                "Cardano service authentication unavailable",
+                error_code="SERVICE_AUTHENTICATION_UNAVAILABLE",
+                retryable=False,
+            )
+
         headers = {
             "Accept": "application/json",
+            "Authorization": f"Bearer {token}",
         }
 
         if body is not None:
