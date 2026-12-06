@@ -1,0 +1,234 @@
+.dp-receipt-screen {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 1100px;
+  color: #e5edf8;
+  color-scheme: dark;
+}
+
+.dp-receipt-screen h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.dp-receipt-screen h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.dp-receipt-subtitle,
+.dp-receipt-help {
+  margin: 0;
+  color: #b7c5d8;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.dp-receipt-panel {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid #334155;
+  border-radius: 14px;
+  background: #111b2e;
+}
+
+.dp-receipt-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.dp-receipt-screen button,
+.dp-receipt-tabs button {
+  min-height: 40px;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid #475569;
+  border-radius: 8px;
+  background: #17243a;
+  color: #e5edf8;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.dp-receipt-screen button:hover,
+.dp-receipt-tabs button:hover {
+  background: #24354e;
+}
+
+.dp-receipt-screen button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dp-receipt-screen button:focus-visible,
+.dp-receipt-screen input:focus-visible,
+.dp-receipt-screen textarea:focus-visible,
+.dp-receipt-tabs button:focus-visible,
+.dp-receipt-table-scroll:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.dp-receipt-tabs button[aria-current="page"],
+.dp-receipt-screen .dp-receipt-primary {
+  background: #1d4ed8;
+  border-color: #93c5fd;
+  color: #fff;
+}
+
+.dp-receipt-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dp-receipt-table {
+  width: 100%;
+  min-width: 780px;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.dp-receipt-table th,
+.dp-receipt-table td {
+  padding: 0.9rem 0.7rem;
+  border-bottom: 1px solid #334155;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.dp-receipt-table th {
+  color: #b7c5d8;
+  white-space: nowrap;
+}
+
+.dp-receipt-row-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.dp-receipt-row-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.dp-receipt-table-footer {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  color: #b7c5d8;
+}
+
+.dp-receipt-input {
+  display: grid;
+  gap: 1rem;
+  max-width: 860px;
+}
+
+.dp-receipt-dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
+  border: 1px dashed #64748b;
+  border-radius: 10px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.dp-receipt-dropzone p {
+  margin: 0;
+}
+
+.dp-receipt-input label,
+.dp-receipt-input legend {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.dp-receipt-input input,
+.dp-receipt-input textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  padding: 0.7rem;
+  border: 1px solid #475569;
+  border-radius: 7px;
+  background: #0c1526;
+  color: #e5edf8;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.dp-receipt-input textarea {
+  resize: vertical;
+  font-family: monospace;
+}
+
+.dp-receipt-metadata {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #334155;
+  border-radius: 8px;
+}
+
+.dp-receipt-metadata > div {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.dp-receipt-metadata small {
+  color: #b7c5d8;
+}
+
+.dp-receipt-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.dp-receipt-notice,
+.dp-receipt-error {
+  margin: 0;
+  padding: 0.8rem;
+  border: 1px solid #92400e;
+  border-radius: 8px;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.07);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.dp-receipt-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 480px) {
+  .dp-receipt-panel {
+    padding: 0.85rem;
+  }
+
+  .dp-receipt-screen h1 {
+    font-size: 1.35rem;
+  }
+
+  .dp-receipt-form-actions > button {
+    flex: 1;
+    min-height: 44px;
+  }
+}

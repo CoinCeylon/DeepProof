@@ -1,0 +1,220 @@
+/*
+ * DeepProof - Shared Design Tokens
+ *
+ * All application components should consume
+ * these variables instead of hardcoded values.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Brand colours */
+
+  --dp-midnight: #0f172a;
+  --dp-indigo: #4f46e5;
+  --dp-indigo-hover: #4338ca;
+  --dp-indigo-active: #3730a3;
+  --dp-indigo-soft: #eef2ff;
+
+  --dp-teal: #0d9488;
+  --dp-teal-dark: #0f766e;
+  --dp-teal-soft: #ccfbf1;
+
+  --dp-cloud: #f8fafc;
+  --dp-white: #ffffff;
+
+  /* Semantic surfaces */
+
+  --dp-bg-page: var(--dp-cloud);
+  --dp-bg-surface: var(--dp-white);
+  --dp-bg-subtle: #f1f5f9;
+  --dp-bg-hover: #f1f5f9;
+  --dp-bg-selected: var(--dp-indigo-soft);
+
+  /* Text */
+
+  --dp-text-primary: var(--dp-midnight);
+  --dp-text-secondary: #475569;
+  --dp-text-muted: #64748b;
+  --dp-text-inverse: var(--dp-white);
+  --dp-text-link: var(--dp-indigo-hover);
+
+  /* Borders */
+
+  --dp-border: #e2e8f0;
+  --dp-border-strong: #cbd5e1;
+  --dp-border-control: #64748b;
+  --dp-border-focus: var(--dp-indigo);
+
+  /* Primary actions */
+
+  --dp-action-primary: var(--dp-indigo);
+  --dp-action-primary-hover: var(--dp-indigo-hover);
+  --dp-action-primary-active: var(--dp-indigo-active);
+
+  /* Semantic states */
+
+  --dp-success: #166534;
+  --dp-success-bg: #dcfce7;
+  --dp-success-border: #86efac;
+
+  --dp-danger: #b91c1c;
+  --dp-danger-hover: #991b1b;
+  --dp-danger-bg: #fee2e2;
+  --dp-danger-border: #fca5a5;
+
+  --dp-warning: #92400e;
+  --dp-warning-bg: #fef3c7;
+  --dp-warning-border: #fcd34d;
+
+  --dp-info: #3730a3;
+  --dp-info-bg: #e0e7ff;
+  --dp-info-border: #a5b4fc;
+
+  --dp-neutral: #475569;
+  --dp-neutral-bg: #f1f5f9;
+  --dp-neutral-border: #cbd5e1;
+
+  /* Verification outcomes */
+
+  --dp-authorised-text: var(--dp-success);
+  --dp-authorised-bg: var(--dp-success-bg);
+
+  --dp-rejected-text: #991b1b;
+  --dp-rejected-bg: var(--dp-danger-bg);
+
+  --dp-not-authorised-text: var(--dp-warning);
+  --dp-not-authorised-bg: var(--dp-warning-bg);
+
+  --dp-unverified-text: var(--dp-neutral);
+  --dp-unverified-bg: var(--dp-neutral-bg);
+
+  /* Lifecycle states, not verification outcomes */
+
+  --dp-pending-text: var(--dp-info);
+  --dp-pending-bg: var(--dp-info-bg);
+
+  --dp-cancelled-text: #334155;
+  --dp-cancelled-bg: #e2e8f0;
+
+  /* Typography */
+
+  --dp-font-body:
+    'Inter Variable',
+    Inter,
+    Arial,
+    sans-serif;
+
+  --dp-font-heading:
+    'Space Grotesk Variable',
+    'Space Grotesk',
+    var(--dp-font-body);
+
+  --dp-font-mono:
+    'Cascadia Code',
+    Consolas,
+    monospace;
+
+  --dp-text-xs: 0.75rem;
+  --dp-text-sm: 0.875rem;
+  --dp-text-base: 1rem;
+  --dp-text-lg: 1.125rem;
+  --dp-text-xl: 1.25rem;
+  --dp-text-2xl: 1.5rem;
+  --dp-text-3xl: 1.875rem;
+  --dp-text-4xl: 2.25rem;
+
+  --dp-weight-regular: 400;
+  --dp-weight-medium: 500;
+  --dp-weight-semibold: 600;
+  --dp-weight-bold: 700;
+
+  --dp-leading-tight: 1.2;
+  --dp-leading-normal: 1.5;
+  --dp-leading-relaxed: 1.65;
+
+  /* Spacing: 4px-based scale */
+
+  --dp-space-0: 0;
+  --dp-space-1: 0.25rem;
+  --dp-space-2: 0.5rem;
+  --dp-space-3: 0.75rem;
+  --dp-space-4: 1rem;
+  --dp-space-5: 1.25rem;
+  --dp-space-6: 1.5rem;
+  --dp-space-8: 2rem;
+  --dp-space-10: 2.5rem;
+  --dp-space-12: 3rem;
+  --dp-space-16: 4rem;
+  --dp-space-20: 5rem;
+
+  /* Border radius */
+
+  --dp-radius-sm: 4px;
+  --dp-radius-md: 8px;
+  --dp-radius-lg: 12px;
+  --dp-radius-xl: 16px;
+  --dp-radius-full: 9999px;
+
+  /* Elevation */
+
+  --dp-shadow-sm:
+    0 1px 2px rgb(15 23 42 / 5%);
+
+  --dp-shadow-md:
+    0 4px 12px rgb(15 23 42 / 8%);
+
+  --dp-shadow-lg:
+    0 12px 32px rgb(15 23 42 / 12%);
+
+  /* Layout */
+
+  --dp-content-max: 1280px;
+  --dp-header-height: 76px;
+  --dp-header-mobile-height: 68px;
+  --dp-touch-target: 44px;
+
+  --dp-page-padding: var(--dp-space-8);
+
+
+  /* Branding dimensions */
+
+  --dp-logo-horizontal: 180px;
+  --dp-logo-horizontal-mobile: 160px;
+  --dp-logo-stacked: 240px;
+  --dp-logo-stacked-mobile: 200px;
+  --dp-logo-symbol: 64px;
+  --dp-logo-icon: 48px;
+
+  /* Interaction */
+
+  --dp-focus-width: 2px;
+  --dp-focus-offset: 3px;
+
+  --dp-duration-fast: 150ms;
+  --dp-duration-normal: 200ms;
+
+  --dp-ease-standard: ease;
+
+  /* Layering */
+
+  --dp-z-header: 20;
+  --dp-z-dropdown: 30;
+  --dp-z-overlay: 40;
+  --dp-z-dialog: 50;
+  --dp-z-toast: 60;
+  --dp-z-skip-link: 100;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --dp-page-padding: var(--dp-space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dp-duration-fast: 0ms;
+    --dp-duration-normal: 0ms;
+  }
+}

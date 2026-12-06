@@ -1,0 +1,125 @@
+/*
+ * DeepProof - Shared Form Components
+ */
+
+.dp-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  min-width: 0;
+}
+
+.dp-field-label {
+  color: var(--dp-text-primary);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+}
+
+.dp-required {
+  color: var(--dp-danger);
+}
+
+.dp-field-description,
+.dp-field-error {
+  margin: 0;
+  font-size: var(--dp-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.dp-field-description {
+  color: var(--dp-text-secondary);
+}
+
+.dp-field-error {
+  color: var(--dp-danger);
+}
+
+.dp-form-control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--dp-touch-target);
+  padding: var(--dp-space-3);
+  border: 1px solid var(--dp-border-control);
+  border-radius: var(--dp-radius-md);
+  background: var(--dp-bg-surface);
+  color: var(--dp-text-primary);
+  font-size: var(--dp-text-base);
+  transition:
+    border-color var(--dp-duration-fast),
+    background-color var(--dp-duration-fast);
+}
+
+.dp-form-control::placeholder {
+  color: var(--dp-text-muted);
+}
+
+.dp-form-control:focus {
+  border-color: var(--dp-border-focus);
+}
+
+.dp-form-control[aria-invalid='true'] {
+  border-color: var(--dp-danger);
+}
+
+.dp-form-control:disabled,
+.dp-form-control:read-only:not(select) {
+  background: var(--dp-bg-subtle);
+  color: var(--dp-text-secondary);
+}
+
+.dp-form-control:disabled {
+  cursor: not-allowed;
+}
+
+.dp-textarea {
+  resize: vertical;
+  min-height: 112px;
+}
+
+.dp-select {
+  cursor: pointer;
+}
+
+.dp-choice-label {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
+  min-height: var(--dp-touch-target);
+  color: var(--dp-text-primary);
+  font-size: var(--dp-text-sm);
+  cursor: pointer;
+}
+
+.dp-choice-control {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--dp-action-primary);
+  cursor: pointer;
+}
+
+.dp-choice-control:disabled {
+  cursor: not-allowed;
+}
+
+.dp-choice-label:has(input:disabled) {
+  color: var(--dp-text-muted);
+  cursor: not-allowed;
+}
+
+.dp-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dp-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dp-radio-group legend {
+  margin-bottom: var(--dp-space-2);
+  padding: 0;
+}
