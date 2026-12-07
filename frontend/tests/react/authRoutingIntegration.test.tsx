@@ -407,13 +407,20 @@ afterEach(() => {
 // 7. Initial authentication and application entry.
 
 describe('Real authentication and application entry', () => {
-  it('redirects unauthenticated root access to login', () => {
+  it('displays the homepage for unauthenticated root access', () => {
     const app = setup('/')
 
-    expectSignedOut(app)
+    expect(app.getAuth().status).toBe('signed-out')
+    expect(app.getAuth().identity).toBeNull()
+    expect(app.getAuth().isAuthenticated).toBe(false)
+
+    expectLocation('/')
+
+    expectHeading('Verify Requests Before You Act')
+    expectHeadingAbsent('Dashboard')
 
     expect(fetchMock).not.toHaveBeenCalled()
-  })
+})
 
   it('protects direct access to a protected page', () => {
     const app = setup('/requests')

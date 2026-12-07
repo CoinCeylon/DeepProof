@@ -292,14 +292,15 @@ function expectProtectedContentHidden() {
 // 4. Root redirection.
 
 describe('Root authentication redirect', () => {
-  it('redirects signed-out users to login', () => {
+  it('displays the homepage for signed-out users', () => {
     setup(createAuthContext(), ROUTES.ROOT)
 
-    expectLocation(ROUTES.LOGIN)
+    expectLocation(ROUTES.ROOT)
 
     expect(
       screen.getByRole('heading', {
-        name: 'Login Test Page',
+        level: 1,
+        name: /Verify Requests Before You Act/i,
       }),
     ).toBeInTheDocument()
   })

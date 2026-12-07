@@ -107,6 +107,10 @@ const LOGIN_HEADING = 'Demo Identity Selection'
 
 const PROTECTED_PAGES = [
   {
+    path: '/onboarding/status',
+    heading: 'Onboarding Status',
+  },
+  {
     path: '/dashboard',
     heading: 'Dashboard',
   },
@@ -140,7 +144,7 @@ const PROTECTED_PAGES = [
   },
   {
     path: '/circle/rules',
-    heading: 'Verification Rules',
+    heading: 'Circle Management',
   },
   {
     path: '/receipts',
@@ -247,13 +251,13 @@ function expectHeadingAbsent(heading: string) {
 // 6. Application entry and login routing.
 
 describe('Application entry routes', () => {
-  it('redirects signed-out root access to login', () => {
+  it('displays the public homepage for signed-out root access', () => {
     setup('/')
 
-    expectLocation('/login')
+    expectLocation('/')
 
-    expectHeading(LOGIN_HEADING)
-  })
+    expectHeading('Verify Requests Before You Act')
+})
 
   it('redirects authenticated root access to dashboard', () => {
     setup('/', authenticatedContext())
@@ -297,6 +301,21 @@ describe('Authenticated application routes', () => {
       expectHeadingAbsent(LOGIN_HEADING)
     },
   )
+
+  it('displays the verification rules subsection', () => {
+    setup('/circle/rules', authenticatedContext())
+
+    expectLocation('/circle/rules')
+
+    expectHeading('Circle Management')
+
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Verification Rules',
+      }),
+    ).toBeInTheDocument()
+  })
 })
 
 // 8. Unauthenticated application page access.
@@ -440,7 +459,7 @@ describe('Unknown application routes', () => {
     expectHeading('Page Not Found')
   })
 
-  it('returns signed-out users from the fallback to login', () => {
+  it('returns signed-out users from the fallback to the homepage', () => {
     setup('/unknown-page')
 
     fireEvent.click(
@@ -449,10 +468,10 @@ describe('Unknown application routes', () => {
       }),
     )
 
-    expectLocation('/login')
+    expectLocation('/')
 
-    expectHeading(LOGIN_HEADING)
-  })
+    expectHeading('Verify Requests Before You Act')
+})
 
   it('returns authenticated users from the fallback to dashboard', () => {
     setup('/unknown-page', authenticatedContext())

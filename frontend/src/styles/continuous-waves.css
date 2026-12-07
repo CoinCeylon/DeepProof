@@ -1,0 +1,406 @@
+/*
+ * DeepProof - Continuous Wave Background
+ *
+ * Shared background continuation for the
+ * assigned Person 5 frontend presentations.
+ *
+ * Reuses the original approved SVG artwork.
+ *
+ * No new wave paths.
+ * No recolouring.
+ * No artificial glow effects.
+ * No additional animation.
+ */
+
+/* 1. Assigned application shells */
+
+.app-shell:has(
+  :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  )
+) {
+  position: relative;
+  isolation: isolate;
+
+  min-height: 100dvh;
+
+  background: var(--dp-wave-background);
+}
+
+/* 2. Transparent application content */
+
+.app-main:has(
+  :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  )
+) {
+  position: static;
+
+  min-width: 0;
+
+  background: transparent;
+}
+
+/* 3. Continuous decorative background */
+
+/*
+ * Keep the original existing SVG element.
+ *
+ * Additional artwork instances are rendered
+ * through CSS pseudo-elements.
+ *
+ * This preserves the existing component
+ * structure and accessibility treatment.
+ */
+
+.app-shell :is(
+  .onboarding-status-page,
+  .inbox-page,
+  .sender-review-page,
+  .verification-result-page,
+  .circle-rules-page,
+  .profile-page
+) .dp-background-waves {
+  position: absolute;
+
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: hidden;
+
+  pointer-events: none;
+
+  background: transparent;
+
+  z-index: -1;
+
+  /*
+   * Original artwork: 1440 x 900.
+   *
+   * 900 / 1440 = 0.625.
+   */
+
+  --dp-continuous-wave-height: 62.5vw;
+}
+
+/* 4. Original artwork at the top */
+
+.app-shell :is(
+  .onboarding-status-page,
+  .inbox-page,
+  .sender-review-page,
+  .verification-result-page,
+  .circle-rules-page,
+  .profile-page
+) .dp-background-waves > svg {
+  position: absolute;
+
+  top: 0;
+  left: 0;
+
+  display: block;
+
+  width: 100%;
+  height: var(--dp-continuous-wave-height);
+
+  transform: none;
+
+  transform-origin: center;
+
+  opacity: 1;
+
+  pointer-events: none;
+
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 55%,
+    transparent 100%
+  );
+}
+
+/* 5. Repeated original artwork */
+
+.app-shell :is(
+  .onboarding-status-page,
+  .inbox-page,
+  .sender-review-page,
+  .verification-result-page,
+  .circle-rules-page,
+  .profile-page
+) .dp-background-waves::before,
+
+.app-shell :is(
+  .onboarding-status-page,
+  .inbox-page,
+  .sender-review-page,
+  .verification-result-page,
+  .circle-rules-page,
+  .profile-page
+) .dp-background-waves::after {
+  content: '';
+
+  position: absolute;
+
+  left: 0;
+
+  width: 100%;
+  height: var(--dp-continuous-wave-height);
+
+  background-image:
+    url('../assets/deepproof-original-wave.svg');
+
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+
+  transform-origin: center;
+
+  pointer-events: none;
+
+  opacity: 1;
+}
+
+/* 6. Middle continuation */
+
+.app-shell :is(
+  .onboarding-status-page,
+  .inbox-page,
+  .sender-review-page,
+  .verification-result-page,
+  .circle-rules-page,
+  .profile-page
+) .dp-background-waves::before {
+  top: calc(
+    var(--dp-continuous-wave-height) * 0.55
+  );
+
+  transform: rotate(180deg);
+
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 30%,
+    #000 65%,
+    transparent 100%
+  );
+}
+
+/* 7. Lower continuation */
+
+/*
+ * Position the final copy near the lower
+ * portion of the application shell.
+ *
+ * The fade prevents abrupt rectangular
+ * boundaries between artwork instances.
+ */
+
+.app-shell :is(
+  .onboarding-status-page,
+  .inbox-page,
+  .sender-review-page,
+  .verification-result-page,
+  .circle-rules-page,
+  .profile-page
+) .dp-background-waves::after {
+  top: max(
+    55%,
+    calc(
+      100% - var(--dp-continuous-wave-height)
+    )
+  );
+
+  transform: rotate(180deg);
+
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 55%,
+    transparent 100%
+  );
+}
+
+/* 8. Keep page background wrappers transparent */
+
+.app-shell :is(
+  .onboarding-background,
+  .inbox-background,
+  .sender-review-background,
+  .result-background,
+  .profile-background
+) {
+  position: absolute;
+
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: hidden;
+
+  background: transparent;
+
+  pointer-events: none;
+
+  z-index: -1;
+}
+
+/*
+ * Existing wrappers already provide a
+ * decorative stacking context.
+ */
+
+.app-shell :is(
+  .onboarding-background,
+  .inbox-background,
+  .sender-review-background,
+  .result-background,
+  .profile-background
+) .dp-background-waves {
+  z-index: 0;
+}
+
+/* 9. Circle Rules full-shell positioning */
+
+/*
+ * Circle Rules mounts BackgroundWaves
+ * directly rather than through a dedicated
+ * background wrapper.
+ */
+
+.app-shell .circle-rules-page {
+  position: static;
+}
+
+.app-shell .circle-rules-page
+.dp-background-waves {
+  position: absolute;
+
+  inset: 0;
+
+  z-index: -1;
+}
+
+/* 10. Tablet artwork */
+
+/*
+ * Retain original artwork proportions.
+ *
+ * Crop the image where necessary instead
+ * of stretching the flame shapes.
+ */
+
+@media (max-width: 1050px) {
+  .app-shell :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  ) .dp-background-waves {
+    --dp-continuous-wave-height: 900px;
+  }
+
+  .app-shell :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  ) .dp-background-waves > svg {
+    left: 50%;
+
+    width: 1440px;
+    height: 900px;
+
+    transform: translateX(-50%);
+  }
+
+  .app-shell :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  ) .dp-background-waves::before,
+
+  .app-shell :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  ) .dp-background-waves::after {
+    left: 50%;
+
+    width: 1440px;
+    height: 900px;
+
+    transform:
+      translateX(-50%)
+      rotate(180deg);
+
+    background-size: 1440px 900px;
+  }
+}
+
+/* 11. Mobile continuation */
+
+@media (max-width: 760px) {
+  .app-shell :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  ) .dp-background-waves::before {
+    top: 30%;
+  }
+
+  .app-shell :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  ) .dp-background-waves::after {
+    top: max(
+      65%,
+      calc(100% - 900px)
+    );
+  }
+}
+
+/* 12. Decorative accessibility */
+
+@media (forced-colors: active) {
+  .app-shell :is(
+    .onboarding-status-page,
+    .inbox-page,
+    .sender-review-page,
+    .verification-result-page,
+    .circle-rules-page,
+    .profile-page
+  ) .dp-background-waves {
+    display: none;
+  }
+}

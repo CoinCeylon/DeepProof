@@ -1,0 +1,1127 @@
+/*
+ * DeepProof - Profile and Settings
+ *
+ * Frames 18, 18A, 18B and 18C.
+ *
+ * Figma layout dimensions with the approved
+ * shared design system.
+ */
+
+/* 1. Full application wave background */
+
+.app-shell:has(.profile-page) {
+  position: relative;
+  isolation: isolate;
+
+  min-height: 100dvh;
+
+  background: var(--dp-wave-background);
+}
+
+.app-main:has(.profile-page) {
+  position: static;
+
+  flex: 1;
+
+  width: 100%;
+  min-width: 0;
+
+  background: transparent;
+
+  box-sizing: border-box;
+}
+
+.profile-background {
+  position: absolute;
+  inset: 0;
+
+  overflow: hidden;
+
+  pointer-events: none;
+
+  z-index: -1;
+}
+
+.profile-background .dp-background-waves {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  z-index: 0;
+
+  background: var(--dp-wave-background);
+}
+
+/* 2. Page foundation */
+
+.profile-page {
+  position: static;
+
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  max-width: 960px;
+  min-width: 0;
+
+  margin-inline: auto;
+
+  padding-block:
+    var(--dp-space-4)
+    var(--dp-space-12);
+
+  gap: var(--dp-space-8);
+
+  box-sizing: border-box;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-base);
+
+  line-height: var(--dp-leading-normal);
+}
+
+/* 3. Page introduction */
+
+.profile-page-heading {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-3);
+}
+
+.profile-page-heading h1,
+.profile-page h1 {
+  margin: 0;
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-3xl);
+  font-weight: var(--dp-weight-bold);
+
+  line-height: var(--dp-leading-tight);
+
+  color: var(--dp-text-primary);
+}
+
+.profile-page-heading p {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+}
+
+/* 4. Shared card treatment */
+
+.profile-page .profile-details-card,
+.profile-page .profile-password-card,
+.profile-page .profile-credential-card,
+.profile-page .profile-shortcut {
+  min-width: 0;
+
+  box-sizing: border-box;
+
+  border: 1px solid var(--dp-card-border);
+
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-card-gradient);
+
+  box-shadow: none;
+}
+
+.profile-page h2 {
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-xl);
+  font-weight: var(--dp-weight-semibold);
+
+  line-height: var(--dp-leading-tight);
+}
+
+/* 5. Profile details card */
+
+.profile-page .profile-details-card {
+  display: flex;
+  flex-direction: column;
+
+  min-height: 216px;
+
+  padding:
+    var(--dp-space-5)
+    var(--dp-space-6);
+
+  gap: var(--dp-space-4);
+}
+
+.profile-details-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: var(--dp-space-4);
+}
+
+.profile-page .profile-edit-button {
+  flex-shrink: 0;
+
+  width: 216px;
+  min-height: 48px;
+
+  font-size: var(--dp-text-sm);
+}
+
+/* 6. Profile information */
+
+.profile-information {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-4);
+
+  margin: 0;
+}
+
+.profile-information > div {
+  min-width: 0;
+}
+
+.profile-information dt {
+  margin-bottom: var(--dp-space-2);
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+}
+
+.profile-information dd {
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-size: var(--dp-text-base);
+
+  overflow-wrap: anywhere;
+}
+
+.profile-restriction {
+  margin: 0;
+
+  color: var(--dp-text-muted);
+
+  font-size: var(--dp-text-xs);
+}
+
+/* 7. Password management card */
+
+.profile-page .profile-password-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-wrap: wrap;
+
+  gap: var(--dp-space-4);
+
+  min-height: 120px;
+
+  padding:
+    var(--dp-space-5)
+    var(--dp-space-6);
+}
+
+.profile-password-card > div {
+  flex: 1;
+
+  min-width: 0;
+}
+
+.profile-password-card p {
+  margin:
+    var(--dp-space-3)
+    0
+    0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+}
+
+.profile-page .profile-manage-password {
+  flex-shrink: 0;
+
+  width: 240px;
+  min-height: 48px;
+
+  font-size: var(--dp-text-sm);
+}
+
+.profile-password-card .profile-restriction {
+  flex-basis: 100%;
+
+  margin: 0;
+
+  font-size: var(--dp-text-xs);
+}
+
+/* 8. Shortcut cards */
+
+.profile-shortcut-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+
+  gap: var(--dp-space-6);
+}
+
+.profile-page .profile-shortcut {
+  display: flex;
+  flex-direction: column;
+
+  min-height: 116px;
+
+  padding: var(--dp-space-5);
+
+  gap: var(--dp-space-3);
+
+  color: var(--dp-text-primary);
+
+  text-decoration: none;
+
+  transition:
+    border-color var(--dp-duration-fast)
+    var(--dp-ease-standard),
+    background var(--dp-duration-fast)
+    var(--dp-ease-standard);
+}
+
+.profile-page .profile-shortcut:hover {
+  border-color: var(--dp-accent);
+
+  background: var(--dp-panel-gradient);
+}
+
+.profile-shortcut-heading {
+  display: flex;
+  align-items: center;
+
+  gap: var(--dp-space-2);
+}
+
+.profile-shortcut-heading h2 {
+  flex: 1;
+
+  min-width: 0;
+
+  font-size: var(--dp-text-base);
+}
+
+.profile-shortcut-icon,
+.profile-shortcut-arrow {
+  display: inline-flex;
+
+  flex-shrink: 0;
+
+  color: var(--dp-accent-hover);
+}
+
+.profile-shortcut p {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 9. Credential status card */
+
+.profile-page .profile-credential-card {
+  display: flex;
+  flex-direction: column;
+
+  min-height: 121px;
+
+  padding:
+    var(--dp-space-5)
+    var(--dp-space-6);
+
+  gap: var(--dp-space-3);
+}
+
+.profile-credential-heading {
+  display: flex;
+  align-items: center;
+
+  flex-wrap: wrap;
+
+  gap: var(--dp-space-3);
+}
+
+.profile-credential-heading > svg {
+  flex-shrink: 0;
+
+  color: var(--dp-accent-hover);
+}
+
+.profile-credential-heading h2 {
+  font-size: var(--dp-text-xl);
+}
+
+.profile-credential-card p {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+.profile-credential-status {
+  display: inline-flex;
+  align-items: center;
+
+  padding:
+    var(--dp-space-1)
+    var(--dp-space-3);
+
+  border: 1px solid var(--dp-border);
+
+  border-radius: var(--dp-radius-full);
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-semibold);
+}
+
+.profile-credential--positive {
+  background: var(--dp-dark-success-bg);
+  border-color: var(--dp-dark-success-border);
+
+  color: var(--dp-dark-success-text);
+}
+
+.profile-credential--negative {
+  background: var(--dp-dark-danger-bg);
+  border-color: var(--dp-dark-danger-border);
+
+  color: var(--dp-dark-danger-text);
+}
+
+.profile-credential--warning {
+  background: var(--dp-dark-warning-bg);
+  border-color: var(--dp-dark-warning-border);
+
+  color: var(--dp-dark-warning-text);
+}
+
+.profile-credential--neutral {
+  background: var(--dp-bg-subtle);
+
+  color: var(--dp-dark-neutral-text);
+}
+
+/* 10. Logout section */
+
+.profile-logout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: var(--dp-space-6);
+
+  margin-top: var(--dp-space-6);
+}
+
+.profile-logout-row p {
+  flex: 1;
+
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+.profile-page .profile-logout-button {
+  flex-shrink: 0;
+
+  width: 216px;
+  min-height: 48px;
+
+  font-size: var(--dp-text-sm);
+}
+
+/* 11. Local feedback */
+
+.profile-feedback {
+  margin: 0;
+
+  padding: var(--dp-space-4);
+
+  border: 1px solid var(--dp-border);
+
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-bg-subtle);
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+}
+
+/* 12. Shared profile dialog presentation */
+
+.profile-dialog-host .dp-dialog {
+  width: min(
+    460px,
+    calc(100% - var(--dp-space-8))
+  );
+
+  max-width: 460px;
+
+  max-height:
+    calc(100dvh - var(--dp-space-8));
+
+  padding: var(--dp-space-6);
+
+  box-sizing: border-box;
+
+  border: 1px solid var(--dp-card-border);
+
+  border-radius: var(--dp-radius-xl);
+
+  background: var(--dp-dialog-gradient);
+
+  color: var(--dp-text-primary);
+
+  box-shadow: none;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.profile-dialog-host .dp-dialog::backdrop {
+  background: var(--dp-dialog-backdrop);
+}
+
+.profile-dialog-host .dp-dialog-header {
+  gap: var(--dp-space-3);
+}
+
+.profile-dialog-host .dp-dialog-header h2 {
+  margin: 0;
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-xl);
+  font-weight: var(--dp-weight-bold);
+
+  line-height: var(--dp-leading-tight);
+}
+
+.profile-dialog-host .dp-dialog-description {
+  margin:
+    var(--dp-space-4)
+    0;
+
+  color: var(--dp-dialog-text);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-base);
+
+  line-height: var(--dp-leading-normal);
+}
+
+/* 13. Form fields */
+
+.profile-dialog-form {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-4);
+}
+
+.profile-dialog-host label {
+  color: var(--dp-text-secondary);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-medium);
+}
+
+.profile-dialog-host .dp-form-control {
+  width: 100%;
+  min-width: 0;
+
+  min-height: 48px;
+
+  padding-inline: var(--dp-space-4);
+
+  box-sizing: border-box;
+
+  border: 1px solid var(--dp-border-strong);
+
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-bg-surface);
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-base);
+
+  line-height: var(--dp-leading-normal);
+}
+
+.profile-dialog-host .dp-form-control[readonly] {
+  background: var(--dp-bg-subtle);
+
+  color: var(--dp-text-secondary);
+}
+
+.profile-dialog-host .dp-form-control:focus-visible {
+  outline:
+    var(--dp-focus-width)
+    solid
+    var(--dp-border-focus);
+
+  outline-offset: var(--dp-focus-offset);
+}
+
+/* 14. Dialog action buttons */
+
+.profile-dialog-host .dp-dialog-actions {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+
+  gap: var(--dp-space-4);
+
+  margin-top: var(--dp-space-6);
+}
+
+.profile-dialog-host .dp-dialog-actions > .dp-button {
+  flex: 0 1 143px;
+
+  min-width: 0;
+  min-height: 48px;
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+}
+
+/* 15. Password visibility controls */
+
+.profile-password-field {
+  position: relative;
+
+  min-width: 0;
+}
+
+.profile-password-field .dp-form-control {
+  padding-right: 52px;
+}
+
+.profile-password-toggle {
+  position: absolute;
+
+  right: var(--dp-space-1);
+  bottom: 2px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: var(--dp-touch-target);
+  height: var(--dp-touch-target);
+
+  padding: 0;
+
+  border: 0;
+
+  border-radius: var(--dp-radius-md);
+
+  background: transparent;
+
+  color: var(--dp-text-secondary);
+
+  cursor: pointer;
+}
+
+.profile-password-toggle:hover {
+  color: var(--dp-accent-hover);
+
+  background: var(--dp-bg-hover);
+}
+
+.profile-password-help,
+.profile-preview-help {
+  margin: 0;
+
+  color: var(--dp-text-muted);
+
+  font-size: var(--dp-text-xs);
+
+  line-height: var(--dp-leading-normal);
+}
+
+/* 16. Validation feedback */
+
+.profile-form-error {
+  margin: 0;
+
+  padding: var(--dp-space-3);
+
+  border: 1px solid var(--dp-dark-danger-border);
+
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-dark-danger-bg);
+
+  color: var(--dp-dark-danger-text);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-normal);
+}
+
+/* 17. Logout confirmation */
+
+.profile-logout-explanation {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 18. Keyboard accessibility */
+
+.profile-shortcut:focus-visible,
+.profile-password-toggle:focus-visible {
+  outline:
+    var(--dp-focus-width)
+    solid
+    var(--dp-border-focus);
+
+  outline-offset: var(--dp-focus-offset);
+}
+
+/* 19. Tablet */
+
+@media (max-width: 1023px) {
+  .profile-page {
+    gap: var(--dp-space-6);
+
+    padding-block:
+      var(--dp-space-4)
+      var(--dp-space-8);
+  }
+
+  .profile-shortcut-grid {
+    gap: var(--dp-space-3);
+  }
+
+  .profile-page .profile-shortcut {
+    padding: var(--dp-space-4);
+  }
+}
+
+/* 20. Mobile */
+
+@media (max-width: 700px) {
+  .profile-page {
+    gap: var(--dp-space-4);
+
+    padding-block:
+      var(--dp-space-2)
+      var(--dp-space-8);
+  }
+
+  .profile-page-heading {
+    gap: var(--dp-space-2);
+  }
+
+  .profile-page-heading h1,
+  .profile-page h1 {
+    font-size: var(--dp-text-2xl);
+  }
+
+  .profile-page-heading p {
+    font-size: var(--dp-text-sm);
+  }
+
+  .profile-page h2 {
+    font-size: var(--dp-text-lg);
+  }
+
+  .profile-page .profile-details-card,
+  .profile-page .profile-password-card,
+  .profile-page .profile-credential-card {
+    min-height: 0;
+
+    padding: var(--dp-space-4);
+  }
+
+  .profile-details-heading {
+    flex-wrap: wrap;
+
+    gap: var(--dp-space-3);
+  }
+
+  .profile-information dt {
+    font-size: var(--dp-text-xs);
+  }
+
+  .profile-information dd {
+    font-size: var(--dp-text-sm);
+  }
+
+  .profile-page .profile-edit-button {
+    width: 128px;
+
+    min-height: var(--dp-touch-target);
+  }
+
+  .profile-page .profile-password-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .profile-page .profile-manage-password {
+    width: 100%;
+
+    min-height: var(--dp-touch-target);
+  }
+
+  .profile-shortcut-grid {
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: var(--dp-space-3);
+  }
+
+  .profile-page .profile-shortcut {
+    min-height: 96px;
+  }
+
+  .profile-shortcut-heading h2 {
+    font-size: var(--dp-text-base);
+  }
+
+  .profile-credential-heading h2 {
+    font-size: var(--dp-text-base);
+  }
+
+  .profile-credential-heading > svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .profile-logout-row {
+    flex-direction: column;
+    align-items: stretch;
+
+    gap: var(--dp-space-4);
+
+    margin-top: var(--dp-space-2);
+  }
+
+  .profile-page .profile-logout-button {
+    width: 100%;
+
+    min-height: var(--dp-touch-target);
+  }
+
+  .profile-dialog-host .dp-dialog {
+    width:
+      calc(100% - var(--dp-space-8));
+
+    padding: var(--dp-space-4);
+  }
+
+  .profile-dialog-host .dp-dialog-header h2 {
+    font-size: var(--dp-text-lg);
+  }
+
+  .profile-dialog-host .dp-dialog-description {
+    font-size: var(--dp-text-sm);
+  }
+
+  .profile-dialog-host .dp-dialog-actions {
+    gap: var(--dp-space-3);
+  }
+
+  .profile-dialog-host .dp-dialog-actions > .dp-button {
+    flex: 1 1 0;
+
+    min-height: var(--dp-touch-target);
+  }
+}
+
+/* 21. Extra-small devices */
+
+@media (max-width: 360px) {
+  .profile-page .profile-edit-button {
+    width: 100%;
+  }
+
+  .profile-dialog-host .dp-dialog {
+    width:
+      calc(100% - var(--dp-space-6));
+  }
+
+  .profile-dialog-host .dp-dialog-actions {
+    flex-direction: column;
+  }
+
+  .profile-dialog-host .dp-dialog-actions > .dp-button {
+    flex: 0 0 auto;
+
+    width: 100%;
+  }
+}
+
+
+/* BEGIN SHARED CONTINUOUS WAVE OVERRIDE */
+
+/*
+ * Preserve the approved shared background.
+ * Content, layout and controls remain unchanged.
+ */
+
+.app-shell:has(.profile-page) {
+  position: relative;
+  isolation: isolate;
+  background: var(--dp-wave-background);
+}
+
+.app-main:has(.profile-page) {
+  position: static;
+  background: transparent;
+}
+
+.profile-page .dp-background-waves {
+  background: transparent;
+}
+
+.profile-page .dp-background-waves svg {
+  max-width: none;
+}
+
+/* END SHARED CONTINUOUS WAVE OVERRIDE */
+
+/* BEGIN PERSON 5 MOBILE REFINEMENT */
+
+@media (max-width: 700px) {
+  #root .profile-page {
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .profile-page h1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  #root .profile-page h2 {
+    font-size: 1rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  #root .profile-page h3 {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  #root .profile-page p {
+    overflow-wrap: anywhere;
+  }
+
+  #root .profile-page .dp-button {
+    min-height: 44px;
+    font-size: 0.875rem;
+    white-space: normal;
+  }
+
+  #root .profile-page .dp-form-control {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  #root .profile-page .dp-dialog {
+    max-width: calc(100% - 32px);
+    max-height: calc(100dvh - 32px);
+
+    padding: 16px;
+
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  #root .profile-page .dp-dialog-header h2 {
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+
+  #root .profile-page .dp-dialog-description {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .profile-page .dp-dialog-actions {
+    gap: 12px;
+  }
+
+  #root .profile-page .dp-dialog-actions .dp-button {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  #root .app-main:has(.profile-page) {
+    padding-inline: 16px;
+    min-width: 0;
+  }
+
+  #root .profile-page {
+    padding-block: 24px 32px;
+    gap: 16px;
+  }
+
+  #root .profile-page .profile-page-heading {
+    gap: 8px;
+  }
+
+  #root .profile-page .profile-page-heading p {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .profile-page :is(
+    .profile-details-card,
+    .profile-password-card,
+    .profile-credential-card,
+    .profile-shortcut
+  ) {
+    min-height: 0;
+    padding: 16px;
+    gap: 12px;
+  }
+
+  #root .profile-page .profile-information {
+    gap: 12px;
+  }
+
+  #root .profile-page .profile-information dt {
+    font-size: 0.75rem;
+    margin-bottom: 4px;
+  }
+
+  #root .profile-page .profile-information dd {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  #root .profile-page .profile-details-heading {
+    gap: 12px;
+  }
+
+  #root .profile-page .profile-edit-button {
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+
+  #root .profile-page .profile-password-card p {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  #root .profile-page .profile-manage-password {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  #root .profile-page .profile-shortcut-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  #root .profile-page .profile-shortcut p {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  #root .profile-page .profile-credential-heading {
+    gap: 8px;
+  }
+
+  #root .profile-page .profile-credential-heading h2 {
+    font-size: 1rem;
+  }
+
+  #root .profile-page .profile-credential-card p {
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  #root .profile-page .profile-logout-row {
+    gap: 12px;
+    margin-top: 0;
+  }
+
+  #root .profile-page .profile-logout-button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  #root .profile-page .profile-dialog-host .dp-dialog {
+    width: calc(100% - 32px);
+    max-width: 460px;
+    padding: 16px;
+  }
+
+  #root .profile-page .profile-dialog-form {
+    gap: 12px;
+  }
+
+  #root .profile-page .profile-dialog-host label {
+    font-size: 0.8125rem;
+  }
+
+  #root .profile-page .profile-dialog-host .dp-form-control {
+    font-size: 1rem;
+    min-height: 48px;
+  }
+
+  #root .profile-page .profile-dialog-host .dp-dialog-actions {
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  #root .profile-page .profile-password-toggle {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* END PERSON 5 MOBILE REFINEMENT */

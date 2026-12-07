@@ -1,0 +1,973 @@
+/*
+ * DeepProof - Sender Review
+ *
+ * Frames 12, 12A and 12B.
+ * Shared design tokens with Figma layout dimensions.
+ */
+
+/* 1. Full application background */
+
+.app-shell:has(.sender-review-page) {
+  position: relative;
+  isolation: isolate;
+
+  min-height: 100dvh;
+
+  background: var(--dp-wave-background);
+}
+
+.app-main:has(.sender-review-page) {
+  position: static;
+
+  flex: 1;
+
+  width: 100%;
+  min-width: 0;
+
+  background: transparent;
+
+  box-sizing: border-box;
+}
+
+.sender-review-background {
+  position: absolute;
+  inset: 0;
+
+  overflow: hidden;
+
+  pointer-events: none;
+
+  z-index: -1;
+}
+
+.sender-review-background .dp-background-waves {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  background: var(--dp-wave-background);
+
+  z-index: 0;
+}
+
+.sender-review-background .dp-background-waves svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* 2. Page foundation */
+
+.sender-review-page {
+  position: static;
+
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  max-width: 960px;
+  min-width: 0;
+
+  margin-inline: auto;
+
+  padding-block: var(--dp-space-12);
+
+  gap: var(--dp-space-6);
+
+  box-sizing: border-box;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-base);
+
+  line-height: var(--dp-leading-normal);
+}
+
+.sender-review-page p {
+  margin: 0;
+
+  overflow-wrap: anywhere;
+}
+
+/* 3. Back navigation */
+
+.sender-review-back {
+  display: inline-flex;
+
+  align-items: center;
+  align-self: flex-start;
+
+  gap: var(--dp-space-2);
+
+  min-height: var(--dp-touch-target);
+
+  color: var(--dp-accent-hover);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+
+  text-decoration: none;
+}
+
+.sender-review-back:hover {
+  color: var(--dp-accent);
+
+  text-decoration: underline;
+}
+
+/* 4. Page introduction */
+
+.sender-review-heading {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-3);
+}
+
+.sender-review-heading h1 {
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-3xl);
+  font-weight: var(--dp-weight-bold);
+
+  line-height: var(--dp-leading-tight);
+}
+
+.sender-review-heading p {
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+}
+
+/* 5. Shared card treatment */
+
+.sender-review-page .sender-review-card {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  padding:
+    var(--dp-space-5)
+    var(--dp-space-6);
+
+  gap: var(--dp-space-3);
+
+  box-sizing: border-box;
+
+  border: 1px solid var(--dp-card-border);
+
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-card-gradient);
+
+  box-shadow: none;
+}
+
+.sender-review-card h2 {
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-lg);
+  font-weight: var(--dp-weight-semibold);
+
+  line-height: var(--dp-leading-tight);
+
+  overflow-wrap: anywhere;
+}
+
+/* 6. Locked request information */
+
+.sender-review-page .sender-locked-card {
+  min-height: 240px;
+
+  gap: var(--dp-space-3);
+}
+
+.sender-locked-header {
+  display: flex;
+
+  align-items: center;
+  justify-content: space-between;
+
+  flex-wrap: wrap;
+
+  gap: var(--dp-space-2);
+}
+
+.sender-request-id {
+  color: var(--dp-text-secondary);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+
+  overflow-wrap: anywhere;
+}
+
+.sender-locked-badge {
+  display: inline-flex;
+  align-items: center;
+
+  gap: var(--dp-space-2);
+
+  padding:
+    var(--dp-space-1)
+    var(--dp-space-3);
+
+  border: 1px solid var(--dp-border);
+
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-bg-subtle);
+
+  color: var(--dp-accent-hover);
+
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-medium);
+}
+
+.sender-locked-badge svg {
+  flex-shrink: 0;
+}
+
+.sender-request-meta {
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+}
+
+.sender-payment-details {
+  display: flex;
+  align-items: baseline;
+
+  flex-wrap: wrap;
+
+  gap: var(--dp-space-2)
+    var(--dp-space-4);
+
+  color: var(--dp-text-detail);
+
+  font-size: var(--dp-text-base);
+
+  overflow-wrap: anywhere;
+}
+
+.sender-amount {
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-lg);
+  font-weight: var(--dp-weight-bold);
+
+  font-variant-numeric: tabular-nums;
+}
+
+.sender-review-page .sender-request-description {
+  padding: var(--dp-space-3);
+
+  border-left: 3px solid var(--dp-nav-active);
+
+  border-radius: var(--dp-radius-sm);
+
+  background: var(--dp-bg-selected);
+
+  color: var(--dp-text-detail);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+.sender-secondary-text {
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-normal);
+}
+
+/* 7. Response device and countdown grid */
+
+/*
+ * Figma desktop:
+ * 656px + 24px + 280px = 960px.
+ */
+
+.sender-review-grid {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 656fr)
+    minmax(0, 280fr);
+
+  gap: var(--dp-space-6);
+}
+
+.sender-review-page .sender-device-card,
+.sender-review-page .sender-countdown-card {
+  min-height: 136px;
+}
+
+.sender-card-heading {
+  display: flex;
+  align-items: center;
+
+  gap: var(--dp-space-2);
+}
+
+.sender-card-heading svg {
+  flex-shrink: 0;
+
+  color: var(--dp-accent-hover);
+}
+
+.sender-device-name {
+  color: var(--dp-text-primary);
+
+  font-size: var(--dp-text-base);
+  font-weight: var(--dp-weight-medium);
+}
+
+/* 8. Countdown presentation */
+
+.sender-review-page .sender-countdown-card {
+  padding:
+    var(--dp-space-4)
+    var(--dp-space-5);
+
+  border-color: var(--dp-eligibility-border);
+
+  background: var(--dp-eligibility-gradient);
+}
+
+.sender-countdown-card h2 {
+  font-size: var(--dp-text-base);
+}
+
+.sender-review-page .sender-countdown {
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-3xl);
+  font-weight: var(--dp-weight-bold);
+
+  font-variant-numeric: tabular-nums;
+
+  line-height: var(--dp-leading-tight);
+}
+
+/* 9. Sender guidance */
+
+.sender-guidance {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: var(--dp-space-3);
+
+  min-height: 76px;
+
+  padding:
+    var(--dp-space-4)
+    var(--dp-space-5);
+
+  box-sizing: border-box;
+
+  border: 1px solid var(--dp-dark-warning-border);
+
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-dark-warning-bg);
+
+  color: var(--dp-dark-warning-text);
+}
+
+.sender-guidance > svg {
+  flex-shrink: 0;
+}
+
+.sender-guidance > div {
+  min-width: 0;
+}
+
+.sender-guidance h2 {
+  margin:
+    0
+    0
+    var(--dp-space-2);
+
+  color: inherit;
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-base);
+  font-weight: var(--dp-weight-semibold);
+
+  line-height: var(--dp-leading-normal);
+}
+
+.sender-guidance p {
+  color: var(--dp-text-primary);
+
+  font-size: var(--dp-text-sm);
+}
+
+/* 10. Decision action row */
+
+.sender-review-actions {
+  display: flex;
+
+  align-items: stretch;
+  justify-content: space-between;
+
+  gap: var(--dp-space-6);
+}
+
+.sender-review-page .sender-action-button {
+  width: 216px;
+  min-width: 0;
+  min-height: 48px;
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-base);
+  font-weight: var(--dp-weight-semibold);
+
+  box-sizing: border-box;
+}
+
+/* 11. Lifecycle states and feedback */
+
+.sender-review-page .sender-state-card,
+.sender-review-page .sender-local-result {
+  min-height: 104px;
+
+  gap: var(--dp-space-4);
+}
+
+.sender-state-information {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-2);
+}
+
+.sender-state-information p {
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+}
+
+.sender-state-card > .dp-button {
+  align-self: flex-start;
+
+  min-height: 48px;
+}
+
+.sender-restriction {
+  color: var(--dp-dark-warning-text);
+
+  font-size: var(--dp-text-sm);
+}
+
+.sender-local-actions {
+  display: flex;
+
+  align-items: center;
+
+  flex-wrap: wrap;
+
+  gap: var(--dp-space-4);
+}
+
+.sender-local-actions .dp-button {
+  min-height: 48px;
+}
+
+/* 12. Shared confirmation dialogs */
+
+.sender-dialog-host .dp-dialog {
+  width: min(
+    420px,
+    calc(100% - var(--dp-space-8))
+  );
+
+  max-width: 420px;
+  min-height: 240px;
+
+  max-height:
+    calc(100dvh - var(--dp-space-8));
+
+  padding: var(--dp-space-6);
+
+  box-sizing: border-box;
+
+  border: 1px solid var(--dp-card-border);
+
+  border-radius: var(--dp-radius-xl);
+
+  background: var(--dp-dialog-gradient);
+
+  color: var(--dp-text-primary);
+
+  box-shadow: none;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sender-dialog-host .dp-dialog::backdrop {
+  background: var(--dp-dialog-backdrop);
+}
+
+.sender-dialog-host .dp-dialog-header {
+  gap: var(--dp-space-3);
+}
+
+.sender-dialog-host .dp-dialog-header h2 {
+  flex: 1;
+
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-xl);
+  font-weight: var(--dp-weight-bold);
+
+  line-height: var(--dp-leading-tight);
+}
+
+.sender-dialog-host .dp-dialog-description {
+  margin:
+    var(--dp-space-4)
+    0
+    0;
+
+  color: var(--dp-dialog-text);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+.sender-dialog-host .dp-dialog-actions {
+  display: flex;
+
+  align-items: stretch;
+  justify-content: space-between;
+
+  gap: var(--dp-space-4);
+
+  margin-top: var(--dp-space-6);
+}
+
+.sender-dialog-host .dp-dialog-actions > .dp-button {
+  flex: 0 1 148px;
+
+  min-width: 0;
+  min-height: 48px;
+
+  padding-inline: var(--dp-space-2);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+
+  white-space: normal;
+}
+
+/* 13. Read-only response details */
+
+.sender-response-details {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-3);
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+}
+
+/* 14. Preview information */
+
+.sender-review-page .sender-preview-note {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: var(--dp-space-2);
+
+  color: var(--dp-text-muted);
+
+  font-size: var(--dp-text-xs);
+}
+
+.sender-preview-note svg {
+  flex-shrink: 0;
+}
+
+/* 15. Accessible focus */
+
+.sender-review-back:focus-visible {
+  outline:
+    var(--dp-focus-width)
+    solid
+    var(--dp-border-focus);
+
+  outline-offset: var(--dp-focus-offset);
+}
+
+/* 16. Tablet presentation */
+
+@media (max-width: 1023px) {
+  .sender-review-page {
+    padding-block: var(--dp-space-8);
+
+    gap: var(--dp-space-5);
+  }
+
+  .sender-review-grid {
+    grid-template-columns:
+      minmax(0, 7fr)
+      minmax(0, 3fr);
+
+    gap: var(--dp-space-4);
+  }
+}
+
+/* 17. Mobile presentation */
+
+@media (max-width: 700px) {
+  .sender-review-page {
+    padding-block:
+      var(--dp-space-4)
+      var(--dp-space-8);
+
+    gap: var(--dp-space-4);
+  }
+
+  .sender-review-heading {
+    gap: var(--dp-space-2);
+  }
+
+  .sender-review-heading h1 {
+    font-size: var(--dp-text-2xl);
+  }
+
+  .sender-review-heading p {
+    font-size: var(--dp-text-sm);
+  }
+
+  .sender-review-page .sender-review-card {
+    min-height: 0;
+
+    padding: var(--dp-space-4);
+  }
+
+  .sender-review-card h2 {
+    font-size: var(--dp-text-base);
+  }
+
+  .sender-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: var(--dp-space-3);
+  }
+
+  .sender-request-meta,
+  .sender-payment-details,
+  .sender-device-name {
+    font-size: var(--dp-text-sm);
+  }
+
+  .sender-amount {
+    font-size: var(--dp-text-lg);
+  }
+
+  .sender-secondary-text {
+    font-size: var(--dp-text-xs);
+  }
+
+  .sender-review-page .sender-countdown {
+    font-size: var(--dp-text-2xl);
+  }
+
+  .sender-guidance {
+    min-height: 0;
+
+    padding: var(--dp-space-4);
+  }
+
+  .sender-review-actions {
+    gap: var(--dp-space-3);
+  }
+
+  .sender-review-page .sender-action-button {
+    flex: 1 1 0;
+
+    width: auto;
+
+    min-height: var(--dp-touch-target);
+
+    font-size: var(--dp-text-sm);
+  }
+
+  .sender-dialog-host .dp-dialog {
+    width:
+      calc(100% - var(--dp-space-8));
+
+    padding: var(--dp-space-4);
+  }
+
+  .sender-dialog-host .dp-dialog-actions {
+    gap: var(--dp-space-3);
+  }
+
+  .sender-dialog-host .dp-dialog-actions > .dp-button {
+    flex: 1 1 0;
+
+    min-height: var(--dp-touch-target);
+  }
+
+  .sender-state-card > .dp-button {
+    align-self: stretch;
+
+    min-height: var(--dp-touch-target);
+  }
+}
+
+/* 18. Extra-small mobile screens */
+
+@media (max-width: 360px) {
+  .sender-locked-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sender-dialog-host .dp-dialog {
+    width:
+      calc(100% - var(--dp-space-6));
+  }
+
+  .sender-dialog-host .dp-dialog-actions {
+    flex-direction: column;
+  }
+
+  .sender-dialog-host .dp-dialog-actions > .dp-button {
+    flex: 0 0 auto;
+
+    width: 100%;
+  }
+
+  .sender-local-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+
+/* BEGIN SHARED CONTINUOUS WAVE OVERRIDE */
+
+/*
+ * Preserve the approved shared background.
+ * Content, layout and controls remain unchanged.
+ */
+
+.app-shell:has(.sender-review-page) {
+  position: relative;
+  isolation: isolate;
+  background: var(--dp-wave-background);
+}
+
+.app-main:has(.sender-review-page) {
+  position: static;
+  background: transparent;
+}
+
+.sender-review-page .dp-background-waves {
+  background: transparent;
+}
+
+.sender-review-page .dp-background-waves svg {
+  max-width: none;
+}
+
+/* END SHARED CONTINUOUS WAVE OVERRIDE */
+
+/* BEGIN PERSON 5 MOBILE REFINEMENT */
+
+@media (max-width: 700px) {
+  #root .sender-review-page {
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .sender-review-page h1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  #root .sender-review-page h2 {
+    font-size: 1rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  #root .sender-review-page h3 {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  #root .sender-review-page p {
+    overflow-wrap: anywhere;
+  }
+
+  #root .sender-review-page .dp-button {
+    min-height: 44px;
+    font-size: 0.875rem;
+    white-space: normal;
+  }
+
+  #root .sender-review-page .dp-form-control {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  #root .sender-review-page .dp-dialog {
+    max-width: calc(100% - 32px);
+    max-height: calc(100dvh - 32px);
+
+    padding: 16px;
+
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  #root .sender-review-page .dp-dialog-header h2 {
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+
+  #root .sender-review-page .dp-dialog-description {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .sender-review-page .dp-dialog-actions {
+    gap: 12px;
+  }
+
+  #root .sender-review-page .dp-dialog-actions .dp-button {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  #root .app-main:has(.sender-review-page) {
+    padding-inline: 16px;
+    min-width: 0;
+  }
+
+  #root .sender-review-page {
+    padding-block: 24px 32px;
+    gap: 16px;
+  }
+
+  #root .sender-review-page .sender-review-heading p {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .sender-review-page .sender-review-card {
+    min-height: 0;
+    padding: 16px;
+    gap: 12px;
+  }
+
+  #root .sender-review-page .sender-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  #root .sender-review-page .sender-locked-header {
+    gap: 8px;
+  }
+
+  #root .sender-review-page .sender-request-id {
+    font-size: 0.75rem;
+  }
+
+  #root .sender-review-page :is(
+    .sender-request-meta,
+    .sender-payment-details,
+    .sender-device-name,
+    .sender-request-description
+  ) {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .sender-review-page .sender-amount {
+    font-size: 1.125rem;
+  }
+
+  #root .sender-review-page .sender-secondary-text {
+    font-size: 0.8125rem;
+  }
+
+  #root .sender-review-page .sender-countdown {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+
+  #root .sender-review-page .sender-guidance {
+    padding: 16px;
+    gap: 12px;
+  }
+
+  #root .sender-review-page .sender-guidance h2 {
+    font-size: 0.875rem;
+  }
+
+  #root .sender-review-page .sender-guidance p {
+    font-size: 0.8125rem;
+  }
+
+  #root .sender-review-page .sender-review-actions {
+    gap: 12px;
+  }
+
+  #root .sender-review-page .sender-action-button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 0.875rem;
+  }
+
+  #root .sender-review-page .sender-dialog-host .dp-dialog {
+    width: calc(100% - 32px);
+    max-width: 420px;
+    min-height: 0;
+    padding: 16px;
+  }
+
+  #root .sender-review-page .sender-dialog-host .dp-dialog-actions {
+    margin-top: 16px;
+    gap: 12px;
+  }
+}
+
+/* END PERSON 5 MOBILE REFINEMENT */

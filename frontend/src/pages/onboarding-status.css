@@ -1,0 +1,396 @@
+/*
+ * DeepProof - Onboarding Status
+ *
+ * Frame 07
+ * Uses the shared dark visual design.
+ */
+
+/* 1. Background layering */
+
+.app-shell:has(.onboarding-status-page) {
+  position: relative;
+  isolation: isolate;
+
+  background: transparent;
+}
+
+.app-main:has(.onboarding-status-page) {
+  background: transparent;
+}
+
+.onboarding-background {
+  position: absolute;
+  inset: 0;
+
+  overflow: hidden;
+  pointer-events: none;
+
+  z-index: -1;
+}
+
+.onboarding-background .dp-background-waves {
+  position: absolute;
+  inset: 0;
+
+  width: 100%;
+  height: 100%;
+
+  z-index: 0;
+}
+
+/* 2. Page layout */
+
+.onboarding-status-page {
+  position: static;
+
+  width: 100%;
+  margin-inline: auto;
+
+  padding-block:
+    var(--dp-space-6)
+    var(--dp-space-8);
+
+  color: var(--dp-text-primary);
+  font-family: var(--dp-font-body);
+}
+
+.onboarding-status-content {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-5);
+
+  width: 100%;
+  max-width: 480px;
+
+  margin-inline: auto;
+}
+
+/* 3. Heading */
+
+.onboarding-status-heading {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-3);
+}
+
+.onboarding-status-heading h1 {
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-3xl);
+  font-weight: var(--dp-weight-bold);
+  line-height: var(--dp-leading-tight);
+}
+
+.onboarding-status-step {
+  margin: 0;
+
+  color: var(--dp-accent);
+
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-medium);
+}
+
+.onboarding-status-circle {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+  line-height: var(--dp-leading-normal);
+}
+
+/* 4. Status cards */
+
+.onboarding-status-page .onboarding-status-card {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-2);
+
+  min-width: 0;
+  padding: var(--dp-space-4);
+
+  border: 1px solid var(--dp-card-border);
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-card-gradient);
+
+  box-shadow: none;
+}
+
+.onboarding-card-header {
+  display: flex;
+  align-items: center;
+
+  gap: var(--dp-space-3);
+}
+
+.onboarding-card-header h2 {
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-lg);
+  font-weight: var(--dp-weight-semibold);
+  line-height: var(--dp-leading-normal);
+}
+
+.onboarding-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  color: var(--dp-accent);
+}
+
+.onboarding-card-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.onboarding-status-card p {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 5. Status text */
+
+.onboarding-card-status {
+  align-self: flex-start;
+
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+}
+
+.onboarding-card-status--positive {
+  color: var(--dp-dark-success-text);
+}
+
+.onboarding-card-status--pending {
+  color: var(--dp-dark-warning-text);
+}
+
+.onboarding-card-status--restricted {
+  color: var(--dp-dark-danger-text);
+}
+
+.onboarding-card-status--neutral {
+  color: var(--dp-text-secondary);
+}
+
+/* 6. Operation feedback */
+
+.onboarding-status-feedback {
+  margin: 0;
+
+  padding: var(--dp-space-3);
+
+  border: 1px solid var(--dp-eligibility-border);
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-eligibility-gradient);
+
+  color: var(--dp-text-detail);
+
+  font-size: var(--dp-text-sm);
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 7. Action buttons */
+
+.onboarding-status-actions {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-3);
+
+  width: 100%;
+}
+
+/* 8. Responsive layout */
+
+@media (max-width: 700px) {
+  .onboarding-status-page {
+    padding-block:
+      var(--dp-space-4)
+      var(--dp-space-6);
+  }
+
+  .onboarding-status-heading h1 {
+    font-size: var(--dp-text-2xl);
+  }
+
+  .onboarding-status-content {
+    gap: var(--dp-space-4);
+  }
+}
+
+
+/* BEGIN SHARED CONTINUOUS WAVE OVERRIDE */
+
+/*
+ * Preserve the approved shared background.
+ * Content, layout and controls remain unchanged.
+ */
+
+.app-shell:has(.onboarding-status-page) {
+  position: relative;
+  isolation: isolate;
+  background: var(--dp-wave-background);
+}
+
+.app-main:has(.onboarding-status-page) {
+  position: static;
+  background: transparent;
+}
+
+.onboarding-status-page .dp-background-waves {
+  background: transparent;
+}
+
+.onboarding-status-page .dp-background-waves svg {
+  max-width: none;
+}
+
+/* END SHARED CONTINUOUS WAVE OVERRIDE */
+
+/* BEGIN PERSON 5 MOBILE REFINEMENT */
+
+@media (max-width: 700px) {
+  #root .onboarding-status-page {
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .onboarding-status-page h1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  #root .onboarding-status-page h2 {
+    font-size: 1rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  #root .onboarding-status-page h3 {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  #root .onboarding-status-page p {
+    overflow-wrap: anywhere;
+  }
+
+  #root .onboarding-status-page .dp-button {
+    min-height: 44px;
+    font-size: 0.875rem;
+    white-space: normal;
+  }
+
+  #root .onboarding-status-page .dp-form-control {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  #root .onboarding-status-page .dp-dialog {
+    max-width: calc(100% - 32px);
+    max-height: calc(100dvh - 32px);
+
+    padding: 16px;
+
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  #root .onboarding-status-page .dp-dialog-header h2 {
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+
+  #root .onboarding-status-page .dp-dialog-description {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .onboarding-status-page .dp-dialog-actions {
+    gap: 12px;
+  }
+
+  #root .onboarding-status-page .dp-dialog-actions .dp-button {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  #root .app-main:has(.onboarding-status-page) {
+    padding-inline: 16px;
+    min-width: 0;
+  }
+
+  #root .onboarding-status-page {
+    padding-block: 24px 32px;
+    gap: 16px;
+  }
+
+  #root .onboarding-status-page :is(
+    .onboarding-status-content,
+    .onboarding-status-grid
+  ) {
+    gap: 16px;
+  }
+
+  #root .onboarding-status-page :is(
+    .onboarding-status-card,
+    .verification-status-card,
+    .dp-card
+  ) {
+    min-height: 0;
+    padding: 16px;
+  }
+
+  #root .onboarding-status-page :is(
+    .onboarding-status-card h2,
+    .verification-status-card h2,
+    .verification-status-card h3
+  ) {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  #root .onboarding-status-page :is(
+    .onboarding-status-circle,
+    .onboarding-status-card p,
+    .verification-status-card__description
+  ) {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .onboarding-status-page .dp-card p {
+    line-height: 1.5;
+  }
+
+  #root .onboarding-status-page .dp-button {
+    font-size: 0.875rem;
+    min-height: 44px;
+  }
+}
+
+/* END PERSON 5 MOBILE REFINEMENT */

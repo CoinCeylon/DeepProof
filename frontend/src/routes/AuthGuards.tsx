@@ -17,6 +17,8 @@ import { useAuth } from '../hooks/useAuth'
 
 import { ROUTES } from './paths'
 
+import { HomePage } from '../pages/HomePage'
+
 // 1. Authentication transition component
 
 interface AuthTransitionProps {
@@ -150,7 +152,18 @@ export function RootRedirect() {
     return <AuthTransition status={status} />
   }
 
-  // Select the destination using authentication state.
+  // Allow unauthenticated visitors to access the homepage.
+
+  if (
+    status === 'signed-out' &&
+    !isAuthenticated &&
+    identity === null &&
+    !sessionSignal.aborted
+  ) {
+    return <HomePage />
+  }
+
+  // Preserve existing authentication validation.
 
   const destination =
     status === 'authenticated' &&

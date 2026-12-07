@@ -1,15 +1,14 @@
-
 /**
  * DeepProof - Application Routing
  *
- * Defines the shared frontend routing hierarchy.
+ * Preserves shared authentication guards and
+ * central route conventions.
  *
- * Public and protected routes are separated using
- * the existing authentication route guards.
- *
- * Implemented feature pages replace placeholders
- * as their respective features are integrated.
+ * Public pages do not use the protected
+ * application shell.
  */
+
+import type { ReactNode } from 'react'
 
 import {
   Navigate,
@@ -26,65 +25,101 @@ import {
 import { ROUTES } from './paths'
 
 import { AppLayout } from '../components/layout/AppLayout'
+import { AppFooter } from '../components/layout/AppFooter'
+import { TechnicalOverviewPage } from '../pages/TechnicalOverviewPage'
 
-import {
-  DashboardPage,
-} from '../pages/DashboardPage'
-
-import {
-  MyRequestsPage,
-} from '../pages/MyRequestsPage'
+import { DashboardPage } from '../pages/DashboardPage'
+import { MyRequestsPage } from '../pages/MyRequestsPage'
+import { CircleRulesPage } from '../pages/CircleRulesPage'
+import { OnboardingStatusPage } from '../pages/OnboardingStatusPage'
+import { InboxPage } from '../pages/InboxPage'
 
 import {
   LoginPage,
   RequestDetailsPage,
-  InboxPage,
   DirectReviewPage,
   CorroborationReviewPage,
   CircleMembersPage,
   CircleDevicesPage,
-  CircleRulesPage,
   MyReceiptsPage,
   VerifyReceiptPage,
   ProfilePage,
   NotFoundPage,
 } from '../pages/PlaceholderPages'
 
-// 1. Application routing hierarchy
+// 1. Public page layout
+
+interface PublicPageLayoutProps {
+  readonly children: ReactNode
+}
+
+function PublicPageLayout({
+  children,
+}: PublicPageLayoutProps) {
+  return (
+    <div className="dp-public-shell">
+      <main className="dp-public-main">
+        {children}
+      </main>
+
+      <AppFooter />
+    </div>
+  )
+}
+
+// 2. Application routing hierarchy
 
 export function AppRouter() {
   return (
     <Routes>
 
-      {/* 2. Initial application entry */}
+      {/* 3. Initial application entry */}
 
       <Route
         path={ROUTES.ROOT}
         element={<RootRedirect />}
       />
 
-      {/* 3. Public-only authentication routes */}
+      {/* Public technical explanation */}
+
+      <Route
+        path={ROUTES.HOW_IT_WORKS}
+        element={<TechnicalOverviewPage />}
+      />
+
+      {/* 4. Public-only authentication routes */}
 
       <Route element={<PublicOnlyRoute />}>
         <Route
           path={ROUTES.LOGIN}
-          element={<LoginPage />}
+          element={
+            <PublicPageLayout>
+              <LoginPage />
+            </PublicPageLayout>
+          }
         />
       </Route>
 
-      {/* 4. Protected application routes */}
+      {/* 5. Authenticated application routes */}
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
 
-          {/* 4.1 Dashboard */}
+          {/* 5.1 Onboarding */}
+
+          <Route
+            path={ROUTES.ONBOARDING_STATUS}
+            element={<OnboardingStatusPage />}
+          />
+
+          {/* 5.2 Dashboard */}
 
           <Route
             path={ROUTES.DASHBOARD}
             element={<DashboardPage />}
           />
 
-          {/* 4.2 Request management */}
+          {/* 5.3 Request management */}
 
           <Route
             path={ROUTES.REQUESTS}
@@ -96,7 +131,7 @@ export function AppRouter() {
             element={<RequestDetailsPage />}
           />
 
-          {/* 4.3 Inbox and responses */}
+          {/* 5.4 Inbox and responses */}
 
           <Route
             path={ROUTES.INBOX}
@@ -113,7 +148,7 @@ export function AppRouter() {
             element={<CorroborationReviewPage />}
           />
 
-          {/* 4.4 Trusted circle management */}
+          {/* 5.5 Trusted circle management */}
 
           <Route
             path={ROUTES.CIRCLE}
@@ -140,7 +175,7 @@ export function AppRouter() {
             element={<CircleRulesPage />}
           />
 
-          {/* 4.5 Verification receipts */}
+          {/* 5.6 Verification receipts */}
 
           <Route
             path={ROUTES.RECEIPTS}
@@ -152,7 +187,7 @@ export function AppRouter() {
             element={<VerifyReceiptPage />}
           />
 
-          {/* 4.6 Profile and settings */}
+          {/* 5.7 Profile and settings */}
 
           <Route
             path={ROUTES.PROFILE}
@@ -162,11 +197,15 @@ export function AppRouter() {
         </Route>
       </Route>
 
-      {/* 5. Unknown route fallback */}
+      {/* 6. Unknown route fallback */}
 
       <Route
         path={ROUTES.NOT_FOUND}
-        element={<NotFoundPage />}
+        element={
+          <PublicPageLayout>
+            <NotFoundPage />
+          </PublicPageLayout>
+        }
       />
 
     </Routes>

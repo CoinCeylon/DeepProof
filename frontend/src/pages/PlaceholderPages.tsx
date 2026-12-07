@@ -125,15 +125,6 @@ export function CircleDevicesPage() {
   )
 }
 
-export function CircleRulesPage() {
-  return (
-    <PlaceholderPage
-      title="Verification Rules"
-      description="View trusted circle verification policies."
-    />
-  )
-}
-
 // 7. Verification receipts
 
 export function MyReceiptsPage() {

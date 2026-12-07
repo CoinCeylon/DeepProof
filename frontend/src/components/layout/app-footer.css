@@ -1,0 +1,274 @@
+/*
+ * DeepProof - Universal Footer
+ *
+ * Shared branding, information dialogs and
+ * responsive public page layout.
+ */
+
+/* 1. Public page layout */
+
+.dp-public-shell {
+  display: flex;
+  flex-direction: column;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+
+  background: var(--dp-bg-page);
+  color: var(--dp-text-primary);
+}
+
+.dp-public-main {
+  flex: 1;
+
+  width: 100%;
+  max-width: var(--dp-content-max);
+
+  min-width: 0;
+
+  margin-inline: auto;
+  padding: var(--dp-page-padding);
+}
+
+/* 2. Universal footer */
+
+.dp-universal-footer {
+  position: relative;
+
+  flex-shrink: 0;
+
+  width: 100%;
+
+  padding-block: var(--dp-space-5);
+
+  border-top: 1px solid var(--dp-shell-border);
+
+  background: var(--dp-footer-bg);
+  color: var(--dp-footer-text);
+}
+
+.dp-universal-footer__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: var(--dp-space-5);
+
+  width: min(1248px, calc(100% - 64px));
+
+  margin-inline: auto;
+}
+
+/* 3. Branding */
+
+.dp-universal-footer__brand > a {
+  display: inline-flex;
+  align-items: center;
+
+  text-decoration: none;
+}
+
+.dp-universal-footer__brand .brand-logo {
+  width: var(--dp-logo-horizontal);
+  height: auto;
+}
+
+.dp-universal-footer__brand p {
+  margin: var(--dp-space-2) 0 0;
+
+  color: var(--dp-footer-text);
+
+  font-size: var(--dp-text-sm);
+  line-height: var(--dp-leading-normal);
+}
+
+/* 4. Information actions and copyright */
+
+.dp-universal-footer__right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  gap: var(--dp-space-2);
+}
+
+.dp-universal-footer__right nav {
+  display: flex;
+  align-items: center;
+
+  gap: var(--dp-space-5);
+}
+
+.dp-universal-footer__right button {
+  appearance: none;
+
+  padding: var(--dp-space-2) 0;
+
+  border: 0;
+
+  background: transparent;
+  color: var(--dp-footer-link);
+
+  font: inherit;
+  font-size: var(--dp-text-sm);
+
+  cursor: pointer;
+}
+
+.dp-universal-footer__right button:hover {
+  color: var(--dp-accent-hover);
+}
+
+.dp-universal-footer__right button:focus-visible,
+.dp-universal-footer__brand > a:focus-visible {
+  outline:
+    var(--dp-focus-width)
+    solid
+    var(--dp-accent);
+
+  outline-offset: var(--dp-focus-offset);
+}
+
+.dp-universal-footer__right > span {
+  color: var(--dp-footer-text);
+
+  font-size: var(--dp-text-xs);
+  line-height: var(--dp-leading-normal);
+}
+
+/* 5. Information dialogs */
+
+.dp-universal-footer .dp-dialog {
+  width: min(520px, calc(100% - 32px));
+
+  max-height: calc(100dvh - 32px);
+
+  overflow-y: auto;
+
+  border-color: var(--dp-card-border);
+
+  background: var(--dp-dialog-gradient);
+
+  color: var(--dp-text-primary);
+
+  text-align: left;
+}
+
+.dp-universal-footer .dp-dialog::backdrop {
+  background: var(--dp-dialog-backdrop);
+
+  backdrop-filter: blur(5px);
+}
+
+.dp-universal-footer .dp-dialog-header h2 {
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-2xl);
+  font-weight: var(--dp-weight-bold);
+}
+
+.dp-universal-footer .dp-dialog-header button {
+  color: var(--dp-text-secondary);
+}
+
+/* 6. Numbered information sections */
+
+.dp-footer-legal-content {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-4);
+}
+
+.dp-footer-legal-content h3 {
+  margin: 0 0 var(--dp-space-2);
+
+  color: var(--dp-text-primary);
+
+  font-size: var(--dp-text-base);
+  font-weight: var(--dp-weight-semibold);
+}
+
+.dp-footer-legal-content .home-legal-sections {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-4);
+
+  margin: 0;
+  padding-left: 22px;
+
+  list-style: decimal outside;
+}
+
+.dp-footer-legal-content .home-legal-sections > li {
+  padding-left: var(--dp-space-1);
+}
+
+.dp-footer-legal-content .home-legal-sections > li + li {
+  padding-top: 0;
+  border: 0;
+}
+
+.dp-footer-legal-content .home-legal-sections > li::marker {
+  color: var(--dp-accent);
+
+  font-weight: var(--dp-weight-bold);
+}
+
+.dp-footer-legal-content .home-legal-sections ul {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-2);
+
+  margin: 0;
+  padding-left: 18px;
+
+  list-style: disc outside;
+}
+
+.dp-footer-legal-content .home-legal-sections ul li {
+  color: var(--dp-dialog-text);
+
+  font-size: var(--dp-text-sm);
+  line-height: var(--dp-leading-relaxed);
+}
+
+.dp-footer-legal-content .home-legal-sections ul li::marker {
+  color: var(--dp-accent);
+}
+
+/* 7. Responsive layout */
+
+@media (max-width: 760px) {
+  .dp-universal-footer__inner {
+    flex-direction: column;
+    align-items: flex-start;
+
+    gap: var(--dp-space-3);
+
+    width: calc(100% - 40px);
+  }
+
+  .dp-universal-footer__brand .brand-logo {
+    width: var(--dp-logo-horizontal-mobile);
+  }
+
+  .dp-universal-footer__right {
+    align-items: flex-start;
+
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .dp-universal-footer__inner {
+    width: calc(100% - 32px);
+  }
+
+  .dp-universal-footer .dp-dialog-header h2 {
+    font-size: var(--dp-text-xl);
+  }
+}

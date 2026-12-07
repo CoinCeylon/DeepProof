@@ -9,6 +9,7 @@
 @import './styles/feedback.css';
 @import './styles/data.css';
 @import './styles/states.css';
+@import './styles/continuous-waves.css';
 
 :root {
   font-family: var(--dp-font-body);

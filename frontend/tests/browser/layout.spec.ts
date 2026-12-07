@@ -1,4 +1,4 @@
-import {
+﻿import {
   test,
   expect,
 } from '@playwright/test'
@@ -564,7 +564,7 @@ test.describe('Additional mobile accessibility', () => {
     }).click()
 
     const brand = await page.getByRole('link', {
-      name: 'DeepProof',
+      name: 'DeepProof', exact: true,
     }).boundingBox()
 
     const nav = await navigation(page).boundingBox()
@@ -648,12 +648,38 @@ test.describe('DeepProof design system', () => {
   }) => {
     await openLayout(page)
 
-    await expect(
-      page.locator('.app-shell'),
-    ).toHaveCSS(
-      'background-color',
-      'rgb(248, 250, 252)',
+    const shell = page.locator('.app-shell')
+
+    await expect(shell).toHaveClass(
+      /dp-dashboard-theme/,
     )
+
+    await expect(shell).toHaveCSS(
+      'background-color',
+      'rgba(0, 0, 0, 0)',
+    )
+
+    const background = shell.locator(
+      '.dp-dashboard-background-waves',
+    )
+
+    await expect(background).toHaveCount(1)
+
+    await expect(background).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+
+    await expect(
+      background.locator('svg'),
+    ).toBeVisible()
+
+    const backgroundImage = await background.evaluate(
+      element => getComputedStyle(element).backgroundImage,
+    )
+
+    expect(backgroundImage).toContain('linear-gradient')
+    expect(backgroundImage).toContain('radial-gradient')
   })
 
   test('applies the shared active navigation colour', async ({
@@ -661,14 +687,27 @@ test.describe('DeepProof design system', () => {
   }) => {
     await openLayout(page)
 
+    const expectedColour = await page.evaluate(() => {
+      const element = document.createElement('span')
+
+      element.style.color = 'var(--dp-accent-hover)'
+
+      document.body.appendChild(element)
+
+      const colour = getComputedStyle(element).color
+
+      element.remove()
+
+      return colour
+    })
+
     await expect(
       navigation(page).locator('[aria-current="page"]'),
     ).toHaveCSS(
       'color',
-      'rgb(67, 56, 202)',
+      expectedColour,
     )
   })
-
   test('respects reduced motion preferences', async ({
     page,
   }) => {
@@ -771,7 +810,7 @@ test('extra-small header controls remain inside the viewport', async ({
   await openLayout(page)
 
   const controls = [
-    page.getByRole('link', { name: 'DeepProof' }),
+    page.getByRole('link', { name: 'DeepProof', exact: true }),
     page.getByRole('button', { name: 'Open navigation' }),
     page.getByRole('link', {
       name: 'Open profile and settings',
@@ -795,3 +834,5 @@ test('extra-small header controls remain inside the viewport', async ({
 
   await expectNoOverflow(page)
 })
+
+

@@ -1,17 +1,23 @@
 /**
- * DeepProof — Centralised Frontend Route Paths
+ * DeepProof - Centralised Frontend Route Paths
  *
- * Defines the shared navigation contract for all
- * frontend modules.
- *
- * These are frontend routes, not backend API endpoints.
+ * Shared frontend navigation conventions.
  */
-
-// 1. Centralised route definitions
 
 export const ROUTES = {
   ROOT: '/',
+  HOW_IT_WORKS: '/how-it-works',
   LOGIN: '/login',
+  SIGNUP: '/signup',
+
+  ONBOARDING_REGISTER_DEVICE:
+    '/onboarding/register-device',
+
+  ONBOARDING_CIRCLE:
+    '/onboarding/circle',
+
+  ONBOARDING_STATUS:
+    '/onboarding/status',
 
   DASHBOARD: '/dashboard',
 
@@ -34,8 +40,6 @@ export const ROUTES = {
 
   NOT_FOUND: '*',
 } as const
-
-// 2. Route path type
 
 export type RoutePath =
   (typeof ROUTES)[keyof typeof ROUTES]

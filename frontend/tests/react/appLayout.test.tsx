@@ -864,13 +864,31 @@ describe('Wireframe-aligned layout', () => {
   })
 
   it('renders the shared footer', () => {
-    setup()
+  setup()
 
-    expect(
-      screen.getByRole('contentinfo'),
-    ).toHaveTextContent('Trust beyond appearances.')
-  })
+  const footer =
+    screen.getByRole('contentinfo')
 
+  expect(footer).toHaveTextContent(
+    'Trust beyond appearances.',
+  )
+
+  expect(
+    within(footer).getByRole('button', {
+      name: 'Privacy',
+    }),
+  ).toBeInTheDocument()
+
+  expect(
+    within(footer).getByRole('button', {
+      name: 'Terms',
+    }),
+  ).toBeInTheDocument()
+
+  expect(footer).toHaveTextContent(
+    'All rights reserved.',
+  )
+})
   it('renders exactly one profile destination', () => {
     setup()
 
