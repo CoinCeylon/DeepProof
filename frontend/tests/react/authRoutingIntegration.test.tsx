@@ -74,7 +74,7 @@ const FIRST_TOKEN = 'test-token-alex'
 const SECOND_TOKEN = 'test-token-sam'
 const SECOND_DEVICE_TOKEN = 'test-token-alex-device-2'
 
-const LOGIN_HEADING = 'Demo Identity Selection'
+const LOGIN_HEADING = 'Welcome back'
 
 const fetchMock = vi.fn<typeof fetch>()
 
@@ -407,10 +407,19 @@ afterEach(() => {
 // 7. Initial authentication and application entry.
 
 describe('Real authentication and application entry', () => {
-  it('redirects unauthenticated root access to login', () => {
+  it('displays the public homepage for unauthenticated root access', () => {
     const app = setup('/')
 
-    expectSignedOut(app)
+    expect(app.getAuth().status).toBe('signed-out')
+    expect(app.getAuth().identity).toBeNull()
+    expect(app.getAuth().isAuthenticated).toBe(false)
+
+    expectLocation('/')
+    expectHeadingAbsent('Dashboard')
+
+    expect(
+      screen.getAllByRole('link', { name: /Get Started/i })[0],
+    ).toBeInTheDocument()
 
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -473,14 +482,12 @@ describe('Real authentication and application entry', () => {
       app.getAuth().status,
     ).toBe('switching')
 
-    expect(
-      screen.getByText(
-        'Establishing your session...',
-      ),
-    ).toBeInTheDocument()
-
-    expectHeadingAbsent(LOGIN_HEADING)
+    expectLocation('/login')
+    expectHeading(LOGIN_HEADING)
     expectHeadingAbsent('Dashboard')
+
+    expect(app.getAuth().isAuthenticated).toBe(false)
+    expect(app.getAuth().identity).toBeNull()
 
     await act(async () => {
       pending.resolve(sessionResponse())

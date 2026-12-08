@@ -1,7 +1,7 @@
 import { createApiClient } from './apiClient'
 
 import type {
-  AuthIdentity,
+  DemoAuthIdentity,
   DemoSessionResponse,
   SessionSelection,
   SignOutResponse,
@@ -32,7 +32,7 @@ function requireString(value: unknown): string {
   return value
 }
 
-function decodeIdentity(value: unknown): AuthIdentity {
+function decodeIdentity(value: unknown): DemoAuthIdentity {
   const data = requireRecord(value)
 
   if (data.simulated !== true) {
@@ -114,7 +114,7 @@ export async function selectDemoSession(
 export async function getDemoIdentity(
   token: string,
   signal: AbortSignal,
-): Promise<AuthIdentity> {
+): Promise<DemoAuthIdentity> {
   const client = createApiClient(() => token)
 
   return client.request(

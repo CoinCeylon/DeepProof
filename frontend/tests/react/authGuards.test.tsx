@@ -84,6 +84,14 @@ function createAuthContext(
 
     apiClient: createApiClient(() => null),
 
+    loginAccount: vi.fn(async () => {}),
+    registerAccountDevice: vi.fn(async () => {
+      throw new Error('Unexpected device registration')
+    }),
+    bindAccountDevice: vi.fn(async () => {
+      throw new Error('Unexpected device binding')
+    }),
+    invalidateSession: vi.fn(),
     selectIdentity: vi.fn(
       async () => {},
     ),
@@ -292,16 +300,22 @@ function expectProtectedContentHidden() {
 // 4. Root redirection.
 
 describe('Root authentication redirect', () => {
-  it('redirects signed-out users to login', () => {
+  it('displays the public homepage for signed-out users', () => {
     setup(createAuthContext(), ROUTES.ROOT)
 
-    expectLocation(ROUTES.LOGIN)
+    expectLocation(ROUTES.ROOT)
 
     expect(
-      screen.getByRole('heading', {
+      screen.getAllByRole('link').some(
+        link => link.getAttribute('href') === ROUTES.LOGIN,
+      ),
+    ).toBe(true)
+
+    expect(
+      screen.queryByRole('heading', {
         name: 'Login Test Page',
       }),
-    ).toBeInTheDocument()
+    ).not.toBeInTheDocument()
   })
 
   it('redirects authenticated users to dashboard', () => {

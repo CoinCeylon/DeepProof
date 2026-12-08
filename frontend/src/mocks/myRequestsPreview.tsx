@@ -1,3 +1,4 @@
+import { PreviewAuthProvider } from './PreviewAuthProvider'
 import {
   mockRequestCircles,
   mockSendersByCircle,
@@ -23,6 +24,7 @@ import '../styles/dashboard.css'
 if (import.meta.env.DEV) {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
+      <PreviewAuthProvider>
       <MemoryRouter initialEntries={['/requests']}>
         <Routes>
           <Route element={<AppLayout />}>
@@ -46,6 +48,7 @@ if (import.meta.env.DEV) {
           </Route>
         </Routes>
       </MemoryRouter>
+    </PreviewAuthProvider>
     </StrictMode>,
   )
 }

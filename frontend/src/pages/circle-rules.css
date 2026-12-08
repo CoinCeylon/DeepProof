@@ -1,0 +1,691 @@
+/*
+ * DeepProof - Verification Rules
+ *
+ * Frame 16C
+ *
+ * Preserves shared dark-theme styling.
+ * Page dimensions follow the Figma wireframe.
+ */
+
+/* 1. Background layering */
+
+.app-shell:has(.circle-rules-page) {
+  position: relative;
+  isolation: isolate;
+
+  background: transparent;
+}
+
+.app-main:has(.circle-rules-page) {
+  background: transparent;
+}
+
+.circle-rules-page .dp-background-waves {
+  position: absolute;
+  inset: 0;
+
+  z-index: -1;
+
+  pointer-events: none;
+}
+
+/* 2. Figma page dimensions */
+
+.circle-rules-page {
+  --circle-content-max: 1248px;
+  --circle-form-max: 960px;
+
+  --circle-field-height: 48px;
+  --circle-field-gap: 48px;
+  --circle-card-field-gap: 32px;
+
+  --circle-border-width: 1px;
+  --circle-tab-indicator: 2px;
+
+  position: static;
+
+  width: 100%;
+  max-width: var(--circle-content-max);
+
+  margin-inline: auto;
+
+  padding-block:
+    var(--dp-space-4)
+    var(--dp-space-4);
+
+  box-sizing: border-box;
+
+  background: transparent;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-body);
+}
+
+/* 3. Screen headings */
+
+.circle-rules-heading {
+  margin-bottom: var(--dp-space-6);
+}
+
+.circle-rules-heading h1,
+.circle-rules-heading h2 {
+  margin: 0 0 var(--dp-space-3);
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: 32px;
+  font-weight: var(--dp-weight-bold);
+
+  line-height: 1.45;
+}
+
+.circle-rules-heading p {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: 17px;
+
+  line-height: var(--dp-leading-normal);
+}
+
+/* 4. Circle management navigation */
+
+.circle-rules-navigation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: var(--dp-space-8);
+
+  margin-bottom: var(--dp-space-12);
+
+  border-bottom:
+    var(--circle-border-width)
+    solid
+    var(--dp-shell-border);
+}
+
+.circle-rules-navigation a {
+  display: inline-flex;
+  align-items: center;
+
+  min-height: var(--dp-touch-target);
+
+  padding:
+    var(--dp-space-2)
+    var(--dp-space-1);
+
+  border-bottom:
+    var(--circle-tab-indicator)
+    solid
+    transparent;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+  font-weight: var(--dp-weight-medium);
+
+  text-decoration: none;
+
+  transition:
+    color
+    var(--dp-duration-fast)
+    var(--dp-ease-standard);
+}
+
+.circle-rules-navigation a:hover {
+  color: var(--dp-accent-hover);
+}
+
+.circle-rules-navigation a[aria-current='page'] {
+  border-bottom-color: var(--dp-nav-active);
+
+  color: var(--dp-accent);
+
+  font-weight: var(--dp-weight-semibold);
+}
+
+.circle-rules-navigation a:focus-visible {
+  outline:
+    var(--dp-focus-width)
+    solid
+    var(--dp-border-focus);
+
+  outline-offset: var(--dp-focus-offset);
+}
+
+/* 5. Verification settings form */
+
+.circle-rules-content {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-8);
+
+  width: 100%;
+  max-width: var(--circle-form-max);
+
+  margin-inline: auto;
+}
+
+.circle-rules-content > .circle-rules-heading {
+  margin-bottom: 0;
+}
+
+/* 6. Policy information */
+
+.circle-rules-notice {
+  display: flex;
+  align-items: flex-start;
+
+  gap: var(--dp-space-4);
+
+  padding:
+    var(--dp-space-5)
+    var(--dp-space-6);
+
+  border:
+    var(--circle-border-width)
+    solid
+    var(--dp-eligibility-border);
+
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-eligibility-gradient);
+
+  color: var(--dp-text-secondary);
+}
+
+.circle-rules-notice > svg {
+  flex-shrink: 0;
+
+  width: var(--dp-text-xl);
+  height: var(--dp-text-xl);
+
+  color: var(--dp-dark-info-text);
+}
+
+.circle-rules-notice-content {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-2);
+
+  min-width: 0;
+}
+
+.circle-rules-notice strong {
+  color: var(--dp-dark-info-text);
+
+  font-size: var(--dp-text-base);
+  font-weight: var(--dp-weight-semibold);
+}
+
+.circle-rules-notice p {
+  margin: 0;
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 7. Read-only policy fields */
+
+.circle-rules-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  align-items: start;
+
+  row-gap: var(--dp-space-8);
+
+  column-gap: var(--circle-field-gap);
+
+  margin: 0;
+}
+
+.circle-rule-field {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-2);
+
+  min-width: 0;
+}
+
+.circle-rule-field dt {
+  color: var(--dp-text-primary);
+
+  font-size: var(--dp-text-base);
+  font-weight: var(--dp-weight-medium);
+
+  line-height: var(--dp-leading-normal);
+}
+
+.circle-rule-field dd {
+  margin: 0;
+}
+
+.circle-rule-value {
+  display: flex;
+  align-items: center;
+
+  min-height: var(--circle-field-height);
+
+  padding:
+    var(--dp-space-3)
+    var(--dp-space-4);
+
+  border:
+    var(--circle-border-width)
+    solid
+    var(--dp-card-border);
+
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-bg-surface);
+
+  color: var(--dp-text-detail);
+
+  font-size: var(--dp-text-base);
+
+  line-height: var(--dp-leading-normal);
+
+  overflow-wrap: anywhere;
+
+  box-sizing: border-box;
+}
+
+.circle-rule-helper {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+.circle-rule-field .circle-rule-helper {
+  margin-top: var(--dp-space-1);
+}
+
+/* 8. Direct authorisation and corroboration */
+
+.circle-rules-card,
+.circle-rules-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.circle-rules-card {
+  gap: var(--dp-space-4);
+
+  min-height: 196px;
+
+  padding:
+    var(--dp-space-5)
+    var(--dp-space-6);
+
+  border:
+    var(--circle-border-width)
+    solid
+    var(--dp-card-border);
+
+  border-radius: var(--dp-radius-xl);
+
+  background: var(--dp-card-gradient);
+
+  box-shadow: var(--dp-shadow-md);
+
+  box-sizing: border-box;
+}
+
+.circle-rules-card .circle-rules-grid {
+  column-gap: var(--circle-card-field-gap);
+}
+
+.circle-rules-card h3,
+.circle-rules-section h3 {
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-xl);
+  font-weight: var(--dp-weight-bold);
+
+  line-height: 1.45;
+}
+
+.circle-rules-card p,
+.circle-rules-section p {
+  margin: 0;
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+.circle-rules-section {
+  gap: var(--dp-space-3);
+}
+
+.circle-rules-section > p {
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+}
+
+.circle-rules-section > .circle-rules-grid {
+  margin-top: var(--dp-space-5);
+
+  row-gap: var(--dp-space-12);
+}
+
+/* 9. Safeguards and privacy information */
+
+.circle-rules-information {
+  display: flex;
+  align-items: flex-start;
+
+  gap: var(--dp-space-4);
+
+  padding:
+    var(--dp-space-5)
+    var(--dp-space-6);
+
+  border:
+    var(--circle-border-width)
+    solid
+    var(--dp-card-border);
+
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-panel-gradient);
+}
+
+.circle-rules-information > svg {
+  flex-shrink: 0;
+
+  width: var(--dp-text-2xl);
+  height: var(--dp-text-2xl);
+
+  color: var(--dp-accent);
+}
+
+.circle-rules-information-content {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-3);
+
+  min-width: 0;
+}
+
+.circle-rules-information h3 {
+  margin: 0;
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-lg);
+  font-weight: var(--dp-weight-semibold);
+
+  line-height: var(--dp-leading-normal);
+}
+
+.circle-rules-information p {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 10. Tablet layout */
+
+@media (max-width: 1023px) {
+  .circle-rules-page {
+    --circle-field-gap: 32px;
+
+    padding-block:
+      var(--dp-space-6)
+      var(--dp-space-8);
+  }
+
+  .circle-rules-navigation {
+    margin-bottom: var(--dp-space-10);
+  }
+}
+
+/* 11. Mobile layout */
+
+@media (max-width: 700px) {
+  .circle-rules-page {
+    padding-block:
+      var(--dp-space-4)
+      var(--dp-space-6);
+  }
+
+  .circle-rules-navigation {
+    gap: var(--dp-space-4);
+
+    margin-bottom: var(--dp-space-8);
+  }
+
+  .circle-rules-navigation a {
+    font-size: var(--dp-text-sm);
+  }
+
+  .circle-rules-grid {
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: var(--dp-space-6);
+  }
+
+  .circle-rules-section > .circle-rules-grid {
+    margin-top: var(--dp-space-3);
+
+    row-gap: var(--dp-space-6);
+  }
+
+  .circle-rules-card {
+    min-height: 0;
+
+    padding: var(--dp-space-4);
+  }
+
+  .circle-rules-content {
+    gap: var(--dp-space-6);
+  }
+
+  .circle-rules-heading h1,
+  .circle-rules-heading h2 {
+    font-size: var(--dp-text-2xl);
+  }
+
+  .circle-rules-heading p {
+    font-size: var(--dp-text-sm);
+  }
+
+  .circle-rules-notice,
+  .circle-rules-information {
+    padding: var(--dp-space-4);
+
+    gap: var(--dp-space-3);
+  }
+}
+
+
+/* BEGIN SHARED CONTINUOUS WAVE OVERRIDE */
+
+/*
+ * Preserve the approved shared background.
+ * Content, layout and controls remain unchanged.
+ */
+
+.app-shell:has(.circle-rules-page) {
+  position: relative;
+  isolation: isolate;
+  background: var(--dp-wave-background);
+}
+
+.app-main:has(.circle-rules-page) {
+  position: static;
+  background: transparent;
+}
+
+.circle-rules-page .dp-background-waves {
+  background: transparent;
+}
+
+.circle-rules-page .dp-background-waves svg {
+  max-width: none;
+}
+
+/* END SHARED CONTINUOUS WAVE OVERRIDE */
+
+/* BEGIN PERSON 5 MOBILE REFINEMENT */
+
+@media (max-width: 700px) {
+  #root .circle-rules-page {
+    min-width: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .circle-rules-page h1 {
+    font-size: 1.5rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  #root .circle-rules-page h2 {
+    font-size: 1rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  #root .circle-rules-page h3 {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  #root .circle-rules-page p {
+    overflow-wrap: anywhere;
+  }
+
+  #root .circle-rules-page .dp-button {
+    min-height: 44px;
+    font-size: 0.875rem;
+    white-space: normal;
+  }
+
+  #root .circle-rules-page .dp-form-control {
+    min-width: 0;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  #root .circle-rules-page .dp-dialog {
+    max-width: calc(100% - 32px);
+    max-height: calc(100dvh - 32px);
+
+    padding: 16px;
+
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  #root .circle-rules-page .dp-dialog-header h2 {
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+
+  #root .circle-rules-page .dp-dialog-description {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .circle-rules-page .dp-dialog-actions {
+    gap: 12px;
+  }
+
+  #root .circle-rules-page .dp-dialog-actions .dp-button {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  #root .app-main:has(.circle-rules-page) {
+    padding-inline: 16px;
+    min-width: 0;
+  }
+
+  #root .circle-rules-page {
+    padding-block: 24px 32px;
+    gap: 16px;
+  }
+
+  #root .circle-rules-page :is(
+    .circle-rules-content,
+    .circle-rules-grid
+  ) {
+    gap: 16px;
+  }
+
+  #root .circle-rules-page .circle-rules-heading h2 {
+    font-size: 1.25rem;
+    line-height: 1.3;
+  }
+
+  #root .circle-rules-page :is(
+    .circle-rules-heading p,
+    .circle-rule-value,
+    .circle-rule-field dt,
+    .circle-rules-section > p
+  ) {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  #root .circle-rules-page :is(
+    .circle-rules-card,
+    .circle-rules-notice,
+    .circle-rules-information,
+    .dp-card
+  ) {
+    min-height: 0;
+    padding: 16px;
+  }
+
+  #root .circle-rules-page :is(
+    .circle-rules-card h3,
+    .circle-rules-section h3,
+    .circle-rules-information h3
+  ) {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  #root .circle-rules-page .circle-rules-navigation {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  #root .circle-rules-page .circle-rules-navigation a {
+    font-size: 0.875rem;
+  }
+
+  #root .circle-rules-page .circle-rule-field {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* END PERSON 5 MOBILE REFINEMENT */

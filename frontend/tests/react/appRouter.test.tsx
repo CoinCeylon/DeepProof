@@ -67,6 +67,14 @@ function createAuthContext(
 
     apiClient: createApiClient(() => null),
 
+    loginAccount: vi.fn(async () => {}),
+    registerAccountDevice: vi.fn(async () => {
+      throw new Error('Unexpected device registration')
+    }),
+    bindAccountDevice: vi.fn(async () => {
+      throw new Error('Unexpected device binding')
+    }),
+    invalidateSession: vi.fn(),
     selectIdentity: vi.fn(async () => {}),
 
     refreshIdentity: vi.fn(
@@ -91,6 +99,68 @@ function authenticatedContext(
   })
 }
 
+function createDirectReviewFixture(
+  challengeId: string,
+): import('../../src/types/decision').DirectReview {
+  const requestId =
+    'req_12345678-1234-4234-8234-123456789abc'
+
+  return {
+    requestId,
+    challengeId,
+    requestHash: 'a'.repeat(64),
+    challengeState: 'issued',
+    requestStatus: 'delivered',
+    policyVersion: 1,
+    isExpectedSender: true,
+    expiresAt: new Date(Date.now() + 600000).toISOString(),
+
+    requestDetails: {
+      schemaVersion: '1.1',
+      requestId,
+      circleId: 'circle-1',
+      requesterId: 'requester-1',
+      expectedSenderId: TEST_IDENTITY.userId,
+      channel: 'text',
+      requestType: 'MONEY_TRANSFER',
+      amountMinor: 485000,
+      currency: 'LKR',
+      recipientName: 'Example recipient',
+      destinationAccount: '123456789',
+      description: 'Example locked request',
+      policyVersion: 1,
+      createdAt: new Date().toISOString(),
+    },
+  }
+}
+
+/*
+ * Isolate the decision workflow for routing tests.
+ * The actual router, guards, adapter and presentation
+ * component remain mounted.
+ */
+vi.mock('../../src/hooks/useDirectDecision', () => ({
+  useDirectDecision: vi.fn((
+    challengeId: string,
+  ): ReturnType<
+    typeof import('../../src/hooks/useDirectDecision').useDirectDecision
+  > => ({
+    status: null,
+    review: createDirectReviewFixture(challengeId),
+    loading: false,
+    error: null,
+    errorCode: null,
+    submitting: false,
+    result: null,
+    blocked: false,
+    canRespond: true,
+    submit: vi.fn(async () => {}),
+    reload: vi.fn(),
+  })),
+}))
+
+import { useDirectDecision } from '../../src/hooks/useDirectDecision'
+
 // 2. Independent route expectations.
 //
 // Literal paths are intentional. The tests should detect
@@ -103,7 +173,7 @@ const REQUEST_ID =
 const CHALLENGE_ID =
   'ch_87654321-4321-4321-8321-cba987654321'
 
-const LOGIN_HEADING = 'Demo Identity Selection'
+const LOGIN_HEADING = 'Welcome back'
 
 const PROTECTED_PAGES = [
   {
@@ -124,7 +194,7 @@ const PROTECTED_PAGES = [
   },
   {
     path: `/inbox/direct/${CHALLENGE_ID}`,
-    heading: 'Sender Review',
+    heading: 'Review Request',
   },
   {
     path: `/inbox/corroboration/${REQUEST_ID}`,
@@ -132,23 +202,23 @@ const PROTECTED_PAGES = [
   },
   {
     path: '/circle/members',
-    heading: 'Circle Members',
+    heading: 'Circle Management',
   },
   {
     path: '/circle/devices',
-    heading: 'Registered Devices',
+    heading: 'Circle Management',
   },
   {
     path: '/circle/rules',
-    heading: 'Verification Rules',
+    heading: 'Circle Management',
   },
   {
     path: '/receipts',
-    heading: 'My Receipts',
+    heading: 'Receipts',
   },
   {
     path: '/receipts/verify',
-    heading: 'Verify Receipt',
+    heading: 'Receipts',
   },
   {
     path: '/profile',
@@ -247,12 +317,13 @@ function expectHeadingAbsent(heading: string) {
 // 6. Application entry and login routing.
 
 describe('Application entry routes', () => {
-  it('redirects signed-out root access to login', () => {
+  it('renders the public homepage for signed-out users', () => {
     setup('/')
 
-    expectLocation('/login')
-
-    expectHeading(LOGIN_HEADING)
+    expectLocation('/')
+    expectHeading('Verify Requests Before You Act')
+    expectHeadingAbsent(LOGIN_HEADING)
+    expectHeadingAbsent('Dashboard')
   })
 
   it('redirects authenticated root access to dashboard', () => {
@@ -324,7 +395,7 @@ describe('Trusted circle routing', () => {
 
     expectLocation('/circle/members')
 
-    expectHeading('Circle Members')
+    expectHeading('Circle Management')
   })
 
   it('protects the circle entry route', () => {
@@ -334,7 +405,7 @@ describe('Trusted circle routing', () => {
 
     expectHeading(LOGIN_HEADING)
 
-    expectHeadingAbsent('Circle Members')
+    expectHeadingAbsent('Circle Management')
   })
 })
 
@@ -364,7 +435,11 @@ describe('Dynamic application routes', () => {
 
     expectLocation(path)
 
-    expectHeading('Sender Review')
+    expectHeading('Review Request')
+
+    expect(useDirectDecision).toHaveBeenCalledWith(
+      path.split('/').pop(),
+    )
   })
 
   it('matches a different corroboration request identifier', () => {
@@ -383,9 +458,9 @@ describe('Dynamic application routes', () => {
 
     expectLocation('/receipts/verify')
 
-    expectHeading('Verify Receipt')
+    expectHeading('Receipts')
 
-    expectHeadingAbsent('My Receipts')
+    expect(screen.getByRole('navigation', { name: 'Receipt navigation' }).querySelector('button[aria-current="page"]')?.textContent).toBe('Verify Receipt')
   })
 
   it('rejects an incomplete direct review route', () => {
@@ -395,7 +470,7 @@ describe('Dynamic application routes', () => {
 
     expectHeading('Page Not Found')
 
-    expectHeadingAbsent('Sender Review')
+    expectHeadingAbsent('Review Request')
   })
 
   it('rejects an incomplete corroboration review route', () => {
@@ -440,7 +515,7 @@ describe('Unknown application routes', () => {
     expectHeading('Page Not Found')
   })
 
-  it('returns signed-out users from the fallback to login', () => {
+  it('returns signed-out users from the fallback to the homepage', () => {
     setup('/unknown-page')
 
     fireEvent.click(
@@ -449,9 +524,10 @@ describe('Unknown application routes', () => {
       }),
     )
 
-    expectLocation('/login')
-
-    expectHeading(LOGIN_HEADING)
+    expectLocation('/')
+    expectHeading('Verify Requests Before You Act')
+    expectHeadingAbsent(LOGIN_HEADING)
+    expectHeadingAbsent('Dashboard')
   })
 
   it('returns authenticated users from the fallback to dashboard', () => {
@@ -482,13 +558,10 @@ describe('Application authentication transitions', () => {
 
     expectLocation('/login')
 
-    expect(
-      screen.getByRole('status'),
-    ).toHaveTextContent(
-      'Establishing your session...',
-    )
+    expectHeading(LOGIN_HEADING)
+    expectHeadingAbsent('Dashboard')
 
-    expectHeadingAbsent(LOGIN_HEADING)
+    expectLocation('/login')
 
     view.updateAuth(authenticatedContext({
       sessionVersion: 2,
@@ -507,11 +580,8 @@ describe('Application authentication transitions', () => {
       sessionVersion: 1,
     }))
 
-    expect(
-      screen.getByRole('status'),
-    ).toHaveTextContent(
-      'Establishing your session...',
-    )
+    expectHeading(LOGIN_HEADING)
+    expectHeadingAbsent('Dashboard')
 
     view.updateAuth(createAuthContext({
       sessionVersion: 2,
@@ -554,7 +624,7 @@ describe('Application authentication transitions', () => {
       authenticatedContext(),
     )
 
-    expectHeading('My Receipts')
+    expectHeading('Receipts')
 
     view.updateAuth(createAuthContext({
       status: 'signing-out',
@@ -563,7 +633,7 @@ describe('Application authentication transitions', () => {
 
     expectLocation('/receipts')
 
-    expectHeadingAbsent('My Receipts')
+    expect(screen.queryByRole('region', { name: 'My Receipts' })).toBeNull()
 
     expect(
       screen.getByRole('status'),
@@ -584,7 +654,7 @@ describe('Application authentication transitions', () => {
       authenticatedContext(),
     )
 
-    expectHeading('Registered Devices')
+    expectHeading('Circle Management')
 
     view.updateAuth(createAuthContext({
       sessionVersion: 2,
@@ -594,7 +664,7 @@ describe('Application authentication transitions', () => {
 
     expectHeading(LOGIN_HEADING)
 
-    expectHeadingAbsent('Registered Devices')
+    expectHeadingAbsent('Circle Management')
   })
 
   it('rejects protected access with an aborted session', () => {
@@ -613,6 +683,6 @@ describe('Application authentication transitions', () => {
 
     expectHeading(LOGIN_HEADING)
 
-    expectHeadingAbsent('Verify Receipt')
+    expectHeadingAbsent('Receipts')
   })
 })

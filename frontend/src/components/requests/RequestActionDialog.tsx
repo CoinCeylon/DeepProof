@@ -17,11 +17,13 @@ export function RequestActionDialog({
   onClose,
   onConfirm,
 }: Props) {
+  if (action === null) return null
+
   const cancelling = action === 'cancel'
 
   return (
     <Dialog
-      open={action !== null}
+      open={true}
       title={
         cancelling
           ? 'Cancel this request?'

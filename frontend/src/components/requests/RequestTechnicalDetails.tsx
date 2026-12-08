@@ -12,6 +12,7 @@ interface RequestTechnicalDetailsProps {
   details: RequestDetailsResponse
   status: WaitingStatusResponse
   evidence?: VerificationEvidence
+  initiallyExpanded?: boolean
   section?: 'all' | 'checks' | 'technical'
 }
 
@@ -19,6 +20,7 @@ export function RequestTechnicalDetails({
   details,
   status,
   evidence,
+  initiallyExpanded = false,
   section = 'all',
 }: RequestTechnicalDetailsProps) {
   const cancelled = status.requestStatus === 'cancelled'
@@ -60,7 +62,7 @@ export function RequestTechnicalDetails({
       )}
 
       {section !== 'checks' && (
-      <details className="dp-request-detail-panel dp-technical-details">
+      <details className="dp-request-detail-panel dp-technical-details" open={initiallyExpanded}>
         <summary>
           <span>Technical Details</span>
           <ChevronDown size={18} aria-hidden="true" />
@@ -72,6 +74,13 @@ export function RequestTechnicalDetails({
           </p>
         )}
 
+        {status.isFinal &&
+          status.outcome === 'CORROBORATED_NOT_AUTHORISED' && (
+          <p className="dp-verification-note">
+            No direct sender signature was accepted.
+            Corroboration does not constitute direct authorisation.
+          </p>
+        )}
         <div className="dp-technical-groups">
           <div className="dp-technical-group">
             <h3>Request &amp; Device Verification</h3>
@@ -147,23 +156,17 @@ export function RequestTechnicalDetails({
           {
             key: 'receipt',
             label: 'Receipt Availability',
-            value: evidence?.receiptAvailability ?? (cancelled
-              ? 'No verification receipt issued'
-              : unavailable),
+            value: cancelled ? 'No verification receipt issued' : (evidence?.receiptAvailability ?? unavailable),
           },
           {
             key: 'cardano',
             label: 'Cardano Registration',
-            value: evidence?.cardanoRegistration ?? (cancelled
-              ? 'Not applicable'
-              : unavailable),
+            value: cancelled ? 'Not applicable' : (evidence?.cardanoRegistration ?? unavailable),
           },
           {
             key: 'network',
             label: 'Network',
-            value: evidence?.network ?? (cancelled
-              ? 'Not applicable'
-              : unavailable),
+            value: cancelled ? 'Not applicable' : (evidence?.network ?? unavailable),
           },
             ]} />
           </div>

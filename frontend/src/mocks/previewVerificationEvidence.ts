@@ -11,7 +11,7 @@ const acceptedEvidence: VerificationEvidence = {
   currentDeviceTrust: 'Trusted',
   midnightDirect: 'Not required',
   midnightCorroboration: 'Verified',
-  proofMode: 'Genuine Midnight (simulated)',
+  proofMode: 'Simulated - genuine verification pending integration',
   receiptAvailability: 'Available',
   cardanoRegistration: 'Pending',
   network: 'Preprod testnet',
@@ -24,6 +24,7 @@ export const previewEvidence: Record<
   authorised: {
     ...acceptedEvidence,
     directResponse: 'Authorised by Alex (Demo) at 10:07',
+    cardanoRegistration: 'Confirmed',
   },
 
   rejected: {
@@ -35,12 +36,16 @@ export const previewEvidence: Record<
 
   corroborated: {
     ...acceptedEvidence,
+    cardanoRegistration: 'Confirmed',
     directResponse: 'No direct response accepted before expiry',
     digitalSignature: 'Corroboration signatures valid',
   },
 
   unverified: {
     ...acceptedEvidence,
+    receiptAvailability: 'Unavailable in this demo',
+    cardanoRegistration: 'Not applicable',
+    network: 'Not applicable',
     directResponse: 'No direct response accepted before expiry',
     digitalSignature: 'Corroboration signatures valid',
     midnightCorroboration: 'Accepted proofs retained',
@@ -48,6 +53,9 @@ export const previewEvidence: Record<
 
   insufficient: {
     ...acceptedEvidence,
+    receiptAvailability: 'Unavailable in this demo',
+    cardanoRegistration: 'Not applicable',
+    network: 'Not applicable',
     directResponse: 'No direct response accepted before expiry',
     digitalSignature: 'Accepted corroboration signature valid',
     midnightCorroboration: 'Accepted proof retained',

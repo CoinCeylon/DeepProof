@@ -142,11 +142,23 @@ const scenarioStatuses: Record<
 export function getPreviewScenario(
   scenario: PreviewScenario,
 ) {
-  const waitingStatus = scenarioStatuses[scenario]
+  const receiptRequestIds: Partial<Record<PreviewScenario, string>> = {
+    authorised: 'DP-1041',
+    rejected: 'DP-1040',
+    corroborated: 'DP-1038',
+  }
+
+  const waitingStatus: WaitingStatusResponse = {
+    ...scenarioStatuses[scenario],
+    requestId:
+      receiptRequestIds[scenario] ??
+      scenarioStatuses[scenario].requestId,
+  }
 
   const details: RequestDetailsResponse = {
     request: {
       ...mockRequestDetails.request,
+      requestId: waitingStatus.requestId,
       status: waitingStatus.requestStatus,
     },
     challenge: {

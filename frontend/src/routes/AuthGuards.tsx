@@ -16,6 +16,7 @@ import { Navigate, Outlet } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 
 import { ROUTES } from './paths'
+import { HomePage } from '../pages/HomePage'
 
 // 1. Authentication transition component
 
@@ -159,6 +160,10 @@ export function RootRedirect() {
     !sessionSignal.aborted
       ? ROUTES.DASHBOARD
       : ROUTES.LOGIN
+
+  if (destination === ROUTES.LOGIN) {
+    return <HomePage />
+  }
 
   return (
     <Navigate

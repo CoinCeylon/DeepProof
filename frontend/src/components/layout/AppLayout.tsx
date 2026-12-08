@@ -4,26 +4,56 @@ import { Outlet, useLocation } from 'react-router'
 
 import { AppHeader } from './AppHeader'
 import { AppFooter } from './AppFooter'
+
+import { GlobalDemoControls } from '../foundation/GlobalDemoControls'
 import { DashboardBackgroundWaves } from './DashboardBackgroundWaves'
 
 import '../../styles/layout.css'
 import '../../styles/dashboard.css'
 
+export interface FoundationOutletContext {
+  clockRevision: number
+  notifyIdentitiesChanged: () => void
+}
+
 export function AppLayout() {
   const location = useLocation()
 
-  const pathname = location.pathname.replace(/\/+$/, '')
+  const pathname =
+    location.pathname.replace(/\/+$/, '')
 
   const useDarkTheme =
     pathname === '/dashboard' ||
+    pathname === '/profile' ||
+    /^\/inbox\/corroboration\/[^/]+$/.test(pathname) ||
+    pathname === '/inbox' ||
+    pathname === '/receipts' ||
+    pathname === '/receipts/verify' ||
     pathname === '/requests' ||
-    /^\/requests\/[^/]+$/.test(pathname)
+    /^\/requests\/[^/]+$/.test(pathname) ||
+    pathname === '/circle' ||
+    pathname.startsWith('/circle/') ||
+    /^\/inbox\/direct\/[^/]+$/.test(pathname)
 
   const [previousLocationKey, setPreviousLocationKey] =
     useState(location.key)
 
   const [navigationOpen, setNavigationOpen] =
     useState(false)
+
+  const [identityRevision, setIdentityRevision] =
+    useState(0)
+
+  const [clockRevision, setClockRevision] =
+    useState(0)
+
+  function notifyIdentitiesChanged() {
+    setIdentityRevision(previous => previous + 1)
+  }
+
+  function notifyClockChanged() {
+    setClockRevision(previous => previous + 1)
+  }
 
   const menuToggleRef =
     useRef<HTMLButtonElement>(null)
@@ -57,6 +87,7 @@ export function AppLayout() {
 
   return (
     <div
+      data-layout="protected"
       className={
         useDarkTheme
           ? 'app-shell dp-dashboard-theme'
@@ -85,13 +116,24 @@ export function AppLayout() {
         menuToggleRef={menuToggleRef}
       />
 
+      <GlobalDemoControls
+        identityRevision={identityRevision}
+        onClockChanged={notifyClockChanged}
+        onClockUncertain={notifyClockChanged}
+      />
+
       <main
         id="app-main-content"
         className="app-main"
         tabIndex={-1}
         ref={mainContentRef}
       >
-        <Outlet />
+        <Outlet
+          context={{
+            clockRevision,
+            notifyIdentitiesChanged,
+          }}
+        />
       </main>
 
       <AppFooter />

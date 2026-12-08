@@ -74,6 +74,14 @@ function createSession(version = 1) {
     apiClient: createApiClient(
       () => 'test-only-token',
     ),
+    loginAccount: vi.fn(async () => {}),
+    registerAccountDevice: vi.fn(async () => {
+      throw new Error('Unexpected device registration')
+    }),
+    bindAccountDevice: vi.fn(async () => {
+      throw new Error('Unexpected device binding')
+    }),
+    invalidateSession: vi.fn(),
     selectIdentity: vi.fn(async () => {}),
     refreshIdentity: vi.fn(async () => identity),
     signOut: vi.fn(async () => {}),

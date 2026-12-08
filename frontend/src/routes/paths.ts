@@ -11,7 +11,13 @@
 
 export const ROUTES = {
   ROOT: '/',
+  HOW_IT_WORKS: '/how-it-works',
   LOGIN: '/login',
+  SIGNUP: '/signup',
+
+  ONBOARDING_REGISTER_DEVICE: '/onboarding/register-device',
+  ONBOARDING_CIRCLE: '/onboarding/circle',
+  ONBOARDING_STATUS: '/onboarding/status',
 
   DASHBOARD: '/dashboard',
 

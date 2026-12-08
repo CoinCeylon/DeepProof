@@ -1,4 +1,35 @@
+import { AccountCircleManagementRoute } from './AccountCircleManagementRoute'
+import { FoundationLoginPage } from '../pages/FoundationPages'
+
+import { AccountAuthGuard } from './AccountAuthGuard'
+import { AccountOnboardingGuard } from './AccountOnboardingGuard'
+import { AccountVerificationGuard } from './AccountVerificationGuard'
+
+import {
+  AccountLoginRoute,
+  AccountSignUpRoute,
+} from './AccountAuthRoutes'
+
+import {
+  AccountDeviceRegistrationRoute,
+} from './AccountDeviceRegistrationRoute'
+
+import {
+  AccountCircleOnboardingRoute,
+} from './AccountCircleOnboardingRoute'
+
+import {
+  AccountOnboardingStatusRoute,
+} from './AccountOnboardingStatusRoute'
+
 import { RequestDetailsPage } from '../pages/RequestDetailsPage'
+import { DirectReviewPage } from '../pages/DirectReviewPage'
+import { ConsolidatedReceiptsPage } from '../pages/ConsolidatedReceiptsPage'
+import { ConsolidatedInboxPage } from '../pages/ConsolidatedInboxPage'
+import { ConsolidatedProfilePage } from '../pages/ConsolidatedProfilePage'
+import { TechnicalOverviewPage } from '../pages/TechnicalOverviewPage'
+import { CircleRulesPage } from '../pages/CircleRulesPage'
+import { ConsolidatedCorroborationReviewPage } from '../pages/ConsolidatedCorroborationReviewPage'
 
 /**
  * DeepProof - Application Routing
@@ -37,16 +68,6 @@ import {
 } from '../pages/MyRequestsPage'
 
 import {
-  LoginPage,
-  InboxPage,
-  DirectReviewPage,
-  CorroborationReviewPage,
-  CircleMembersPage,
-  CircleDevicesPage,
-  CircleRulesPage,
-  MyReceiptsPage,
-  VerifyReceiptPage,
-  ProfilePage,
   NotFoundPage,
 } from '../pages/PlaceholderPages'
 
@@ -63,19 +84,56 @@ export function AppRouter() {
         element={<RootRedirect />}
       />
 
+      <Route
+        path={ROUTES.HOW_IT_WORKS}
+        element={<TechnicalOverviewPage />}
+      />
+
       {/* 3. Public-only authentication routes */}
 
-      <Route element={<PublicOnlyRoute />}>
+      <Route element={<AccountAuthGuard />}>
         <Route
           path={ROUTES.LOGIN}
-          element={<LoginPage />}
+          element={<AccountLoginRoute />}
+        />
+
+        <Route
+          path={ROUTES.SIGNUP}
+          element={<AccountSignUpRoute />}
+        />
+      </Route>
+
+      {import.meta.env.DEV && (
+        <Route element={<PublicOnlyRoute />}>
+          <Route
+            path="/demo/login"
+            element={<FoundationLoginPage />}
+          />
+        </Route>
+      )}
+
+      <Route element={<AccountOnboardingGuard />}>
+        <Route
+          path={ROUTES.ONBOARDING_REGISTER_DEVICE}
+          element={<AccountDeviceRegistrationRoute />}
+        />
+
+        <Route
+          path={ROUTES.ONBOARDING_CIRCLE}
+          element={<AccountCircleOnboardingRoute />}
+        />
+
+        <Route
+          path={ROUTES.ONBOARDING_STATUS}
+          element={<AccountOnboardingStatusRoute />}
         />
       </Route>
 
       {/* 4. Protected application routes */}
 
       <Route element={<ProtectedRoute />}>
-        <Route element={<AppLayout />}>
+        <Route element={<AccountVerificationGuard />}>
+          <Route element={<AppLayout />}>
 
           {/* 4.1 Dashboard */}
 
@@ -100,7 +158,7 @@ export function AppRouter() {
 
           <Route
             path={ROUTES.INBOX}
-            element={<InboxPage />}
+            element={<ConsolidatedInboxPage />}
           />
 
           <Route
@@ -110,7 +168,7 @@ export function AppRouter() {
 
           <Route
             path={ROUTES.CORROBORATION_REVIEW}
-            element={<CorroborationReviewPage />}
+            element={<ConsolidatedCorroborationReviewPage />}
           />
 
           {/* 4.4 Trusted circle management */}
@@ -127,12 +185,12 @@ export function AppRouter() {
 
           <Route
             path={ROUTES.CIRCLE_MEMBERS}
-            element={<CircleMembersPage />}
+            element={<AccountCircleManagementRoute tab="members" />}
           />
 
           <Route
             path={ROUTES.CIRCLE_DEVICES}
-            element={<CircleDevicesPage />}
+            element={<AccountCircleManagementRoute tab="devices" />}
           />
 
           <Route
@@ -144,21 +202,22 @@ export function AppRouter() {
 
           <Route
             path={ROUTES.RECEIPTS}
-            element={<MyReceiptsPage />}
+            element={<ConsolidatedReceiptsPage />}
           />
 
           <Route
             path={ROUTES.VERIFY_RECEIPT}
-            element={<VerifyReceiptPage />}
+            element={<ConsolidatedReceiptsPage />}
           />
 
           {/* 4.6 Profile and settings */}
 
           <Route
             path={ROUTES.PROFILE}
-            element={<ProfilePage />}
+            element={<ConsolidatedProfilePage />}
           />
 
+          </Route>
         </Route>
       </Route>
 

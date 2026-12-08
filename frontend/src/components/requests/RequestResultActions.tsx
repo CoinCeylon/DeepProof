@@ -9,12 +9,18 @@ interface Props {
   status: WaitingStatusResponse
   evidence?: VerificationEvidence
   onPreviewReceipt: () => void
+  receiptAccess?: {
+    requestId: string
+    availability: string
+    onViewReceipt: () => void
+  }
 }
 
 export function RequestResultActions({
   status,
   evidence,
   onPreviewReceipt,
+  receiptAccess,
 }: Props) {
   const result = getResultPresentation(status)
 
@@ -45,9 +51,21 @@ export function RequestResultActions({
     )
   }
 
-  const receiptAvailable =
-    import.meta.env.DEV &&
-    evidence?.receiptAvailability === 'Available'
+  const receiptAvailable = receiptAccess
+    ? receiptAccess.requestId === status.requestId &&
+      receiptAccess.availability === 'available'
+    : import.meta.env.DEV &&
+      evidence?.receiptAvailability === 'Available'
+
+  const handleReceipt = () => {
+    if (!receiptAvailable) return
+
+    if (receiptAccess) {
+      receiptAccess.onViewReceipt()
+    } else {
+      onPreviewReceipt()
+    }
+  }
 
   return (
     <section className="dp-final-actions">
@@ -60,7 +78,7 @@ export function RequestResultActions({
 
         <p>
           {receiptAvailable
-            ? 'Simulated receipt available for preview.'
+            ? (receiptAccess ? 'Receipt available.' : 'Simulated receipt available for preview.')
             : 'Receipt availability has not yet been reported.'}
         </p>
       </div>
@@ -69,7 +87,7 @@ export function RequestResultActions({
         type="button"
         className="dp-final-action-button"
         disabled={!receiptAvailable}
-        onClick={onPreviewReceipt}
+        onClick={handleReceipt}
       >
         <FileCheck2 size={16} />
 

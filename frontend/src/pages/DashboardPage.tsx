@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { RequestCreationWorkflow } from '../components/requests/RequestCreationWorkflow'
+import type { RequestCreationOptions } from '../components/requests/RequestCreationWorkflow'
+
 import { DashboardRecentActivity } from '../components/requests/DashboardRecentActivity'
 
 import {
@@ -49,8 +53,13 @@ export function DashboardPage() {
 export function DashboardContent({
   state,
   refresh,
-}: ReturnType<typeof useMyRequests>) {
+  creationOptions,
+}: ReturnType<typeof useMyRequests> & {
+  creationOptions?: RequestCreationOptions
+}) {
   const navigate = useNavigate()
+  const [creationOpen, setCreationOpen] = useState(false)
+  const [previewComplete, setPreviewComplete] = useState(false)
 
   const requests =
     state.status === 'success'
@@ -68,11 +77,48 @@ export function DashboardContent({
       : []
 
   function openRequestCreation() {
-    navigate('/requests?create=true')
+    setPreviewComplete(false); setCreationOpen(true)
   }
 
   return (
     <div className="dp-feature-page dp-dashboard-page">
+
+      {creationOpen && import.meta.env.DEV && creationOptions && (
+        <RequestCreationWorkflow
+          options={creationOptions}
+          onClose={() => setCreationOpen(false)}
+          onPreviewComplete={() => {
+            setCreationOpen(false)
+            setPreviewComplete(true)
+          }}
+        />
+      )}
+
+      {creationOpen && (!import.meta.env.DEV || !creationOptions) && (
+        <Card>
+          <p>Request creation is currently unavailable.</p>
+          <Button
+            variant="secondary"
+            onClick={() => setCreationOpen(false)}
+          >
+            Close
+          </Button>
+        </Card>
+      )}
+
+      {previewComplete && import.meta.env.DEV && (
+        <Card>
+          <p role="status">
+            Preview submission completed. No real request was created.
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => setPreviewComplete(false)}
+          >
+            Dismiss
+          </Button>
+        </Card>
+      )}
 
       {/* 1. Page header */}
 

@@ -19,6 +19,8 @@ export function RequestSubmissionConfirmation({
   onConfirm,
   previewOnly,
 }: Props) {
+  if (input === null) return null
+
   return (
     <Dialog
       open={input !== null}

@@ -1,0 +1,137 @@
+.dp-global-demo {
+  width: 100%;
+  max-width: var(--dp-content-max, 1440px);
+  min-width: 0;
+  margin-inline: auto;
+  padding: 8px var(--dp-page-padding, 16px);
+  box-sizing: border-box;
+}
+
+.dp-global-demo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-md, 8px);
+  background: var(--dp-bg-surface);
+  color: var(--dp-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dp-global-demo-toggle:focus-visible {
+  outline: 2px solid var(--dp-indigo, #6366f1);
+  outline-offset: 3px;
+}
+
+.dp-global-demo-label {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--dp-text-secondary);
+}
+
+.dp-global-demo [hidden] {
+  display: none;
+}
+
+.dp-global-demo > div:not([hidden]) {
+  padding-top: 10px;
+}
+
+@media (max-width: 359px) {
+  .dp-global-demo {
+    padding-inline: 10px;
+  }
+
+  .dp-global-demo-toggle {
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}
+
+
+/* Global simulated application clock */
+
+.dp-global-clock {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-md, 8px);
+  background: var(--dp-bg-surface);
+  color: var(--dp-text-primary);
+}
+
+.dp-global-clock-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dp-global-clock-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.dp-global-clock time {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dp-global-clock-note {
+  margin: 0;
+  color: var(--dp-text-secondary);
+  font-size: 13px;
+}
+
+.dp-global-clock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dp-global-clock-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-md, 8px);
+  background: var(--dp-bg-surface);
+  color: var(--dp-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dp-global-clock-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dp-global-clock-button:focus-visible {
+  outline: 2px solid var(--dp-indigo, #6366f1);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .dp-global-clock-actions > button {
+    flex: 1 1 auto;
+  }
+
+  .dp-global-clock {
+    padding: 12px;
+  }
+}
