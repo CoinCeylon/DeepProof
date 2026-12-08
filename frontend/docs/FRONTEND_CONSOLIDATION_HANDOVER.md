@@ -1,11 +1,11 @@
-﻿# DeepProof - Frontend Consolidation Handover
+# DeepProof - Frontend Consolidation Handover
 
 ## 1. Ownership and Scope
 
 Consolidated by Person 2.
 Includes frontend contributions from Persons 1, 2, 3, 4 and 5.
 
-Branch: feature/person2-frontend-consolidation
+Branch: integration/final-frontend
 
 This handover covers frontend consolidation only.
 No backend source, API contracts, database schemas or
