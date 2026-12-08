@@ -1,0 +1,673 @@
+﻿.account-circle-management {
+  display: grid;
+  gap: var(--dp-space-4);
+  width: 100%;
+  min-width: 0;
+
+  color: var(--dp-text-primary);
+  font-family: var(--dp-font-body);
+}
+
+.account-circle-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--dp-space-4);
+  min-width: 0;
+}
+
+.account-circle-header > div {
+  min-width: 0;
+}
+
+.account-circle-management h1,
+.account-circle-management h2,
+.account-circle-management h3,
+.account-circle-management p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-circle-management h1,
+.account-circle-management h2,
+.account-circle-management h3 {
+  font-family: var(--dp-font-heading);
+  color: var(--dp-text-primary);
+}
+
+.account-circle-management p,
+.account-circle-management small {
+  color: var(--dp-text-secondary);
+  line-height: 1.5;
+}
+
+.account-circle-eyebrow {
+  display: block;
+  margin-bottom: var(--dp-space-1);
+  color: var(--dp-accent, #0D9488);
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-bold);
+  letter-spacing: 0.1em;
+}
+
+.account-circle-main {
+  display: grid;
+  gap: var(--dp-space-5);
+  min-width: 0;
+}
+
+.account-circle-stats {
+  display: flex;
+  gap: var(--dp-space-5);
+  flex-wrap: wrap;
+}
+
+.account-circle-stats > div {
+  display: grid;
+  gap: var(--dp-space-1);
+}
+
+.account-circle-stats strong {
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-2xl);
+}
+
+.account-circle-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dp-space-2);
+  padding-bottom: var(--dp-space-3);
+  border-bottom: 1px solid var(--dp-border);
+}
+
+.account-circle-tabs button[aria-pressed="true"] {
+  color: var(--dp-text-link);
+  background: var(--dp-bg-selected);
+  border-color: var(--dp-border-strong);
+}
+
+.account-circle-section,
+.account-member-list {
+  display: grid;
+  gap: var(--dp-space-3);
+  min-width: 0;
+}
+
+.account-member-row {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
+  min-width: 0;
+
+  background: var(--dp-bg-surface);
+  border: 1px solid var(--dp-border);
+}
+
+.account-member-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+
+  color: var(--dp-text-link);
+  background: var(--dp-bg-selected);
+
+  border-radius: var(--dp-radius-md);
+  font-weight: var(--dp-weight-bold);
+}
+
+.account-member-details {
+  flex: 1;
+  display: grid;
+  gap: var(--dp-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-current-label {
+  display: inline-block;
+  margin-inline-start: var(--dp-space-2);
+  padding: 2px 6px;
+
+  color: var(--dp-text-secondary);
+  background: var(--dp-bg-subtle);
+  border-radius: var(--dp-radius-sm);
+
+  font-size: var(--dp-text-xs);
+}
+
+.account-circle-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+
+  padding: 5px 9px;
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-md);
+
+  color: var(--dp-text-secondary);
+  background: var(--dp-bg-subtle);
+
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.account-circle-status--positive {
+  color: #6EE7B7;
+  background: rgb(13 148 136 / 15%);
+  border-color: rgb(13 148 136 / 40%);
+}
+
+.account-circle-status--warning {
+  color: #FCD34D;
+  background: rgb(245 158 11 / 12%);
+  border-color: rgb(245 158 11 / 35%);
+}
+
+.account-circle-status--negative {
+  color: var(--dp-danger-border);
+  background: color-mix(
+    in srgb,
+    var(--dp-danger) 15%,
+    var(--dp-bg-surface)
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--dp-danger) 40%,
+    var(--dp-border)
+  );
+}
+
+.account-device-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dp-space-3);
+}
+
+.account-device-card,
+.account-approval-card {
+  display: grid;
+  gap: var(--dp-space-3);
+  min-width: 0;
+
+  background: var(--dp-bg-surface);
+  border: 1px solid var(--dp-border);
+}
+
+.account-device-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--dp-space-3);
+  min-width: 0;
+}
+
+.account-device-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-device-facts {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--dp-space-2);
+
+  margin: 0;
+  padding-top: var(--dp-space-3);
+
+  border-top: 1px solid var(--dp-border);
+
+  font-size: var(--dp-text-sm);
+}
+
+.account-device-facts dt {
+  color: var(--dp-text-secondary);
+}
+
+.account-device-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--dp-text-primary);
+}
+
+.account-circle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dp-space-2);
+}
+
+.account-circle-notice,
+.account-circle-error {
+  display: grid;
+  gap: var(--dp-space-3);
+  padding: var(--dp-space-4);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-md);
+}
+
+.account-circle-notice {
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-subtle);
+}
+
+.account-circle-error {
+  color: var(--dp-danger-border);
+  background: color-mix(
+    in srgb,
+    var(--dp-danger) 15%,
+    var(--dp-bg-surface)
+  );
+}
+
+.account-circle-error p {
+  color: inherit;
+}
+
+.account-report-result {
+  display: grid;
+  gap: var(--dp-space-3);
+  justify-items: center;
+  text-align: center;
+}
+
+.account-report-result > svg {
+  color: #6EE7B7;
+}
+
+@media (max-width: 768px) {
+  .account-device-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-circle-stats {
+    width: 100%;
+  }
+
+  .account-circle-tabs > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .account-member-row {
+    flex-wrap: wrap;
+  }
+
+  .account-member-details {
+    flex-basis: calc(100% - 60px);
+  }
+
+  .account-circle-header > button,
+  .account-circle-actions > button {
+    width: 100%;
+  }
+
+  .account-device-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-device-facts dd {
+    margin-bottom: var(--dp-space-2);
+  }
+}
+
+
+/* Circle consolidation - table spacing correction */
+
+.account-circle-management {
+    width: 100%;
+    max-width: 1248px;
+    margin-inline: auto;
+    gap: 24px;
+}
+
+.account-circle-management .account-circle-main {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    gap: 24px;
+}
+
+.account-circle-management .account-circle-eyebrow,
+.account-circle-management .account-circle-stats {
+    display: none;
+}
+
+.account-circle-management .account-circle-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding-bottom: 0;
+    border-bottom: 1px solid #303c59;
+}
+
+.account-circle-management .account-circle-tabs button {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    padding: 12px 8px;
+    color: #c0cadc;
+    box-shadow: none;
+}
+
+.account-circle-management .account-circle-tabs button[aria-pressed="true"] {
+    background: transparent;
+    color: #b29aff;
+    border-bottom-color: #8b5cf6;
+}
+
+.account-circle-management .account-circle-section {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.account-circle-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #303c59;
+    border-radius: 12px;
+    background: linear-gradient(
+        120deg, #191b36, #111e32
+    );
+}
+
+.account-circle-table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+    table-layout: auto;
+    text-align: left;
+    font-size: 14px;
+}
+
+.account-circle-table th,
+.account-circle-table td {
+    padding: 18px 22px;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid #303c59;
+}
+
+.account-circle-table th {
+    background: #1c2842;
+    color: #c0cadc;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.account-circle-table td {
+    color: #f8fafc;
+}
+
+.account-circle-table tr:last-child td {
+    border-bottom: none;
+}
+
+.account-circle-table td small {
+    display: block;
+    margin-top: 6px;
+    color: #a0aec5;
+    line-height: 1.5;
+}
+
+.account-circle-table td strong {
+    line-height: 1.5;
+}
+
+.account-circle-table .account-current-label {
+    margin-left: 8px;
+}
+
+.account-circle-table .account-circle-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.account-circle-trust {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.account-circle-trust small {
+    flex-basis: 100%;
+}
+
+.account-circle-invitations {
+    display: grid;
+    gap: 16px;
+    margin-top: 12px;
+}
+
+.account-circle-invitation-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 24px;
+    background: linear-gradient(
+        120deg, #191b36, #111e32
+    );
+    border: 1px solid #303c59;
+    border-radius: 12px;
+}
+
+.account-circle-invitation-panel p {
+    margin: 8px 0 0;
+    color: #c0cadc;
+}
+
+.account-circle-device-footer {
+    padding: 18px;
+    border: 1px solid #303c59;
+    border-radius: 10px;
+    line-height: 1.7;
+    background: #121c32;
+}
+
+@media (max-width: 768px) {
+    .account-circle-management .account-circle-tabs {
+        gap: 8px;
+    }
+
+    .account-circle-table th,
+    .account-circle-table td {
+        padding: 14px 16px;
+    }
+
+    .account-circle-invitation-panel {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}
+
+
+/* FINAL CIRCLE CONSOLIDATION */
+
+.account-circle-management .dp-dialog:not([open]) {
+    display: none !important;
+}
+
+.account-circle-management {
+    width: 100% !important;
+    max-width: 1248px !important;
+    gap: 24px !important;
+    color: #f8fafc;
+}
+
+.account-circle-management .account-circle-main {
+    display: grid !important;
+    gap: 24px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.account-circle-management .account-circle-eyebrow,
+.account-circle-management .account-circle-stats {
+    display: none !important;
+}
+
+.account-circle-management .account-circle-tabs {
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 24px !important;
+    border-bottom: 1px solid #303c59 !important;
+    padding-bottom: 0 !important;
+}
+
+.account-circle-management .account-circle-tabs button {
+    padding: 14px 10px !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    border-bottom: 2px solid transparent !important;
+    box-shadow: none !important;
+    color: #c0cadc !important;
+}
+
+.account-circle-management .account-circle-tabs button[aria-pressed="true"] {
+    color: #b29aff !important;
+    border-bottom-color: #8b5cf6 !important;
+}
+
+.account-circle-management .account-circle-section {
+    display: grid !important;
+    gap: 20px !important;
+    min-width: 0;
+}
+
+.account-circle-management .account-circle-table-wrap {
+    width: 100% !important;
+    overflow-x: auto !important;
+    border: 1px solid #303c59 !important;
+    border-radius: 12px !important;
+    background: linear-gradient(
+        120deg, #191b36, #111e32
+    ) !important;
+}
+
+.account-circle-management .account-circle-table {
+    width: 100% !important;
+    min-width: 780px;
+    border-collapse: collapse !important;
+    table-layout: auto;
+}
+
+.account-circle-management .account-circle-table th,
+.account-circle-management .account-circle-table td {
+    padding: 20px 24px !important;
+    text-align: left !important;
+    vertical-align: middle !important;
+    border-bottom: 1px solid #303c59 !important;
+    line-height: 1.6 !important;
+}
+
+.account-circle-management .account-circle-table th {
+    background: #1c2842 !important;
+    color: #c0cadc !important;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.account-circle-management .account-circle-table td {
+    color: #f8fafc !important;
+    font-size: 14px;
+}
+
+.account-circle-management .account-circle-table tr:last-child td {
+    border-bottom: 0 !important;
+}
+
+.account-circle-management .account-circle-table td:first-child {
+    min-width: 180px;
+}
+
+.account-circle-management .account-circle-table td:last-child {
+    min-width: 200px;
+}
+
+.account-circle-management .account-circle-table small {
+    display: block !important;
+    margin-top: 6px !important;
+    color: #a0aec5 !important;
+}
+
+.account-circle-management .account-circle-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center;
+    gap: 12px !important;
+}
+
+.account-circle-management .account-circle-actions button {
+    margin: 0 !important;
+    min-height: 40px;
+    white-space: nowrap;
+}
+
+.account-circle-management .account-circle-trust {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px !important;
+}
+
+.account-circle-management .account-circle-trust small {
+    flex-basis: 100%;
+}
+
+.account-circle-management .account-circle-invitations {
+    display: grid !important;
+    gap: 16px !important;
+    margin-top: 12px;
+}
+
+.account-circle-management .account-circle-invitation-panel {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px !important;
+    padding: 24px !important;
+    border: 1px solid #303c59 !important;
+    border-radius: 12px !important;
+    background: linear-gradient(
+        120deg, #191b36, #111e32
+    ) !important;
+}
+
+.account-circle-management .account-circle-device-footer {
+    padding: 20px !important;
+    border: 1px solid #303c59;
+    border-radius: 12px;
+    background: #121c32;
+    line-height: 1.7;
+}
+
+@media (max-width: 768px) {
+    .account-circle-management .account-circle-table th,
+    .account-circle-management .account-circle-table td {
+        padding: 14px 16px !important;
+    }
+
+    .account-circle-management .account-circle-tabs {
+        gap: 8px !important;
+    }
+}

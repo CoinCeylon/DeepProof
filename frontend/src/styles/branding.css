@@ -1,0 +1,42 @@
+/*
+ * DeepProof - Shared Branding
+ */
+
+.brand-logo {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.brand-logo--horizontal {
+  width: var(--dp-logo-horizontal);
+}
+
+.brand-logo--stacked {
+  width: var(--dp-logo-stacked);
+}
+
+.brand-logo--symbol {
+  width: var(--dp-logo-symbol);
+}
+
+.brand-logo--icon {
+  width: var(--dp-logo-icon);
+}
+
+.app-brand .brand-logo {
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  .brand-logo--horizontal {
+    width: var(--dp-logo-horizontal-mobile);
+  }
+
+  .brand-logo--stacked {
+    width: var(--dp-logo-stacked-mobile);
+  }
+}

@@ -1,0 +1,647 @@
+/*
+ * DeepProof - Account and Onboarding Pages
+ * Person 1
+ *
+ * Uses the existing shared DeepProof design system.
+ */
+
+.account-onboarding-page {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--dp-space-8);
+  font-family: var(--dp-font-body);
+  color: var(--dp-text-primary);
+}
+
+.account-onboarding-card {
+  display: grid;
+  gap: var(--dp-space-5);
+  width: 100%;
+  max-width: 480px;
+  min-width: 0;
+
+  padding: var(--dp-space-8);
+
+  color: var(--dp-text-primary);
+  background: var(--dp-dashboard-surface);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-xl);
+}
+
+.account-onboarding-brand {
+  display: grid;
+  justify-items: center;
+  gap: var(--dp-space-3);
+  margin-bottom: var(--dp-space-2);
+}
+
+.account-onboarding-brand .brand-logo {
+  max-width: 220px;
+}
+
+.account-onboarding-tagline {
+  color: var(--dp-text-muted);
+  font-size: var(--dp-text-sm);
+  text-align: center;
+}
+
+.account-onboarding-card h1 {
+  margin: 0;
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-2xl);
+  font-weight: var(--dp-weight-bold);
+
+  color: var(--dp-text-primary);
+  text-align: center;
+}
+
+.account-onboarding-card > p {
+  margin: 0;
+  color: var(--dp-text-secondary);
+  text-align: center;
+}
+
+.account-onboarding-form {
+  display: grid;
+  gap: var(--dp-space-3);
+  min-width: 0;
+}
+
+.account-onboarding-form label {
+  color: var(--dp-text-primary);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+}
+
+.account-onboarding-form input,
+.account-onboarding-form select,
+.account-onboarding-form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+
+  box-sizing: border-box;
+
+  padding: var(--dp-space-3);
+
+  border: 1px solid var(--dp-border-strong);
+  border-radius: var(--dp-radius-md);
+
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-surface);
+
+  font: inherit;
+}
+
+.account-onboarding-form input::placeholder,
+.account-onboarding-form textarea::placeholder {
+  color: var(--dp-text-muted);
+}
+
+.account-onboarding-form textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.account-onboarding-form input:focus,
+.account-onboarding-form select:focus,
+.account-onboarding-form textarea:focus {
+  border-color: var(--dp-border-focus);
+}
+
+.account-onboarding-form input:disabled,
+.account-onboarding-form select:disabled,
+.account-onboarding-form textarea:disabled {
+  color: var(--dp-text-muted);
+  background: var(--dp-bg-subtle);
+  cursor: not-allowed;
+}
+
+.account-onboarding-form small {
+  color: var(--dp-text-muted);
+  font-size: var(--dp-text-sm);
+}
+
+.account-password-field {
+  position: relative;
+  min-width: 0;
+}
+
+.account-password-field input {
+  padding-inline-end: 64px;
+}
+
+.account-password-toggle {
+  position: absolute;
+  inset-inline-end: var(--dp-space-2);
+  top: 50%;
+
+  transform: translateY(-50%);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 40px;
+  min-height: 40px;
+
+  padding: var(--dp-space-2);
+
+  border: 0;
+  border-radius: var(--dp-radius-md);
+
+  color: var(--dp-text-muted);
+  background: transparent;
+
+  cursor: pointer;
+}
+
+.account-password-toggle:hover:not(:disabled) {
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-hover);
+}
+
+.account-onboarding-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  min-height: 48px;
+
+  padding: var(--dp-space-3) var(--dp-space-4);
+
+  border: 1px solid transparent;
+  border-radius: var(--dp-radius-md);
+
+  color: var(--dp-text-inverse);
+  background: var(--dp-action-primary);
+
+  font-family: var(--dp-font-body);
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-semibold);
+
+  cursor: pointer;
+}
+
+.account-onboarding-primary:hover:not(:disabled) {
+  background: var(--dp-action-primary-hover);
+}
+
+.account-onboarding-primary:active:not(:disabled) {
+  background: var(--dp-action-primary-active);
+}
+
+.account-onboarding-primary:disabled {
+  color: var(--dp-text-muted);
+  background: var(--dp-bg-subtle);
+  border-color: var(--dp-border);
+  cursor: not-allowed;
+}
+
+.account-password-toggle:disabled,
+.account-onboarding-link:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.account-onboarding-link {
+  min-height: 44px;
+
+  border: 0;
+  background: transparent;
+
+  color: var(--dp-text-link);
+
+  font: inherit;
+  font-weight: var(--dp-weight-semibold);
+
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  cursor: pointer;
+}
+
+.account-onboarding-footer {
+  margin: 0;
+  color: var(--dp-text-secondary);
+  font-size: var(--dp-text-sm);
+  text-align: center;
+}
+
+.account-onboarding-notice {
+  margin: 0;
+
+  padding: var(--dp-space-4);
+
+  color: var(--dp-text-secondary);
+  background: var(--dp-bg-subtle);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-md);
+
+  font-size: var(--dp-text-sm);
+}
+
+.account-onboarding-error {
+  margin: 0;
+
+  padding: var(--dp-space-3);
+
+  color: var(--dp-danger);
+  background: var(--dp-danger-bg);
+
+  border: 1px solid var(--dp-danger-border);
+  border-radius: var(--dp-radius-md);
+
+  font-size: var(--dp-text-sm);
+}
+
+.account-onboarding-dialog {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+
+  margin: auto;
+  padding: var(--dp-space-6);
+
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-surface);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-xl);
+
+  overflow: auto;
+}
+
+.account-onboarding-dialog[open] {
+  display: grid;
+  gap: var(--dp-space-4);
+}
+
+.account-onboarding-dialog h2,
+.account-onboarding-dialog p {
+  margin: 0;
+  text-align: center;
+}
+
+.account-onboarding-dialog p {
+  color: var(--dp-text-secondary);
+}
+
+.account-onboarding-dialog::backdrop {
+  background: rgb(15 23 42 / 75%);
+}
+
+.account-success-icon {
+  display: flex;
+  justify-content: center;
+  color: var(--dp-success);
+}
+
+@media (max-width: 640px) {
+  .account-onboarding-page {
+    padding: var(--dp-space-4);
+  }
+
+  .account-onboarding-card {
+    padding: var(--dp-space-5);
+  }
+}
+
+@media (max-width: 360px) {
+  .account-onboarding-page {
+    padding: var(--dp-space-3);
+  }
+
+  .account-onboarding-card {
+    padding: var(--dp-space-4);
+  }
+}
+
+/* ACCOUNT_CIRCLE_CHOICE_STYLES */
+
+.account-onboarding-card.account-circle-choice {
+  max-width: 760px;
+}
+
+.account-circle-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--dp-space-4);
+}
+
+.account-circle-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--dp-space-3);
+
+  min-width: 0;
+  padding: var(--dp-space-5);
+
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-surface);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-lg);
+}
+
+.account-circle-option-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 52px;
+  height: 52px;
+
+  color: var(--dp-text-link);
+  background: var(--dp-bg-selected);
+
+  border-radius: var(--dp-radius-md);
+}
+
+.account-circle-option h2 {
+  margin: 0;
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-lg);
+}
+
+.account-circle-option p,
+.account-circle-option small {
+  margin: 0;
+  color: var(--dp-text-secondary);
+  line-height: 1.5;
+}
+
+.account-circle-option button {
+  width: 100%;
+  margin-top: auto;
+}
+
+@media (max-width: 640px) {
+  .account-circle-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ACCOUNT_CIRCLE_FORM_STYLES */
+
+.account-circle-form-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  justify-self: center;
+
+  width: 64px;
+  height: 64px;
+
+  color: var(--dp-text-link);
+  background: var(--dp-bg-selected);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-lg);
+}
+
+.account-onboarding-form > button {
+  width: 100%;
+  min-height: 48px;
+}
+
+.account-onboarding-form textarea {
+  line-height: 1.5;
+}
+
+.account-onboarding-card {
+  box-sizing: border-box;
+}
+
+/* ACCOUNT_INVITATION_STYLES */
+
+.account-invitation-circle,
+.account-invitation-result {
+  display: grid;
+  gap: var(--dp-space-3);
+
+  min-width: 0;
+
+  padding: var(--dp-space-4);
+
+  color: var(--dp-text-primary);
+  background: var(--dp-bg-surface);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-lg);
+}
+
+.account-invitation-circle small,
+.account-invitation-result small {
+  color: var(--dp-text-secondary);
+}
+
+.account-invitation-circle strong {
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-lg);
+  overflow-wrap: anywhere;
+}
+
+.account-invitation-result p {
+  margin: 0;
+}
+
+.account-invitation-result > button {
+  width: 100%;
+  min-height: 48px;
+}
+
+.account-invitation-result .account-invitation-code {
+  font-family: monospace;
+  font-size: var(--dp-text-sm);
+  letter-spacing: 0.02em;
+}
+
+.account-invitation-result time {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .account-invitation-circle,
+  .account-invitation-result {
+    padding: var(--dp-space-3);
+  }
+}
+
+/* ACCOUNT_VISUAL_REFINEMENTS */
+
+.account-onboarding-page {
+  padding: var(--dp-space-5);
+}
+
+.account-onboarding-card {
+  gap: var(--dp-space-3);
+  padding: var(--dp-space-6);
+}
+
+.account-onboarding-brand {
+  gap: var(--dp-space-1);
+  margin-bottom: 0;
+}
+
+.account-onboarding-card h1 {
+  line-height: 1.25;
+}
+
+.account-onboarding-card > p {
+  line-height: 1.5;
+}
+
+.account-onboarding-form {
+  gap: var(--dp-space-2);
+}
+
+.account-onboarding-form textarea {
+  min-height: 88px;
+}
+
+.account-circle-form-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.account-onboarding-error {
+  color: var(--dp-danger-border);
+
+  background: color-mix(
+    in srgb,
+    var(--dp-danger) 15%,
+    var(--dp-bg-surface)
+  );
+
+  border-color: color-mix(
+    in srgb,
+    var(--dp-danger) 40%,
+    var(--dp-border)
+  );
+}
+
+.account-invitation-result > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dp-space-2);
+}
+
+.account-invitation-code {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.account-onboarding-page
+  button:focus-visible,
+.account-onboarding-page
+  input:focus-visible,
+.account-onboarding-page
+  select:focus-visible,
+.account-onboarding-page
+  textarea:focus-visible {
+  outline: 2px solid var(--dp-text-link);
+  outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .account-onboarding-page {
+    padding: var(--dp-space-3);
+  }
+
+  .account-onboarding-card {
+    padding: var(--dp-space-4);
+  }
+
+  .account-circle-options {
+    gap: var(--dp-space-3);
+  }
+
+  .account-circle-option {
+    padding: var(--dp-space-4);
+  }
+}
+
+@media (max-width: 360px) {
+  .account-onboarding-page {
+    padding: var(--dp-space-2);
+  }
+
+  .account-onboarding-card {
+    padding: var(--dp-space-3);
+  }
+}
+
+
+/* Embedded Circle invitation presentation */
+
+.account-onboarding-page.account-invitation-embedded {
+    min-height: 0 !important;
+    height: auto !important;
+    width: 100%;
+    padding: 24px 16px !important;
+    margin: 0 auto;
+    background: transparent !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    box-sizing: border-box;
+}
+
+.account-invitation-embedded .account-onboarding-card {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto !important;
+    padding: 28px !important;
+    box-sizing: border-box;
+}
+
+.account-invitation-embedded .account-onboarding-brand {
+    display: none !important;
+}
+
+.account-invitation-embedded > :not(.account-onboarding-card) {
+    display: none !important;
+}
+
+.account-invitation-embedded .account-onboarding-form {
+    gap: 16px;
+}
+
+.account-invitation-embedded .account-invitation-code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+@media (max-width: 600px) {
+    .account-onboarding-page.account-invitation-embedded {
+        padding: 12px 0 !important;
+    }
+
+    .account-invitation-embedded .account-onboarding-card {
+        padding: 20px !important;
+    }
+}
+
+/* Shared onboarding step indicator */
+.account-onboarding-step {
+  margin: 0 0 8px;
+  color: var(--dp-accent, #b29aff);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.account-invitation-embedded .account-onboarding-step {
+  display: none;
+}
