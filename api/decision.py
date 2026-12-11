@@ -18,9 +18,7 @@ from decisions.acceptance_workflow import (
     accept_sender_decision,
 )
 
-from decisions.clock_service import (
-    get_authoritative_time,
-)
+from request_management.app.services.submission_service import create_submission_context
 
 from decisions.receipt_trigger import (
     trigger_receipt_after_commit,
@@ -53,9 +51,7 @@ def submit_decision(
 
     try:
 
-        submitted_at = get_authoritative_time(
-            services.clock_service
-        )
+        submission = create_submission_context()
 
         identity = get_authenticated_identity(
             request=request,
@@ -87,7 +83,9 @@ def submit_decision(
             challenge_id=challengeId,
             device_id=identity.device_id,
             decision=decision,
-            submitted_at=submitted_at,
+            submitted_at=submission.received_at,
+            submission_id=submission.submission_id,
+            authenticated_identity=identity,
         )
 
     except Exception as error:
@@ -103,3 +101,20 @@ def submit_decision(
     )
 
     return result
+
+@router.get("/{challengeId}/decision-status")
+def decision_status(challengeId: str, request: Request):
+    from decisions.decision_status import get_decision_status
+    from decisions.decision_store import read_connection
+    from fastapi.responses import JSONResponse
+    services = get_services(request=request)
+    try:
+        identity = get_authenticated_identity(request=request, services=services)
+        with read_connection() as conn:
+            conn.execute("PRAGMA query_only = ON")
+            conn.execute("BEGIN")
+            result = get_decision_status(services=services, identity=identity,
+                challenge_id=challengeId, connection=conn)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+    except Exception as error:
+        raise convert_service_error(error) from error

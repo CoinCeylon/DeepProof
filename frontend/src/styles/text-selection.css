@@ -1,0 +1,11 @@
+/* Accessible text selection across DeepProof. */
+::selection {
+  background-color: #6342db;
+  color: #ffffff;
+}
+
+input::selection,
+textarea::selection {
+  background-color: #6342db;
+  color: #ffffff;
+}

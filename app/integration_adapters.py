@@ -1,10 +1,23 @@
 """Person 3 protocol adapters; application wiring remains integration work."""
 from app import device_registry, membership_service, device_signing
+from app import circle_trust_service
+from app.historical_trust_service import (
+    capture_historical_trust_reference,
+)
 
 class IdentityServiceAdapter:
     get_device_public_key = staticmethod(device_registry.get_device_public_key)
     is_device_trusted_at = staticmethod(device_registry.is_device_trusted_at)
     is_device_trusted_now = staticmethod(device_registry.is_device_trusted_now)
+    is_circle_device_trusted_now = staticmethod(
+        circle_trust_service.is_device_trusted_now
+    )
+    is_circle_device_trusted_at = staticmethod(
+        circle_trust_service.is_device_trusted_at
+    )
+    capture_historical_trust_reference = staticmethod(
+        capture_historical_trust_reference
+    )
     sign_as_device = staticmethod(device_signing.sign_as_device)
 
 class MembershipServiceAdapter:
@@ -19,6 +32,7 @@ def create_receipt_service(
     connection_factory=None,
     corroboration_provider=None,
     cardano_client=None,
+    request_status_provider=None,
 ):
     """
     Compose the Person 4 receipt service.
@@ -68,7 +82,16 @@ def create_receipt_service(
                 f"Invalid receipt service dependency: {name}"
             )
 
+    if request_status_provider is not None:
+        if not callable(request_status_provider):
+            raise TypeError("Invalid request status provider")
+
+        providers["request_status_provider"] = (
+            request_status_provider
+        )
+
     return ReceiptService(**providers)
+
 
 # --------------------------------------------------
 # Authoritative receipt verification integration
@@ -76,11 +99,11 @@ def create_receipt_service(
 
 import asyncio
 
-from backend.app.services.authoritative_verification_dependencies import (
+from request_management.app.services.authoritative_verification_dependencies import (
     AuthoritativeVerificationDependencies,
 )
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     aggregate_verification_results,
 )
 
@@ -88,6 +111,11 @@ from app.receipt_verification_support import (
     verify_finalised_receipt,
     verify_persisted_receipt_identity,
     verify_corroboration_record,
+)
+
+
+from app.receipt_midnight_verification import (
+    verify_historical_midnight_evidence,
 )
 
 
@@ -209,6 +237,27 @@ class IntegratedReceiptVerificationDependencies(
             corroboration_result,
         ])
 
+    async def verify_historical_midnight_proof(
+        self,
+        envelope,
+        evidence,
+    ):
+        """Verify accepted historical corroboration proof records.
+
+        This is a read-only historical check, not fresh proof
+        generation or cryptographic proof execution.
+        """
+        self._require_snapshot()
+
+        if evidence.signedPayload.get("decision") != "CORROBORATED":
+            return None
+
+        return verify_historical_midnight_evidence(
+            request_id=envelope.receipt.requestId,
+            evidence=evidence.model_dump(mode="json"),
+            connection=self._connection,
+        )
+
         # --------------------------------------------------
 # Authoritative P1 and P2 verification dependencies
 # --------------------------------------------------
@@ -223,15 +272,15 @@ from app.device_registry import (
 
 from shared.signatures import verify_signature
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     get_request,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     get_challenge_for_request,
 )
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     UnavailableVerificationDependencies,
 )
 
@@ -417,31 +466,282 @@ class AuthoritativeBaseVerificationDependencies(
         envelope,
         evidence,
     ):
+        """Verify persisted historical trust without current-state substitution."""
+
         self._require_snapshot()
 
-        payload = evidence.signedPayload
-
-        signed_at = datetime.fromisoformat(
-            payload["signedAt"].replace(
-                "Z", "+00:00"
-            )
+        from app import clock
+        from app.historical_trust_service import (
+            validate_historical_trust_reference,
+            HistoricalTrustUnavailable,
+            HistoricalTrustNotGranted,
+            LegacyTrustAssessment,
+            assess_legacy_historical_trust,
+        )
+        from app.membership_service import get_membership
+        from decisions.historical_trust_store import (
+            get_decision_trust,
+        )
+        from decisions.decision_store import (
+            get_accepted_sender_decision,
         )
 
-        return is_device_trusted_at(
-            payload["deviceId"],
-            signed_at,
+        payload = evidence.signedPayload
+        request_id = envelope.receipt.requestId
+
+        request = get_request(
+            request_id,
             connection=self._connection,
         )
+
+        if request is None:
+            return False
+
+        if payload.get("requestId") != request_id:
+            return False
+
+        if payload.get("decision") == "CORROBORATED":
+            from app.corroboration_receipt_history import (
+                verify_corroboration_receipt_history,
+            )
+
+            return verify_corroboration_receipt_history(
+                envelope,
+                evidence,
+                connection=self._connection,
+            )
+
+        if payload.get("decision") not in (
+            "CONFIRMED",
+            "REJECTED",
+        ):
+            return False
+
+        if self._verify_authorised_signer(
+            request,
+            payload,
+        ) is not True:
+            return False
+
+        stored = get_accepted_sender_decision(
+            request_id,
+            connection=self._connection,
+        )
+
+        if stored is None:
+            return False
+
+        supplied = evidence.model_dump(mode="json")
+
+        for field in (
+            "signedPayload",
+            "signature",
+            "receivedAt",
+            "acceptedAt",
+            "policyDecisionId",
+        ):
+            if supplied.get(field) != stored.get(field):
+                return False
+
+        references = get_decision_trust(
+            request_id=request_id,
+            connection=self._connection,
+        )
+
+        if references is None:
+            # Conservative legacy assessment. Never manufacture references.
+            member = get_membership(
+                circle_id=request["circleId"],
+                user_id=request["expectedSenderId"],
+                connection=self._connection,
+            )
+
+            if not isinstance(member, dict):
+                return None
+
+            member_id = member.get("memberId")
+
+            if not isinstance(member_id, str) or not member_id:
+                return None
+
+            try:
+                signed = clock.parse_internal_timestamp(
+                    payload["signedAt"]
+                )
+                received = clock.parse_internal_timestamp(
+                    stored["receivedAt"]
+                )
+                accepted = clock.parse_internal_timestamp(
+                    stored["acceptedAt"]
+                )
+                expires = clock.parse_internal_timestamp(
+                    payload["expiresAt"]
+                )
+
+                if not signed <= received <= accepted < expires:
+                    return False
+
+                results = [
+                    assess_legacy_historical_trust(
+                        user_id=request["expectedSenderId"],
+                        member_id=member_id,
+                        circle_id=request["circleId"],
+                        device_id=payload["deviceId"],
+                        signed_at=timestamp,
+                        connection=self._connection,
+                    )
+                    for timestamp in (
+                        payload["signedAt"],
+                        stored["acceptedAt"],
+                    )
+                ]
+
+                if any(
+                    result == LegacyTrustAssessment.NOT_TRUSTED
+                    for result in results
+                ):
+                    return False
+
+                if all(
+                    result == LegacyTrustAssessment.TRUSTED
+                    for result in results
+                ):
+                    return True
+
+                return None
+
+            except HistoricalTrustUnavailable:
+                return None
+
+            except HistoricalTrustNotGranted:
+                return False
+
+            except (KeyError, TypeError, ValueError):
+                return False
+
+        signing = references.get("signingReference")
+        acceptance = references.get("acceptanceReference")
+
+        if not isinstance(signing, dict):
+            return False
+
+        if not isinstance(acceptance, dict):
+            return False
+
+        user_id = request["expectedSenderId"]
+        circle_id = request["circleId"]
+        device_id = payload["deviceId"]
+        member_id = signing.get("memberId")
+
+        if not isinstance(member_id, str) or not member_id:
+            return False
+
+        if acceptance.get("memberId") != member_id:
+            return False
+
+        try:
+            signed = clock.parse_internal_timestamp(
+                payload["signedAt"]
+            )
+
+            received = clock.parse_internal_timestamp(
+                stored["receivedAt"]
+            )
+
+            accepted = clock.parse_internal_timestamp(
+                stored["acceptedAt"]
+            )
+
+            expires = clock.parse_internal_timestamp(
+                payload["expiresAt"]
+            )
+
+            signing_observed = clock.parse_internal_timestamp(
+                signing["observedAt"]
+            )
+
+            acceptance_observed = clock.parse_internal_timestamp(
+                acceptance["observedAt"]
+            )
+
+            if not signed <= received <= accepted < expires:
+                return False
+
+            if signing_observed > acceptance_observed:
+                return False
+
+            if signing_observed.replace(microsecond=0) != signed:
+                return False
+
+            if acceptance_observed.replace(microsecond=0) != accepted:
+                return False
+
+            for reference in (signing, acceptance):
+
+                if (
+                    reference.get("userId") != user_id
+                    or reference.get("memberId") != member_id
+                    or reference.get("circleId") != circle_id
+                    or reference.get("deviceId") != device_id
+                ):
+                    return False
+
+                result = validate_historical_trust_reference(
+                    reference=reference,
+                    user_id=user_id,
+                    member_id=member_id,
+                    circle_id=circle_id,
+                    device_id=device_id,
+                    connection=self._connection,
+                )
+
+                if result is not True:
+                    return False
+
+        except HistoricalTrustUnavailable:
+            return None
+
+        except HistoricalTrustNotGranted:
+            return False
+
+        except (KeyError, TypeError, ValueError):
+            return False
+
+        return True
 
     async def verify_current_device_trust(
         self,
         envelope,
         evidence,
     ):
+        """Check current trust in the authoritative request circle."""
+
         self._require_snapshot()
 
-        return is_device_trusted_now(
-            evidence.signedPayload["deviceId"],
+        request = get_request(
+            envelope.receipt.requestId,
+            connection=self._connection,
+        )
+
+        if request is None:
+            return False
+
+        payload = evidence.signedPayload
+
+        if payload.get("requestId") != request["requestId"]:
+            return False
+
+        authorised = self._verify_authorised_signer(
+            request,
+            payload,
+        )
+
+        if authorised is not True:
+            return authorised
+
+        return circle_trust_service.is_device_trusted_now(
+            device_id=payload["deviceId"],
+            circle_id=request["circleId"],
             connection=self._connection,
         )
 
@@ -464,15 +764,15 @@ from decisions.finalisation_store import (
     get_finalisation_record,
 )
 
-from backend.app.services.evidence_compatibility_service import (
+from request_management.app.services.evidence_compatibility_service import (
     CorroborationCompatibilityAdapter,
 )
 
-from backend.app.services.finalisation_compatibility_service import (
+from request_management.app.services.finalisation_compatibility_service import (
     FinalisationCompatibilityAdapter,
 )
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     ReceiptVerificationService,
 )
 
@@ -482,6 +782,10 @@ async def get_integrated_receipt_verification_service():
     Open and close the verification connection on
     the asynchronous endpoint's owning thread.
     """
+
+    from decisions.historical_policy_verification import (
+        verify_historical_policy_acceptance,
+    )
 
     connection = database.get_connection()
 
@@ -511,7 +815,7 @@ async def get_integrated_receipt_verification_service():
             finalisation_provider=get_finalisation_record,
             sender_decision_provider=get_accepted_sender_decision,
             corroboration_provider=get_verified_corroborations,
-            historical_check=None,
+            historical_check=verify_historical_policy_acceptance,
         )
 
         yield ReceiptVerificationService(

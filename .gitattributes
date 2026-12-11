@@ -1,0 +1,2 @@
+# Preserve exact bytes of the integrity-pinned Midnight worker.
+/policy/midnight/runtime/experiments/generate-corroboration-proof.mjs -text -filter -ident

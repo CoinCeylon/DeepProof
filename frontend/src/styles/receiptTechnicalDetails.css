@@ -1,0 +1,90 @@
+.dp-receipt-technical {
+  min-width: 0;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  background: #111b2e;
+  color: #e5edf8;
+  color-scheme: dark;
+}
+
+.dp-receipt-technical > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.dp-receipt-technical > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dp-receipt-technical > summary:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.dp-receipt-technical[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.dp-receipt-technical-content {
+  padding: 1rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.dp-receipt-technical-content h3 {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+}
+
+.dp-receipt-technical-list {
+  margin: 0;
+}
+
+.dp-receipt-technical-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.dp-receipt-technical-row dt {
+  color: #aebed4;
+}
+
+.dp-receipt-technical-row dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dp-receipt-technical-hash {
+  font-family: monospace;
+}
+
+.dp-receipt-registration-guidance,
+.dp-receipt-technical-notice {
+  margin-top: 1rem;
+  color: #b7c5d8;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.dp-receipt-technical-notice {
+  color: #fde68a;
+}
+
+@media (max-width: 480px) {
+  .dp-receipt-technical-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}

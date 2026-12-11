@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+
+    <link
+      rel="icon"
+      type="image/png"
+      href="/deepproof-favicon.png"
+    />
+
+    <meta
+      name="theme-color"
+      content="#0F172A"
+    />
+
+    <meta
+      name="description"
+      content="DeepProof - Trust beyond appearances."
+    />
+
+    <style>
+      html {
+        background: #0f172a;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+
+      #root {
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+
+      .dp-bootstrap-screen {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        background: #0f172a;
+        color: #f8fafc;
+        font-family: Arial, sans-serif;
+        text-align: center;
+      }
+
+      .dp-bootstrap-screen strong {
+        font-size: 24px;
+      }
+
+      .dp-bootstrap-screen span {
+        color: #a5b4fc;
+        font-size: 14px;
+      }
+    </style>
+
+    <title>DeepProof</title>
+  </head>
+
+  <body>
+    <div id="root">
+      <div class="dp-bootstrap-screen" role="status">
+        <strong>DeepProof</strong>
+        <span>Loading DeepProof...</span>
+      </div>
+    </div>
+
+    <script
+      type="module"
+      src="/src/main.tsx"
+    ></script>
+  </body>
+</html>

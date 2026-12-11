@@ -1,0 +1,81 @@
+/*
+ * DeepProof - Loading, Empty and Error States
+ */
+
+.dp-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dp-action-primary);
+  flex-shrink: 0;
+}
+
+.dp-spinner > svg {
+  animation: dp-state-spin 800ms linear infinite;
+}
+
+@keyframes dp-state-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.dp-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--dp-space-3);
+  min-width: 0;
+  padding: var(--dp-space-12) var(--dp-space-4);
+  text-align: center;
+}
+
+.dp-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--dp-radius-full);
+  background: var(--dp-bg-subtle);
+  color: var(--dp-text-secondary);
+}
+
+.dp-state--error .dp-state-icon {
+  color: var(--dp-danger);
+  background: var(--dp-danger-bg);
+}
+
+.dp-state-title {
+  margin: 0;
+  color: var(--dp-text-primary);
+  font-size: var(--dp-text-lg);
+  font-weight: var(--dp-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.dp-state-description {
+  max-width: 440px;
+  margin: 0;
+  color: var(--dp-text-secondary);
+  font-size: var(--dp-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.dp-state--error .dp-state-description {
+  margin-top: var(--dp-space-2);
+}
+
+.dp-state-action {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+  margin-top: var(--dp-space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-spinner > svg {
+    animation: none;
+  }
+}

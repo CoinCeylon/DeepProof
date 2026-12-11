@@ -18,15 +18,15 @@ import pytest
 
 from fastapi.testclient import TestClient
 
-from backend.app.main import app
+from request_management.app.main import app
 
-from backend.app.services import (
+from request_management.app.services import (
     lifecycle_clock,
     request_lifecycle_service,
     request_status_service as service,
 )
 
-from backend.app.services.request_api_dependencies import (
+from request_management.app.services.request_api_dependencies import (
     RequestQueryDependencies,
     RequestStatusDependencies,
     RequestPolicySnapshot,
@@ -37,25 +37,25 @@ from backend.app.services.request_api_dependencies import (
     get_request_status_dependencies,
 )
 
-from backend.app.services.request_creation_dependencies import (
+from request_management.app.services.request_creation_dependencies import (
     CreationDependencies,
     CreationMembership,
     CreationEligibility,
     CreationDependencyError,
 )
 
-from backend.app.repositories.request_repository import (
+from request_management.app.repositories.request_repository import (
     initialize_request_tables,
     get_request,
     update_request_status,
 )
 
-from backend.app.repositories.challenge_repository import (
+from request_management.app.repositories.challenge_repository import (
     initialize_challenge_tables,
     consume_challenge,
 )
 
-from backend.app.services.request_lifecycle_service import (
+from request_management.app.services.request_lifecycle_service import (
     process_request_expiry,
 )
 
@@ -730,6 +730,9 @@ def test_exact_waiting_status_fields(
     ).json()
 
     assert set(result) == {
+        "cancellation",
+        "canCancel",
+        "canRequestEarlyCorroboration",
         "requestId",
         "requestStatus",
         "challengeState",
@@ -758,6 +761,9 @@ def test_initial_waiting_status(
     ).json()
 
     assert result == {
+        "cancellation": None,
+        "canCancel": False,
+        "canRequestEarlyCorroboration": False,
         "requestId": created["requestId"],
         "requestStatus": "delivered",
         "challengeState": "issued",
@@ -2109,6 +2115,56 @@ def test_invalid_active_request_outcome(
             "SENDER_REJECTED",
             True,
         ),
+
+        # B4.3 - Invalid final outcome reason combinations
+        (
+            "expired",
+            "CORROBORATED_NOT_AUTHORISED",
+            "SENDER_CONFIRMED",
+            True,
+        ),
+        (
+            "expired",
+            "CORROBORATED_NOT_AUTHORISED",
+            "NO_CORROBORATION",
+            True,
+        ),
+        (
+            "expired",
+            "CORROBORATED_NOT_AUTHORISED",
+            "AWAITING_RESPONSES",
+            True,
+        ),
+        (
+            "expired",
+            "CORROBORATED_NOT_AUTHORISED",
+            "UNKNOWN_REASON",
+            True,
+        ),
+        (
+            "expired",
+            "UNVERIFIED",
+            "THRESHOLD_MET",
+            True,
+        ),
+        (
+            "expired",
+            "UNVERIFIED",
+            "SENDER_REJECTED",
+            True,
+        ),
+        (
+            "expired",
+            "UNVERIFIED",
+            "AWAITING_RESPONSES",
+            True,
+        ),
+        (
+            "expired",
+            "UNVERIFIED",
+            "UNKNOWN_REASON",
+            True,
+        ),
     ],
 )
 def test_terminal_outcome_mismatch(
@@ -2116,6 +2172,7 @@ def test_terminal_outcome_mismatch(
     created,
     state,
     terminalise,
+    snapshot,
     terminal_status,
     outcome,
     reason,
@@ -2135,11 +2192,15 @@ def test_terminal_outcome_mismatch(
         final,
     )
 
+    before = snapshot()
+
     assert_error(
         api_client.get(status_url(created)),
         500,
         "INTERNAL_ERROR",
     )
+
+    assert snapshot() == before
 
 
 # --------------------------------------------------
@@ -2630,6 +2691,9 @@ def test_waiting_status_openapi_schema(
     ]["properties"]
 
     assert set(properties) == {
+        "cancellation",
+        "canCancel",
+        "canRequestEarlyCorroboration",
         "requestId",
         "requestStatus",
         "challengeState",
@@ -2711,3 +2775,481 @@ def test_existing_health_endpoint(
         "status": "ok",
         "service": "deepProof-receipt-verification",
     }
+
+
+
+# --------------------------------------------------
+# Cancelled request status and integrity
+# --------------------------------------------------
+
+from request_management.app.models.request import (
+    RequestCancellation,
+)
+
+from request_management.app.models.request_api import (
+    WaitingStatusResponse,
+)
+
+from request_management.app.repositories.cancellation_repository import (
+    persist_request_cancellation,
+)
+
+from pydantic import ValidationError
+
+
+@pytest.fixture
+def cancelled_request(
+    created,
+    state,
+    connection_factory,
+    status_dependencies,
+):
+
+    state["now"] = START + timedelta(minutes=3)
+
+    metadata = RequestCancellation(
+        requestId=created["requestId"],
+        cancelledAt="2026-11-23T12:03:00Z",
+        cancelledBy="alex",
+        cancellationPolicyDecisionId=(
+            "policy_decision_001"
+        ),
+    )
+
+    with closing(connection_factory()) as connection:
+
+        connection.execute("BEGIN IMMEDIATE")
+
+        persist_request_cancellation(
+            metadata,
+            connection=connection,
+        )
+
+        connection.commit()
+
+    override_status_dependencies(
+        replace(
+            status_dependencies,
+            cancellation_finalisation_lookup=(
+                lambda **kwargs: None
+            ),
+        )
+    )
+
+    return created
+
+
+def test_cancelled_status_success(
+    api_client,
+    cancelled_request,
+):
+
+    response = api_client.get(
+        status_url(cancelled_request)
+    )
+
+    assert response.status_code == 200, response.text
+
+    result = response.json()
+
+    assert result["requestStatus"] == "cancelled"
+    assert result["challengeState"] == "cancelled"
+    assert result["outcome"] is None
+    assert result["reasonCode"] == "REQUEST_CANCELLED"
+    assert result["isFinal"] is True
+    assert result["corroborationAvailable"] is False
+
+
+@pytest.mark.parametrize(
+    "minutes",
+    [3, 5, 9, 10, 11, 60, 1440],
+)
+def test_cancelled_status_remains_terminal(
+    api_client,
+    cancelled_request,
+    state,
+    snapshot,
+    minutes,
+):
+
+    state["now"] = START + timedelta(
+        minutes=minutes
+    )
+
+    before = snapshot()
+
+    response = api_client.get(
+        status_url(cancelled_request)
+    )
+
+    assert response.status_code == 200, response.text
+
+    result = response.json()
+
+    assert result["requestStatus"] == "cancelled"
+    assert result["challengeState"] == "cancelled"
+    assert result["outcome"] is None
+    assert result["isFinal"] is True
+    assert result["corroborationAvailable"] is False
+
+    assert snapshot() == before
+
+
+def test_cancelled_status_preserves_counts(
+    api_client,
+    cancelled_request,
+    state,
+):
+
+    state["records"][
+        cancelled_request["requestId"]
+    ] = [
+        AcceptedCorroboration(
+            "member_dilini",
+            "SUPPORTS_REQUEST",
+        ),
+        AcceptedCorroboration(
+            "member_kamal",
+            "RAISES_CONCERN",
+        ),
+    ]
+
+    response = api_client.get(
+        status_url(cancelled_request)
+    )
+
+    assert response.status_code == 200, response.text
+
+    result = response.json()
+
+    assert result["corroborationCount"] == 2
+    assert result["supportingCount"] == 1
+    assert result["concernCount"] == 1
+    assert result["outcome"] is None
+
+
+def test_cancelled_status_requires_finalisation_lookup(
+    api_client,
+    cancelled_request,
+    status_dependencies,
+):
+
+    override_status_dependencies(
+        replace(
+            status_dependencies,
+            cancellation_finalisation_lookup=None,
+        )
+    )
+
+    assert_error(
+        api_client.get(
+            status_url(cancelled_request)
+        ),
+        503,
+        "DEPENDENCY_UNAVAILABLE",
+    )
+
+
+@pytest.mark.parametrize(
+    "finalisation",
+    [{}, False, True, "invalid", {"outcome": "UNVERIFIED"}],
+)
+def test_cancelled_status_refuses_finalisation(
+    api_client,
+    cancelled_request,
+    status_dependencies,
+    snapshot,
+    finalisation,
+):
+
+    override_status_dependencies(
+        replace(
+            status_dependencies,
+            cancellation_finalisation_lookup=(
+                lambda **kwargs: finalisation
+            ),
+        )
+    )
+
+    before = snapshot()
+
+    assert_error(
+        api_client.get(
+            status_url(cancelled_request)
+        ),
+        500,
+        "INTERNAL_ERROR",
+    )
+
+    assert snapshot() == before
+
+
+def test_cancelled_status_refuses_early_corroboration(
+    api_client,
+    cancelled_request,
+    snapshot,
+):
+
+    before = snapshot()
+
+    assert_error(
+        api_client.post(
+            early_url(cancelled_request)
+        ),
+        409,
+        "LIFECYCLE_CONFLICT",
+    )
+
+    assert snapshot() == before
+
+
+def test_cancelled_status_requires_metadata(
+    api_client,
+    cancelled_request,
+    monkeypatch,
+):
+
+    from request_management.app.services import cancellation_service
+
+    monkeypatch.setattr(
+        cancellation_service,
+        "get_request_cancellation",
+        lambda *args, **kwargs: None,
+    )
+
+    assert_error(
+        api_client.get(
+            status_url(cancelled_request)
+        ),
+        500,
+        "INTERNAL_ERROR",
+    )
+
+
+def test_cancelled_status_skips_outcome_lookup(
+    api_client,
+    cancelled_request,
+    status_dependencies,
+):
+
+    def forbidden_lookup(**kwargs):
+
+        pytest.fail(
+            "Cancelled status must not resolve "
+            "a verification outcome."
+        )
+
+    override_status_dependencies(
+        replace(
+            status_dependencies,
+            outcome_lookup=forbidden_lookup,
+            cancellation_finalisation_lookup=(
+                lambda **kwargs: None
+            ),
+        )
+    )
+
+    response = api_client.get(
+        status_url(cancelled_request)
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["outcome"] is None
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("outcome", "UNVERIFIED"),
+        ("reasonCode", "AWAITING_RESPONSES"),
+        ("isFinal", False),
+        ("corroborationAvailable", True),
+        ("challengeState", "issued"),
+        ("requestStatus", "delivered"),
+    ],
+)
+def test_cancelled_response_model_invariants(
+    api_client,
+    cancelled_request,
+    field,
+    value,
+):
+
+    response = api_client.get(
+        status_url(cancelled_request)
+    )
+
+    assert response.status_code == 200, response.text
+
+    result = response.json()
+
+    result[field] = value
+
+    with pytest.raises(ValidationError):
+
+        WaitingStatusResponse.model_validate(
+            result
+        )
+
+
+def test_active_status_cannot_have_null_outcome(
+    api_client,
+    created,
+):
+
+    response = api_client.get(
+        status_url(created)
+    )
+
+    assert response.status_code == 200, response.text
+
+    result = response.json()
+
+    result["outcome"] = None
+
+    with pytest.raises(ValidationError):
+
+        WaitingStatusResponse.model_validate(
+            result
+        )
+
+
+
+# --------------------------------------------------
+# I4.2 - Strict early corroboration body validation
+# --------------------------------------------------
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b" ",
+        b"\t",
+        b"\n",
+        b"\r\n",
+        b" \t\r\n ",
+    ],
+)
+def test_early_corroboration_rejects_whitespace_body(
+    api_client,
+    created,
+    body,
+):
+
+    response = api_client.post(
+        f"/api/requests/{created['requestId']}"
+        "/early-corroboration",
+        content=body,
+    )
+
+    assert response.status_code == 422, response.text
+
+    assert response.json()["detail"]["code"] == (
+        "UNEXPECTED_REQUEST_BODY"
+    )
+
+
+
+# --------------------------------------------------
+# Historical cancellation metadata security regression
+# --------------------------------------------------
+
+@pytest.mark.parametrize("minutes", [3, 10, 60, 1440])
+def test_historical_metadata_status_preserved(
+    api_client,
+    cancelled_request,
+    state,
+    snapshot,
+    minutes,
+):
+    state["now"] = START + timedelta(minutes=minutes)
+
+    before = snapshot()
+
+    response = api_client.get(
+        status_url(cancelled_request)
+    )
+
+    assert response.status_code == 200, response.text
+
+    result = response.json()
+
+    assert result["cancellation"] == {
+        "requestId": cancelled_request["requestId"],
+        "cancelledAt": "2026-11-23T12:03:00Z",
+        "cancelledBy": "alex",
+        "cancellationPolicyDecisionId": "policy_decision_001",
+    }
+
+    assert result["requestStatus"] == "cancelled"
+    assert result["challengeState"] == "cancelled"
+    assert result["outcome"] is None
+    assert result["reasonCode"] == "REQUEST_CANCELLED"
+    assert result["isFinal"] is True
+    assert result["canCancel"] is False
+    assert result["canRequestEarlyCorroboration"] is False
+    assert result["corroborationAvailable"] is False
+
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        None,
+        {"requestId": "00000000-0000-4000-8000-000000000001"},
+        {"cancelledBy": "different-requester"},
+        {"cancelledAt": "2026-11-23T11:59:59Z"},
+        {"cancelledAt": "2026-11-23T12:10:00Z"},
+        {"cancelledAt": "2026-11-23T12:10:01Z"},
+        {"cancelledAt": "invalid-timestamp"},
+        {"cancellationPolicyDecisionId": ""},
+    ],
+)
+def test_historical_metadata_status_rejects_corruption(
+    api_client,
+    cancelled_request,
+    snapshot,
+    monkeypatch,
+    overrides,
+):
+    from request_management.app.services import cancellation_service
+
+    before = snapshot()
+    observed = []
+
+    metadata = {
+        "requestId": cancelled_request["requestId"],
+        "cancelledAt": "2026-11-23T12:03:00Z",
+        "cancelledBy": "alex",
+        "cancellationPolicyDecisionId": "policy_decision_001",
+    }
+
+    def invalid_metadata(request_id, *, connection):
+        assert request_id == cancelled_request["requestId"]
+        assert connection.in_transaction
+        assert connection.execute(
+            "PRAGMA query_only"
+        ).fetchone()[0] == 1
+
+        observed.append(request_id)
+
+        if overrides is None:
+            return None
+
+        return {**metadata, **overrides}
+
+    monkeypatch.setattr(
+        cancellation_service,
+        "get_request_cancellation",
+        invalid_metadata,
+    )
+
+    assert_error(
+        api_client.get(status_url(cancelled_request)),
+        500,
+        "INTERNAL_ERROR",
+    )
+
+    assert observed == [cancelled_request["requestId"]]
+    assert snapshot() == before
+

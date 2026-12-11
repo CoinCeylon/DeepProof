@@ -1,6 +1,6 @@
 """Person 3 adapter for Person 2 authoritative repositories."""
 
-from backend.app.repositories import (
+from request_management.app.repositories import (
     request_repository,
     challenge_repository,
 )

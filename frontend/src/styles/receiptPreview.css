@@ -1,0 +1,119 @@
+body:has(.dp-receipt-preview) {
+  margin: 0;
+  background: #0b1220;
+}
+
+.dp-receipt-preview,
+.dp-receipt-preview * {
+  box-sizing: border-box;
+}
+
+.dp-receipt-preview {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #0b1220;
+  color: #e5edf8;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.dp-receipt-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 1.2rem 2rem;
+  background: #111b2e;
+  border-bottom: 1px solid #334155;
+}
+
+.dp-receipt-preview-header strong {
+  font-size: 1.25rem;
+}
+
+.dp-receipt-preview-header span {
+  font-size: 0.85rem;
+  color: #b7c5d8;
+}
+
+.dp-receipt-preview-main {
+  width: 100%;
+  max-width: 1180px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 1.5rem;
+  display: grid;
+  align-content: start;
+  gap: 1.2rem;
+  flex: 1;
+}
+
+.dp-receipt-preview-warning {
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid #92400e;
+  border-radius: 8px;
+  background: #2b2117;
+  color: #fde68a;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.dp-receipt-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.dp-receipt-preview-controls button,
+.dp-receipt-preview-detail > button {
+  padding: 0.7rem 1rem;
+  min-height: 40px;
+  border: 1px solid #64748b;
+  border-radius: 8px;
+  background: #17243a;
+  color: #e5edf8;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.dp-receipt-preview-controls button:focus-visible,
+.dp-receipt-preview-detail > button:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.dp-receipt-preview-detail {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.dp-receipt-preview-detail > button {
+  justify-self: start;
+}
+
+.dp-receipt-preview-footer {
+  padding: 1.2rem;
+  border-top: 1px solid #334155;
+  color: #b7c5d8;
+  text-align: center;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 480px) {
+  .dp-receipt-preview-main {
+    padding: 0.85rem;
+  }
+
+  .dp-receipt-preview-header {
+    padding: 1rem;
+  }
+
+  .dp-receipt-preview-controls button {
+    flex: 1;
+  }
+}

@@ -1,0 +1,640 @@
+/*
+ * DeepProof - Public Technical Overview
+ *
+ * Reuses the existing Homepage design,
+ * shared typography and continuous wave artwork.
+ */
+
+/* 1. Page foundation */
+
+.technical-overview-page {
+  min-height: 100dvh;
+
+  background: var(--dp-wave-background);
+
+  color: var(--dp-text-primary);
+
+  font-family: var(--dp-font-body);
+}
+
+.technical-main {
+  position: relative;
+  z-index: 1;
+
+  padding-block: 40px 48px;
+}
+
+.technical-main > .home-container {
+  max-width: 1120px;
+}
+
+/* 2. Back navigation */
+
+.technical-back-link {
+  display: inline-flex;
+  align-items: center;
+
+  gap: var(--dp-space-2);
+
+  min-height: var(--dp-touch-target);
+
+  color: var(--dp-accent);
+
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-medium);
+
+  text-decoration: none;
+}
+
+.technical-back-link:hover {
+  color: var(--dp-accent-hover);
+}
+
+/* 3. Page introduction */
+
+.technical-introduction {
+  max-width: 780px;
+
+  margin-block: 24px 40px;
+}
+
+.technical-introduction h1 {
+  margin: 16px 0;
+
+  font-family: var(--dp-font-heading);
+  font-size: clamp(36px, 4vw, 48px);
+  font-weight: var(--dp-weight-bold);
+
+  line-height: var(--dp-leading-tight);
+  letter-spacing: -.025em;
+}
+
+.technical-introduction h1 span {
+  color: var(--dp-accent);
+}
+
+.technical-introduction > p {
+  max-width: 720px;
+
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-lg);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 4. Section typography */
+
+.technical-main h2 {
+  margin: 0;
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-2xl);
+  font-weight: var(--dp-weight-bold);
+
+  line-height: var(--dp-leading-tight);
+}
+
+.technical-main h3 {
+  margin: 0;
+
+  font-family: var(--dp-font-heading);
+  font-size: var(--dp-text-lg);
+  font-weight: var(--dp-weight-semibold);
+
+  line-height: 1.35;
+}
+
+.technical-section-description {
+  margin: 8px 0 24px;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 5. Verification process */
+
+.technical-process {
+  padding: var(--dp-space-6);
+
+  border: 1px solid var(--dp-card-border);
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-card-gradient);
+
+  box-shadow: none;
+}
+
+.technical-process-list {
+  display: grid;
+
+  grid-template-columns:
+    repeat(5, minmax(0, 1fr));
+
+  gap: var(--dp-space-3);
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+.technical-process-step {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  gap: var(--dp-space-3);
+
+  padding: var(--dp-space-4);
+
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-panel-gradient);
+}
+
+.technical-icon {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 44px;
+  height: 44px;
+
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-bg-selected);
+
+  color: var(--dp-accent);
+}
+
+.technical-step-number {
+  color: var(--dp-text-muted);
+
+  font-size: var(--dp-text-xs);
+  font-weight: var(--dp-weight-semibold);
+
+  letter-spacing: .05em;
+}
+
+.technical-process-copy {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  gap: 6px;
+}
+
+.technical-process-copy h3 {
+  font-size: var(--dp-text-base);
+}
+
+.technical-process-copy p {
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-normal);
+}
+
+/* 6. Topic navigation */
+
+.technical-topics {
+  margin-block: 48px 32px;
+}
+
+.technical-topic-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+
+  gap: var(--dp-space-4);
+}
+
+.technical-topic-card {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  gap: var(--dp-space-3);
+
+  padding: var(--dp-space-5);
+
+  border: 1px solid var(--dp-card-border);
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-card-gradient);
+
+  color: var(--dp-text-primary);
+
+  text-decoration: none;
+
+  box-shadow: none;
+
+  transition:
+    border-color
+    var(--dp-duration-fast)
+    var(--dp-ease-standard);
+}
+
+.technical-topic-card:hover {
+  border-color: var(--dp-accent);
+}
+
+.technical-topic-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: var(--dp-space-2);
+}
+
+.technical-topic-card p {
+  flex: 1;
+
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+.technical-topic-card:nth-child(even)
+.technical-icon {
+  color: var(--dp-dark-success-text);
+
+  background: var(--dp-dark-success-bg);
+}
+
+.technical-topic-action {
+  display: inline-flex;
+  align-items: center;
+
+  gap: var(--dp-space-2);
+
+  min-height: var(--dp-touch-target);
+
+  color: var(--dp-accent);
+
+  font-size: var(--dp-text-sm);
+  font-weight: var(--dp-weight-medium);
+}
+
+/* 7. Technical explanation cards */
+
+.technical-detail-sections {
+  display: grid;
+
+  gap: var(--dp-space-6);
+}
+
+.technical-detail-card {
+  min-width: 0;
+
+  padding: var(--dp-space-8);
+
+  border: 1px solid var(--dp-card-border);
+  border-radius: var(--dp-radius-lg);
+
+  background: var(--dp-card-gradient);
+
+  scroll-margin-top: 24px;
+
+  box-shadow: none;
+}
+
+.technical-detail-heading {
+  display: flex;
+  align-items: center;
+
+  gap: var(--dp-space-4);
+
+  margin-bottom: var(--dp-space-5);
+}
+
+.technical-detail-heading > div {
+  min-width: 0;
+}
+
+.technical-detail-heading h2 {
+  margin-top: var(--dp-space-1);
+}
+
+.technical-detail-copy {
+  display: flex;
+  flex-direction: column;
+
+  gap: var(--dp-space-3);
+}
+
+.technical-detail-copy p {
+  max-width: 92ch;
+
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+
+  line-height: var(--dp-leading-relaxed);
+
+  overflow-wrap: anywhere;
+}
+
+/* 8. User-friendly explanation */
+
+.technical-takeaway {
+  margin-top: var(--dp-space-5);
+
+  padding: var(--dp-space-4);
+
+  border: 1px solid var(--dp-eligibility-border);
+  border-radius: var(--dp-radius-md);
+
+  background: var(--dp-eligibility-gradient);
+}
+
+.technical-takeaway h3 {
+  color: var(--dp-accent-hover);
+
+  font-size: var(--dp-text-base);
+}
+
+.technical-takeaway p {
+  margin: var(--dp-space-2) 0 0;
+
+  color: var(--dp-text-detail);
+
+  font-size: var(--dp-text-sm);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+/* 9. Final call to action */
+
+.technical-final {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: var(--dp-space-4);
+
+  padding-block: 48px 16px;
+
+  text-align: center;
+}
+
+.technical-final > svg {
+  color: var(--dp-dark-success-text);
+}
+
+.technical-final > p {
+  max-width: 620px;
+
+  margin: 0;
+
+  color: var(--dp-text-secondary);
+
+  font-size: var(--dp-text-base);
+
+  line-height: var(--dp-leading-relaxed);
+}
+
+.technical-final-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+
+  gap: var(--dp-space-3);
+
+  margin-top: var(--dp-space-2);
+}
+
+/* 10. Tablet layout */
+
+@media (max-width: 1023px) {
+  .technical-process-list {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .technical-topic-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 11. Mobile layout */
+
+@media (max-width: 760px) {
+  .technical-main {
+    padding-block: 24px 32px;
+  }
+
+  .technical-introduction {
+    margin-block: 16px 24px;
+  }
+
+  #root .technical-overview-page
+  .technical-introduction h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+
+    overflow-wrap: anywhere;
+  }
+
+  #root .technical-overview-page
+  .technical-main h2 {
+    font-size: 1.25rem;
+    line-height: 1.3;
+  }
+
+  #root .technical-overview-page
+  .technical-main h3 {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+
+  #root .technical-overview-page
+  .technical-main p {
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  .technical-process {
+    padding: var(--dp-space-4);
+  }
+
+  .technical-process-list {
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: var(--dp-space-3);
+  }
+
+  .technical-process-step {
+    flex-direction: row;
+    align-items: flex-start;
+
+    padding: var(--dp-space-3);
+  }
+
+  .technical-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .technical-topics {
+    margin-block: 32px 24px;
+  }
+
+  .technical-topic-grid {
+    grid-template-columns: minmax(0, 1fr);
+
+    gap: var(--dp-space-3);
+  }
+
+  .technical-topic-card {
+    padding: var(--dp-space-4);
+  }
+
+  .technical-detail-sections {
+    gap: var(--dp-space-4);
+  }
+
+  .technical-detail-card {
+    padding: var(--dp-space-4);
+  }
+
+  .technical-detail-heading {
+    gap: var(--dp-space-3);
+
+    margin-bottom: var(--dp-space-4);
+  }
+
+  .technical-takeaway {
+    margin-top: var(--dp-space-4);
+
+    padding: var(--dp-space-3);
+  }
+
+  .technical-final {
+    padding-block: 32px 8px;
+  }
+
+  .technical-final-actions {
+    width: 100%;
+  }
+
+  .technical-final-actions .home-button {
+    min-height: 44px;
+
+    font-size: 0.875rem;
+
+    white-space: normal;
+  }
+}
+
+/* 12. Narrow screens */
+
+@media (max-width: 360px) {
+  .technical-final-actions {
+    flex-direction: column;
+  }
+
+  .technical-final-actions .home-button {
+    width: 100%;
+  }
+}
+
+/* 13. Decorative accessibility */
+
+@media (forced-colors: active) {
+  .technical-overview-page .home-wave-system {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .technical-overview-page *,
+  .technical-overview-page *::before,
+  .technical-overview-page *::after {
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}
+
+/* Interactive technology topic disclosure */
+
+.technical-topic-card {
+  appearance: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  width: 100%;
+  min-width: 0;
+}
+
+.technical-topic-card.is-active {
+  border-color: #a78bfa;
+  background: #25234a;
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.25);
+}
+
+.technical-topic-card:focus-visible,
+.technical-detail-close:focus-visible {
+  outline: 2px solid #b29aff;
+  outline-offset: 4px;
+}
+
+.technical-detail-card[hidden] {
+  display: none !important;
+}
+
+.technical-detail-sections:not(
+  :has(.technical-detail-card:not([hidden]))
+) {
+  display: none;
+}
+
+.technical-detail-card {
+  scroll-margin-top: 32px;
+}
+
+.technical-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+
+.technical-detail-close {
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #c4b5fd;
+  background: #17243a;
+  border: 1px solid #45536e;
+  border-radius: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.technical-detail-close:hover {
+  background: #25234a;
+  border-color: #a78bfa;
+}

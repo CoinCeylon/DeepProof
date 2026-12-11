@@ -55,3 +55,70 @@ Thumbs.db
 # Python packaging
 *.egg-info/
 .eggs/
+# Local demonstration databases and backups
+/local-test-data/
+
+# DeepProof final distribution protection
+
+# Local environment configuration
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+
+# Private and generated cryptographic runtime
+/policy/midnight/runtime/
+/cardano/runtime/
+/runtime/
+/runtime-logs/
+
+# Private key and wallet material
+*.pem
+*.key
+*.skey
+*.p12
+*.pfx
+*.keystore
+**/wallet-secret*
+**/witness-key*
+**/witness_key*
+**/private-key*
+**/private_key*
+
+# Local databases and SQLite sidecars
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db-wal
+*.db-shm
+*.sqlite-journal
+*.sqlite3-journal
+*.db-journal
+
+# Installed dependencies and generated output
+node_modules/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.pyc
+*.pyo
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local logs and backup material
+*.log
+*.bak
+*.backup
+
+# Local integration verification script
+/frontend/scripts/person1-live-account-check.mjs

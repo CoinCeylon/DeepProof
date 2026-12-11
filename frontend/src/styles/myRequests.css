@@ -1,0 +1,169 @@
+/* DeepProof - My Requests */
+
+.dp-my-mobile-table {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .dp-my-requests-page .dp-request-table-container {
+    display: none;
+  }
+
+  .dp-my-mobile-table {
+    display: block;
+    min-width: 0;
+    border: 1px solid var(--dp-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--dp-bg-surface);
+  }
+
+  .dp-my-mobile-table-heading,
+  .dp-my-mobile-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 88px 14px;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .dp-my-mobile-table-heading {
+    background: var(--dp-bg-subtle);
+    color: var(--dp-text-secondary);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .dp-my-mobile-row {
+    min-height: 48px;
+    border-top: 1px solid var(--dp-border);
+    color: var(--dp-text-muted);
+    text-decoration: none;
+  }
+
+  .dp-my-mobile-row:hover {
+    background: var(--dp-bg-hover);
+  }
+
+  .dp-my-mobile-row:focus-visible {
+    outline: 2px solid var(--dp-border-focus);
+    outline-offset: -2px;
+  }
+
+  .dp-my-mobile-request {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 1px;
+  }
+
+  .dp-my-mobile-request strong {
+    color: var(--dp-text-link);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .dp-my-mobile-request time {
+    color: var(--dp-text-muted);
+    font-size: 11px;
+  }
+
+  .dp-my-mobile-row .dp-request-status {
+    font-size: 10px;
+    padding: 3px 6px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .dp-dashboard-theme .dp-my-requests-page {
+    gap: 12px;
+  }
+
+  .dp-my-requests-page .dp-page-header {
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  .dp-my-requests-page .dp-page-header-title {
+    font-size: 20px;
+  }
+
+  .dp-my-requests-page .dp-page-header-description {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .dp-my-requests-page .dp-page-header-actions {
+    width: 100%;
+  }
+
+  .dp-my-requests-page .dp-feature-actions {
+    display: flex;
+    flex-direction: row-reverse;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .dp-my-requests-page .dp-feature-actions .dp-button {
+    min-height: 44px;
+    width: auto;
+    padding: 6px 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .dp-my-requests-page .dp-feature-actions .dp-button--primary {
+    flex: 1;
+  }
+}
+
+.dp-my-requests-page .dp-request-notice {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 4px 2px;
+  color: var(--dp-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+@media (max-width: 767px) {
+  .dp-my-requests-page .dp-card {
+    padding: 10px;
+  }
+
+  .dp-my-requests-page .dp-request-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dp-my-requests-page .dp-request-filters > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .dp-my-requests-page .dp-request-filters > * {
+    min-width: 0;
+  }
+
+  .dp-my-requests-page .dp-request-filters label {
+    font-size: 11px;
+  }
+
+  .dp-my-requests-page .dp-request-filters input,
+  .dp-my-requests-page .dp-request-filters select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .dp-my-requests-page .dp-request-list-summary {
+    font-size: 11px;
+    margin-bottom: 8px;
+  }
+}

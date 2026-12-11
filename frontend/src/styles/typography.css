@@ -1,0 +1,97 @@
+/*
+ * DeepProof - Global Typography
+ */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0 0 var(--dp-space-4);
+  font-family: var(--dp-font-heading);
+  font-weight: var(--dp-weight-bold);
+  line-height: var(--dp-leading-tight);
+  color: var(--dp-text-primary);
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: clamp(
+    var(--dp-text-2xl),
+    3vw,
+    var(--dp-text-4xl)
+  );
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: var(--dp-text-2xl);
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: var(--dp-text-xl);
+}
+
+h4 {
+  font-size: var(--dp-text-lg);
+}
+
+h5,
+h6 {
+  font-size: var(--dp-text-base);
+}
+
+p {
+  margin: 0 0 var(--dp-space-4);
+  line-height: var(--dp-leading-normal);
+  overflow-wrap: anywhere;
+}
+
+small {
+  font-size: var(--dp-text-sm);
+}
+
+strong,
+b {
+  font-weight: var(--dp-weight-semibold);
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--dp-font-mono);
+}
+
+code,
+samp {
+  overflow-wrap: anywhere;
+}
+
+pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.dp-text-secondary {
+  color: var(--dp-text-secondary);
+}
+
+.dp-text-muted {
+  color: var(--dp-text-muted);
+}
+
+.dp-text-small {
+  font-size: var(--dp-text-sm);
+}
+
+.dp-text-mono {
+  font-family: var(--dp-font-mono);
+  overflow-wrap: anywhere;
+}
+
+.dp-tabular-numbers {
+  font-variant-numeric: tabular-nums;
+}

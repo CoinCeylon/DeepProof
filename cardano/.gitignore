@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Generated build output
+dist/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+
+# Logs and generated archives
+*.log
+*.zip

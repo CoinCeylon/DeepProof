@@ -184,7 +184,7 @@ def validate_signed_decision(
     # 6. Reject an existing direct decision.
     if request.get("acceptedDecision") is not None:
         raise DecisionValidationException(
-            DecisionError.DECISION_ALREADY_RECORDED
+            DecisionError.DECISION_ALREADY_ACCEPTED
         )
 
     # 7. Verify immutable request integrity.
@@ -261,9 +261,17 @@ def validate_signed_decision(
                 "An active shared transaction is required"
             )
 
-        if identity_service.is_device_trusted_at(
-            validated_payload.deviceId,
-            signed_at,
+        circle_id = request.get("circleId")
+
+        if not isinstance(circle_id, str) or not circle_id.strip():
+            raise DecisionValidationException(
+                DecisionError.INVALID_REQUEST
+            )
+
+        if identity_service.is_circle_device_trusted_at(
+            device_id=validated_payload.deviceId,
+            circle_id=circle_id,
+            checked_at=signed_at,
             connection=connection,
         ) is not True:
 

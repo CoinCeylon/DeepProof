@@ -1,4 +1,4 @@
-﻿"""Full P1-P3 sender acceptance integration tests."""
+"""Full P1-P3 sender acceptance integration tests."""
 
 from unittest.mock import Mock, patch
 from contextlib import closing
@@ -28,7 +28,7 @@ from shared.signatures import verify_signature
 
 from main import create_integrated_app
 
-from test_p2_repository_integration import (
+from test_request_repository_integration import (
     integrated_request,
 )
 
@@ -57,6 +57,74 @@ def integrated_acceptance(
         admin_user_id="alex",
         grant_suspend=True,
     )
+
+    with database.transaction() as conn:
+        request_circle_id = service.get_request(
+            request_id, connection=conn
+        )["circleId"]
+
+    # Provision circle-specific trust in the isolated test database.
+    # Global device registration alone does not grant circle access.
+    from app import circle_trust_service
+
+    with database.transaction() as conn:
+        member = membership_service.get_membership(
+            circle_id=request_circle_id,
+            user_id="mum",
+            connection=conn,
+        )
+
+        assert member is not None
+        assert member["status"] == "ACTIVE"
+
+        stamp = clock.format_internal_timestamp(clock.now())
+
+        conn.execute(
+            '''
+            INSERT INTO circle_device_trust (
+                circle_id,
+                device_id,
+                member_id,
+                status,
+                requested_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, 'TRUSTED', ?, ?)
+            ''',
+            (
+                request_circle_id,
+                "device_mum_01",
+                member["memberId"],
+                stamp,
+                stamp,
+            ),
+        )
+
+        conn.execute(
+            '''
+            INSERT INTO circle_device_trust_history (
+                circle_id,
+                device_id,
+                previous_status,
+                new_status,
+                effective_at,
+                reason
+            )
+            VALUES (?, ?, NULL, 'TRUSTED', ?, ?)
+            ''',
+            (
+                request_circle_id,
+                "device_mum_01",
+                stamp,
+                "Isolated authoritative acceptance fixture",
+            ),
+        )
+
+        assert circle_trust_service.is_device_trusted_now(
+            circle_id=request_circle_id,
+            device_id="device_mum_01",
+            connection=conn,
+        ) is True
 
     clock.advance_time(2)
 
@@ -96,6 +164,7 @@ def integrated_acceptance(
     )
 
     env.db_path = str(database.DATABASE_PATH)
+    env.request_service = service
 
     policy = Mock()
 
@@ -107,8 +176,8 @@ def integrated_acceptance(
         env.get_policy_decision
     )
 
-    policy.record_policy_acceptance.side_effect = (
-        env.record_policy_acceptance
+    policy.record_accepted_policy_decision.side_effect = (
+        env.record_accepted_policy_decision
     )
 
     corroboration = Mock()

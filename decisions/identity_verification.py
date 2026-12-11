@@ -20,6 +20,7 @@ def verify_authoritative_device(
     identity_service: IdentityService,
     signed_payload: dict,
     signature_b64: str,
+    circle_id: str,
     connection: sqlite3.Connection,
 ) -> bool:
     """
@@ -49,8 +50,9 @@ def verify_authoritative_device(
     )
 
     # Check current authoritative device trust.
-    trusted_now = identity_service.is_device_trusted_now(
-        device_id,
+    trusted_now = identity_service.is_circle_device_trusted_now(
+        device_id=device_id,
+        circle_id=circle_id,
         connection=connection,
     )
 
@@ -61,9 +63,10 @@ def verify_authoritative_device(
 
     # Check historical trust at signing.
     trusted_at_signing = (
-        identity_service.is_device_trusted_at(
-            device_id,
-            signed_at,
+        identity_service.is_circle_device_trusted_at(
+            device_id=device_id,
+            circle_id=circle_id,
+            checked_at=signed_at,
             connection=connection,
         )
     )

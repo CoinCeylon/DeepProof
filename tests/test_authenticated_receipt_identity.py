@@ -13,17 +13,17 @@ from app.device_registry import provision_demo_devices
 from app.membership_service import provision_demo_memberships
 from app.cardano_client import CardanoClient
 
-from backend.app.models.request import CanonicalRequest
-from backend.app.services.request_locking_service import lock_request
-from backend.app.services.challenge_service import build_challenge
-from backend.app.repositories.request_repository import insert_request
-from backend.app.repositories.challenge_repository import insert_challenge
+from request_management.app.models.request import CanonicalRequest
+from request_management.app.services.request_locking_service import lock_request
+from request_management.app.services.challenge_service import build_challenge
+from request_management.app.repositories.request_repository import insert_request
+from request_management.app.repositories.challenge_repository import insert_challenge
 
-from backend.app.routers.receipt_verification import (
+from request_management.app.routers.receipt_verification import (
     RECEIPT_REQUEST_EXAMPLE,
 )
 
-from backend.app.services.receipt_verification_service import (
+from request_management.app.services.receipt_verification_service import (
     ReceiptVerificationService,
     create_unavailable_cardano_result,
 )

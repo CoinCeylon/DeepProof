@@ -2,6 +2,11 @@ import logging
 import sqlite3
 
 from app.device_signing import SigningUnavailable
+from app.historical_trust_service import (
+    HistoricalTrustNotGranted,
+    HistoricalTrustError,
+)
+from app.account_service import AccountError
 from fastapi import HTTPException
 from app.device_registry import (
     DeviceRegistryError,
@@ -36,7 +41,6 @@ ERROR_STATUS = {
     "MEMBERSHIP_CONTEXT_MISMATCH": 403,
     "CHALLENGE_NOT_AVAILABLE": 409,
     "INVALID_REQUEST_STATUS": 409,
-    "DECISION_ALREADY_RECORDED": 409,
     "DEPENDENCY_UNAVAILABLE": 503,
 
     # 401 - Authentication
@@ -65,6 +69,7 @@ ERROR_STATUS = {
     "DEVICE_NOT_FOUND": 404,
 
     # 409 - Lifecycle conflicts
+    "REQUEST_CANCELLED": 409,
     "DECISION_ALREADY_RECORDED": 409,
     "DECISION_ALREADY_ACCEPTED": 409,
     "DECISION_ALREADY_EXISTS": 409,
@@ -92,6 +97,34 @@ def convert_service_error(
 
     if isinstance(error, HTTPException):
         return error
+
+    if isinstance(error, AccountError):
+        headers = {"Cache-Control": "no-store"}
+        if error.status_code == 401:
+            headers["WWW-Authenticate"] = "Bearer"
+        return HTTPException(
+            status_code=error.status_code,
+            detail={"code": error.code, "message": str(error)},
+            headers=headers,
+        )
+
+    if isinstance(error, HistoricalTrustNotGranted):
+        return HTTPException(
+            status_code=403,
+            detail={
+                "code": "DEVICE_NOT_TRUSTED",
+                "message": "Authoritative historical trust was not granted",
+            },
+        )
+
+    if isinstance(error, HistoricalTrustError):
+        return HTTPException(
+            status_code=503,
+            detail={
+                "code": "DEPENDENCY_UNAVAILABLE",
+                "message": "Authoritative historical trust is unavailable",
+            },
+        )
 
     if isinstance(error, SigningUnavailable):
 

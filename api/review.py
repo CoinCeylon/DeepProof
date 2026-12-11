@@ -52,17 +52,6 @@ def review_request(
 
         with write_connection() as conn:
 
-            verify_authenticated_device(
-                membership_service=(
-                    services.membership_service
-                ),
-                identity_service=(
-                    services.identity_service
-                ),
-                authenticated_user_id=identity.user_id,
-                device_id=identity.device_id,
-                connection=conn,
-            )
 
             request_record = (
                 services.request_service.get_request(
@@ -84,6 +73,19 @@ def review_request(
                 request_record["expectedSenderId"],
             ):
                 raise ValueError("ACCESS_DENIED")
+
+            verify_authenticated_device(
+                membership_service=(
+                    services.membership_service
+                ),
+                identity_service=(
+                    services.identity_service
+                ),
+                authenticated_user_id=identity.user_id,
+                device_id=identity.device_id,
+                circle_id=request_record["circleId"],
+                connection=conn,
+            )
 
             resolve_member_id(
                 membership_service=(
