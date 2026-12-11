@@ -819,7 +819,7 @@ implementation for assessment.
 
 ## Team and Contributions
 
-### Team CoinCeylon
+### Team ByteBunch
 
 DeepProof was developed collaboratively for UniHack 2026.
 
