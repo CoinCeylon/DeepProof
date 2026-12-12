@@ -1,4 +1,4 @@
-> **Technical reference:** Earlier integration records and status statements are preserved for traceability. Consult docs/FINAL_INTEGRATION_STATUS.md for the current release scope.
+> **Technical reference:** Earlier integration records and status statements are preserved for traceability. Consult the [current release scope and validation](../README.md#testing-and-validation) and [current limitations](../README.md#security-audit-and-limitations).
 
 # DeepProof ? Account Circle Onboarding Integration
 

@@ -1,6 +1,6 @@
 # DeepProof
 
-Privacy-preserving trusted-circle request verification 
+Privacy-preserving trusted-circle request verification
 
 ---
 
@@ -86,63 +86,267 @@ The open-source application could be sustained through optional managed hosting,
 
 ## Setup Instructions
 
-### 1. Prerequisites
+### Midnight source distribution
 
-The validated environment used Python 3.14.4, Node.js 24.23.0, npm, Git and Linux/WSL for the Midnight runtime. Full operation also requires the separately provisioned Midnight artifacts, proof server, protected witness key, a Blockfrost Preprod project and a funded Preprod wallet.
+The repository includes the contributed Midnight implementation,
+pinned dependency manifests and upstream licensing documentation in
+[policy/midnight/runtime-source](policy/midnight/runtime-source/README.md).
 
-Use the [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) for runtime provisioning. These private configurations and runtime files are not included in Git. Contact the team if the required runtime artifacts are unavailable.
+The source distribution is separate from the provisioned operational
+runtime. It does not include installed dependencies, compiled native
+executables, generated cryptographic artifacts, private witness keys,
+wallet credentials or live databases.
 
-### 2. Clone and install
+See the [Midnight source licensing documentation](policy/midnight/runtime-source/THIRD_PARTY_LICENSES.md)
+for applicable licensing and attribution requirements.
 
-The following commands use Bash in Linux/WSL. Use the integrated branch until the final pull request is merged into `main`.
+Generated runtime artifact redistribution clearance and independent
+clean-machine installation remain unverified. Existing runtime
+integrity checks must not be bypassed.
+
+
+
+<a id="getting-started"></a>
+
+### Prerequisites
+
+The validated integration environment used:
+
+- Linux or WSL Ubuntu.
+- Python 3.14.4.
+- Node.js 24.23.0. npm 11.21.3 was used during the subsequent isolated runtime rebuild.
+- Git.
+- Docker for the Midnight proof server.
+- Rust and Cargo 1.100.1 for native verifier rebuilding.
+- Securely provisioned Midnight runtime artifacts.
+- A dedicated Cardano Preprod wallet and Blockfrost credentials.
+
+Use the validated dependency versions and existing lockfiles. Do not automatically upgrade or downgrade dependencies.
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/CoinCeylon/DeepProof.git
 cd DeepProof
 git checkout integration/final-system
+```
+
+Following approval and merging of the final integration pull request, use the official assessment version on main.
+
+### 2. Install Backend Dependencies
+
+From the repository root in Linux or WSL:
+
+```bash
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m pip check
+```
+
+The root requirements.txt is the authoritative declared dependency installation source. requirements-local.txt is an earlier environment inventory, not a complete substitute.
+
+### 3. Install Frontend Dependencies
+
+From the repository root:
+
+```bash
 (cd frontend && npm ci)
+```
+
+### 4. Install Cardano Dependencies
+
+From the repository root:
+
+```bash
 (cd cardano && npm ci)
 ```
 
-### 3. Configure the services
+### 5. Configure Cardano
 
-Follow the [Deployment Guide](docs/DEPLOYMENT_GUIDE.md) to provision the genuine Midnight runtime and witness key. Use absolute paths and existing parent directories for database files.
+Use cardano/.env.example as the configuration reference.
 
-Create `cardano/.env` using [cardano/.env.example](cardano/.env.example). Supply your own values for:
-
-- `BLOCKFROST_PROJECT_ID`
-- `CARDANO_WALLET_MNEMONIC`
-- `DEEPPROOF_CARDANO_SERVICE_TOKEN`
-- `DEEPPROOF_RECEIPT_DB_PATH`
-
-Configure the backend environment before startup:
-
-| Variable | Required configuration |
+| Variable | Purpose |
 | --- | --- |
-| `DEEPPROOF_DB_PATH` | Absolute application database path |
-| `DEEPPROOF_MIDNIGHT_ROOT` | Absolute provisioned runtime directory |
-| `DEEPPROOF_WITNESS_KEY_PATH` | Absolute path to the protected witness key |
-| `DEEPPROOF_CARDANO_SERVICE_TOKEN` | Same token as the Cardano service |
-| `DEEPPROOF_ALLOWED_REQUEST_TYPES` | Supported request types, using the values in the deployment guide |
-| `DEEPPROOF_SUPPORTED_CURRENCIES` | `LKR,USD` |
-| `DEEPPROOF_RECIPIENT_REQUIRED_TYPES` | Monetary request type, using the exact value in the deployment guide |
-| `DEEPPROOF_DEMO_AUTH` | `0` |
-| `DEEPPROOF_BROWSER_AUTH` | `1` |
-| `DEEPPROOF_BROWSER_LOCAL_HTTP` | `1` for local HTTP only |
-| `DEEPPROOF_BROWSER_ORIGIN` | `http://localhost:5173` |
+| BLOCKFROST_PROJECT_ID | Private Cardano Preprod Blockfrost credential |
+| CARDANO_WALLET_MNEMONIC | Dedicated private Preprod wallet mnemonic |
+| DEEPPROOF_CARDANO_SERVICE_TOKEN | Shared backend-to-Cardano authentication token |
+| DEEPPROOF_RECEIPT_DB_PATH | Persistent receipt database path |
 
-Export these variables in the backend terminal. Do not commit populated environment files, wallet credentials or witness keys.
+Configure an explicit separate persistent receipt database path.
 
-### 4. Start the application
+Use a securely generated service authentication token that satisfies the service configuration requirements and matches the backend configuration.
 
-Keep each service running in a separate terminal, starting from the repository root in each terminal.
+Supply these variables securely to the Cardano process before startup. Never commit populated environment files.
 
-**Midnight:** Start the provisioned proof runtime according to the [Deployment Guide](docs/DEPLOYMENT_GUIDE.md). The proof server uses port 6300.
+### 6. Provision the Midnight Runtime
 
-**Cardano:**
+DeepProof uses genuine off-chain Midnight proof generation and independent native verification.
+
+No Midnight wallet, NIGHT, DUST, deployed Midnight contract or on-chain Midnight transaction is required by this implementation.
+
+The following versions were recorded in the validated environment:
+
+| Component | Version |
+| --- | --- |
+| Midnight proof server | 9.0.2 |
+| Compact compiler | 0.36.1 |
+| Compact language | 0.28.0 |
+| Compact runtime | 0.21.0 |
+| Midnight JS contracts | 5.0.1 |
+| Midnight HTTP proof provider | 5.0.1 |
+| Midnight Ledger tag | ledger-9.1.0.2 |
+| Midnight transient crypto | 3.1.0 |
+| Midnight serialize | 1.2.1 |
+| Rust | 1.100.1 |
+| Cargo | 1.100.1 |
+
+Pinned Ledger revision:
+
+`055e413da8dca271a8a636544ea85f705936351d`
+
+The Ledger source declares Apache-2.0 licensing and the runtime package declares ISC licensing. These declarations do not independently establish redistribution permission for every generated artifact.
+
+Official Ledger source: https://github.com/midnightntwrk/midnight-ledger.git. The upstream tag was verified against the pinned revision.
+
+An approved compatible runtime must provide:
+
+- package.json and package-lock.json.
+- experiments/generate-corroboration-proof.mjs.
+- generated/person5-context-v1/ compiled contract artifacts.
+- Compatible prover and verifier artifacts.
+- native-verifier/target/release/deepproof_verify.
+- Compatible Node.js dependencies.
+
+The cryptographic context identifier must not be renamed.
+
+From the approved runtime directory, install the locked dependencies:
+
+```bash
+npm ci --no-audit --no-fund
+```
+
+If an approved runtime distribution supplies SHA256SUMS, verify the manifest before use.
+
+Validated native verifier SHA256:
+
+`f0f668c91ef6f9f22605219a47b3112bf01eab36c4df829daf13b9774da6a9af`
+
+Validated generation worker SHA256:
+
+`b46735aeee7131e81c0fe1174270ca89bac2056d5327022c7a053e0960df527e`
+
+The recorded hashes match the application integrity pins.
+
+An isolated Linux native verifier rebuild from the pinned Ledger revision succeeded. The rebuilt executable has a different SHA-256 checksum and is not accepted by the existing executable integrity pin. Reviewed secure provisioning remains required before substituting the rebuilt executable.
+
+Never bypass worker, executable or verifier-key integrity checks.
+
+**Distribution limitation:** The current Git repository excludes the separately provisioned Midnight runtime. Generated circuit artifact redistribution permission and independent circuit recompilation remain unresolved. Cloning the repository alone is insufficient for genuine Midnight operation.
+
+### 7. Provision Private Witness Storage
+
+The application encrypts private credential witnesses using AES-256-GCM.
+
+The witness encryption key must:
+
+- Be stored outside the repository.
+- Reside in a protected Linux directory with permissions 0700.
+- Be a regular file with permissions 0600.
+- Not be a symbolic link.
+
+First-time key creation is an explicit administrative operation using the application's key initialization functionality.
+
+Never regenerate a missing key for an existing witness database.
+
+For a genuinely new installation only, activate the backend
+virtual environment and run the following from the repository root.
+
+Choose a new private Linux directory and new database paths.
+Do not execute this procedure against an existing installation.
+
+```bash
+(
+set -eu
+umask 077
+export DEEPPROOF_PRIVATE_DIR="$HOME/.local/share/deepproof-new-install"
+mkdir -p -m 700 "$HOME/.local/share"
+mkdir -m 700 "$DEEPPROOF_PRIVATE_DIR"
+export DEEPPROOF_WITNESS_KEY_PATH="$DEEPPROOF_PRIVATE_DIR/witness.key"
+
+python -c 'import os; from pathlib import Path; from policy.midnight.key_manager import initialize_key; initialize_key(Path(os.environ["DEEPPROOF_WITNESS_KEY_PATH"]))'
+)
+```
+
+The initialization function refuses to overwrite an existing key.
+
+If the private directory already exists, stop and review the existing
+installation rather than reusing or deleting its contents.
+
+Supply the resulting absolute witness key path to the backend process
+during environment configuration.
+
+This procedure is based on the inspected initialization interface.
+Independent clean-machine execution remains unverified.
+
+Use separate persistent application and Cardano receipt databases. The database parent directories must already exist.
+
+### 8. Configure the Backend
+
+Provide the following environment variables securely to the backend process.
+
+| Variable | Configuration |
+| --- | --- |
+| DEEPPROOF_DB_PATH | Absolute application database path |
+| DEEPPROOF_MIDNIGHT_ROOT | Absolute existing approved runtime directory |
+| DEEPPROOF_WITNESS_KEY_PATH | Absolute protected witness key path |
+| DEEPPROOF_CARDANO_SERVICE_TOKEN | Matching private Cardano service token |
+| DEEPPROOF_ALLOWED_REQUEST_TYPES | money,identity_verification,message_verification |
+| DEEPPROOF_SUPPORTED_CURRENCIES | LKR,USD |
+| DEEPPROOF_RECIPIENT_REQUIRED_TYPES | money |
+| DEEPPROOF_DEMO_AUTH | 0 |
+| DEEPPROOF_BROWSER_AUTH | 1 |
+| DEEPPROOF_BROWSER_LOCAL_HTTP | 1 |
+| DEEPPROOF_BROWSER_ORIGIN | http://localhost:5173 |
+
+The listed request types, currencies and browser settings describe the validated local actual-account configuration.
+
+Configuration values must not contain leading or trailing whitespace. Collection values must not contain duplicate entries or empty items.
+
+Local HTTP browser authentication is intended only for the local integration environment.
+
+### 9. Configure the Frontend
+
+Supply the following setting to the frontend development process:
+
+```bash
+export VITE_DEEPPROOF_BROWSER_AUTH=1
+```
+
+Use the actual application entry point rather than isolated development preview HTML files.
+
+### 10. Start the Services
+
+Use separate terminals or the appropriate service-management environment.
+
+These instructions are for a newly provisioned deployment, not for restarting an existing working installation.
+
+#### Midnight Proof Server
+
+For a fresh environment with no existing proof-server container:
+
+```bash
+docker run -d --name deepproof-midnight-proof-server -p 127.0.0.1:6300:6300 midnightntwrk/proof-server:9.0.2
+curl http://127.0.0.1:6300/health
+```
+
+If the container already exists, inspect its configuration and status instead of creating another container.
+
+Do not enable verbose proof-server logging or expose the service publicly.
+
+#### Cardano Receipt Service
+
+After securely provisioning the service environment, run from the repository root:
 
 ```bash
 cd cardano
@@ -150,63 +354,278 @@ npm run build
 npm start
 ```
 
-**Backend:** With the backend environment configured in this terminal:
+#### FastAPI Backend
+
+From the repository root, with the virtual environment active and all required configuration supplied:
 
 ```bash
-source .venv/bin/activate
 python deployment.py
 ```
 
-**Frontend:**
+The validated deployment entry point binds to 127.0.0.1:8000 with one worker and access logging disabled.
+
+Do not change the worker count without reviewing database concurrency and durable recovery behaviour.
+
+#### React Frontend
+
+From the repository root, with the frontend environment configured:
 
 ```bash
 cd frontend
-VITE_DEEPPROOF_BROWSER_AUTH=1 npm run dev
+npm run dev
 ```
 
-Open [http://localhost:5173/](http://localhost:5173/). The Vite development server proxies API requests to `http://127.0.0.1:8000`.
+### Local Service Topology
 
-If running the frontend in Windows PowerShell instead, use `cd frontend`, then `$env:VITE_DEEPPROOF_BROWSER_AUTH = "1"`, then `npm run dev`. Ensure the backend is reachable from that environment.
+| Service | Port |
+| --- | --- |
+| Frontend | 5173 |
+| FastAPI backend | 8000 |
+| Cardano receipt service | 3001 |
+| Midnight proof server | 6300 |
 
-The backend health endpoint is `http://127.0.0.1:8000/health`. The Cardano health endpoint is `http://127.0.0.1:3001/health` and requires service authentication.
+Open http://localhost:5173 after the services are ready.
 
-### 5. Run tests
+These ports describe local integration, not public service exposure.
 
-From the repository root, with dependencies installed:
+### 11. Functional Deployment Verification
+
+1. Verify runtime integrity and service connectivity.
+2. Register an actual test account.
+3. Complete membership and device approval.
+4. Exercise direct sender verification.
+5. Exercise genuine Midnight corroboration.
+6. Verify Cardano Preprod receipt registration.
+7. Download and independently verify the receipt.
+8. Confirm historical acceptance remains distinguishable from current device trust.
+
+Reachable ports alone do not establish functional readiness.
+
+### Database and Recovery Protection
+
+Preserve accepted signed evidence, historical trust records, authoritative timestamps, policy decisions, receipt identities and salts, commitments, transaction hashes and durable recovery records.
+
+Never manually clear wallet ownership or uncertain submission records.
+
+Interrupted operations may require authorised operator reconciliation.
+
+Never run regression tests against live databases or inherit live wallet configuration into automated test processes.
+
+Independent clean-machine installation remains unverified.
+
+---
+
+## Testing and Validation
+
+### Final Automated Validation
+
+| Validation area | Recorded result |
+| --- | --- |
+| Full backend distribution regression | 8,877 passed |
+| Additional targeted backend security tests | 4 passed |
+| Total backend successful executions | 8,881 |
+| Frontend React tests | 2,755 passed |
+| Frontend Node.js tests | Passed |
+| Frontend strict and test TypeScript | Passed |
+| Frontend production build | Passed |
+| Cardano tests | 26 passed |
+| Cardano TypeScript validation | Passed |
+| Cardano service build | Passed |
+| Midnight runtime integrity | Passed |
+
+The four additional backend tests passed after correcting native pytest temporary-directory configuration.
+
+No application security assertions were removed or weakened.
+
+These counts describe recorded successful test executions, not necessarily unique tests.
+
+### Earlier Backend Validation
+
+Earlier validation on 5 December 2026 included 104 genuine Midnight Linux regression tests and 23 standalone deployment configuration security checks.
+
+An isolated deployment smoke test verified application startup and shutdown, runtime integrity, witness key permissions, HTTP 200 health and OpenAPI responses, database integrity and zero foreign key violations.
+
+The smoke test used temporary resources and FastAPI TestClient, not a public production deployment.
+
+### Live Integration Validation
+
+Actual-account validation used normal application timing, genuine Midnight proofs and Cardano Preprod transactions.
+
+Validated workflows included:
+
+- Account registration, authentication and logout.
+- Profile editing and password changes.
+- Session invalidation.
+- Circle creation and invitation-based onboarding.
+- Membership approval and rejection.
+- Separate device approval and additional-device registration.
+- Device compromise reporting.
+- Authoritative policy retrieval and credential readiness.
+- Direct request confirmation and rejection.
+- Early corroboration and genuine Midnight proof submission.
+- Expiry and insufficient corroboration.
+- Successful threshold-based corroboration.
+- Concern-blocking behaviour.
+- Authoritative cancellation.
+- Durable receipt registration and recovery.
+- Receipt download and independent verification.
+- Historical receipt verification after device compromise.
+
+The final live receipt audit recorded:
+
+| Check | Result |
+| --- | --- |
+| Confirmed Cardano receipts | 10 |
+| Unique transaction hashes | 10 |
+| Completed recovery records | 10 |
+| Unresolved submission intents | 0 |
+| Unresolved wallet operation ownership | 0 |
+| Database integrity | Passed |
+
+Receipt registration failures do not reverse an already persisted authoritative verification outcome.
+
+### Running Automated Tests
+
+Use an isolated test environment with temporary database paths and approved Midnight runtime provisioning where required.
+
+Do not inherit live database or wallet configuration.
+
+Backend:
 
 ```bash
-source .venv/bin/activate
 python -m pytest
-(cd frontend && npm test && npm run typecheck:test && npm run build)
+```
+
+Frontend, from the repository root:
+
+```bash
+(cd frontend && npm run typecheck:test && npm test && npm run build)
+```
+
+Cardano, from the repository root:
+
+```bash
 (cd cardano && npm run check)
 ```
 
-Use isolated test databases and follow the runtime requirements in the deployment guide for genuine proof tests. For a manual test, register accounts, create a trusted circle, approve membership and devices, create a request, submit a sender decision and verify the resulting receipt. Eligible corroboration requires provisioned Midnight credentials.
+Use native pytest temporary-directory naming.
 
-Recorded validation included 8,881 successful backend test executions (including four targeted reruns), 2,755 React tests, 26 Cardano service tests and 10 confirmed Preprod receipt registrations. These results describe the tested environment, not a guarantee of clean-machine deployment.
+Keep automated checks isolated from live wallet configuration and databases.
+
+The recorded results describe the validated local integration environment. They are not a guarantee of production readiness or exhaustive test coverage.
+
+---
 
 ## Demo Video
 
 The demonstration video is pending publication. An unlisted YouTube link will be added once available.
 
+### Subsequent Midnight Runtime Validation
+
+An isolated installation of the pinned Midnight npm dependencies and a native verifier rebuild from the official Ledger source succeeded.
+
+- Official source: https://github.com/midnightntwrk/midnight-ledger.git
+- Ledger tag: ledger-9.1.0.2
+- Ledger revision: 055e413da8dca271a8a636544ea85f705936351d
+- Node.js: 24.23.0
+- npm used during the isolated rebuild: 11.21.3
+- Rust and Cargo: 1.100.1
+- Selected malformed-input verification cases: 12/12 passed.
+- Selected genuine-proof verification cases: 8/8 passed.
+- Total native verifier executions: 40, with no failed cases.
+
+Both the original and rebuilt native verifiers demonstrated matching behaviour across these selected tests. The existing Midnight proof server was reused for genuine proof generation.
+
+The rebuilt executable has a different SHA-256 checksum. The existing backend integrity pin remains unchanged. Reviewed secure provisioning is required before substituting a rebuilt executable.
+
+Independent proof-server installation and complete fresh application installation have not yet been verified. These results do not establish exhaustive binary equivalence or unrestricted production readiness.
+
+### Midnight Source Distribution and Licensing
+
+The team's Midnight implementation source is intended for publication under Apache 2.0, subject to applicable copyright, attribution and third-party licensing requirements.
+
+This includes the team's Compact circuit source, native verifier source and proof-generation worker, following the source provenance and attribution review.
+
+Redistribution conditions for generated contract artifacts, prover and verifier artifacts, externally obtained cryptographic parameters and third-party runtime files require separate verification.
+
+The official Midnight Ledger source is available at the pinned upstream revision under Apache 2.0. Applicable upstream copyright, SPDX and NOTICE requirements must be preserved.
+
+Private witness secrets, witness encryption keys, signing keys, wallet credentials, service authentication tokens and live databases must never be published.
+
+Until the source packaging and artifact redistribution reviews are completed, genuine Midnight operation continues to require separately provisioned runtime components.
+
 ## Security Audit and Limitations
 
-DeepProof is a hackathon prototype, not a production-certified service. The final dependency audit reported one low-severity frontend development finding and eight moderate and three high-severity Cardano findings. Further remediation and testing are required before production use.
+### Final Security Assessment
 
-- The blockchain integration uses Cardano Preprod rather than mainnet.
-- Genuine Midnight operation requires a compatible provisioned runtime.
-- Secure wallet and witness configuration must be supplied separately.
-- Clean-machine deployment has not been independently certified.
+The recorded assessment was conducted on 11 December 2026.
+
+| Component | Recorded findings |
+| --- | --- |
+| Python OSV audit | 30 packages queried; no known findings returned |
+| Frontend development dependencies | 1 low |
+| Frontend production dependencies | 0 reported |
+| Cardano dependencies | 8 moderate and 3 high |
+| Critical dependency findings | 0 reported |
+
+The frontend finding concerns minimatch 11.0.9.
+
+High-severity findings in the Cardano Mesh SDK dependency tree included:
+
+- @fastify/busboy 2.1.1
+- ip-address 9.0.5
+- undici 5.29.0
+
+Audit counts can include inherited dependency findings and do not necessarily represent distinct exploitable application vulnerabilities.
+
+Python dependency consistency checks and matching pinned requirements were also verified.
+
+### Dependency Preservation
+
+An isolated remediation trial reduced the frontend audit count from one to zero and the Cardano count from eleven to nine.
+
+These trial changes were not incorporated into the final system.
+
+The validated dependency versions and lockfiles were preserved. No forced upgrades were applied.
+
+Outstanding findings require investigation, appropriate remediation and compatibility regression testing before production deployment.
+
+### Credential and Distribution Review
+
+The original 893-file application distribution was verified against its SHA-256 manifest.
+
+A local comparison checked 44 credential-like test locations and 886 text files against known private Cardano configuration values. No matches were detected.
+
+This does not establish the absence of every possible secret or independently verify personal password non-reuse.
+
+Private wallet credentials, service authentication tokens, witness encryption keys, private runtime configuration and live databases must remain outside the public repository.
+
+Publication preflight verified documentation integrity, private runtime exclusion and preservation of the existing security pins. These checks do not constitute an exhaustive secret or Git history audit.
+
+### Current Limitations
+
+- Cardano uses Preprod rather than mainnet.
+- Midnight integration uses genuine off-chain proofs, not on-chain Midnight settlement.
+- Genuine Midnight runtime provisioning is external.
+- Generated circuit artifact redistribution permission remains unresolved.
+- Independent circuit recompilation has not been completed.
+- Independent clean-machine installation has not been certified.
 - Password recovery is deferred.
-- Some extended trusted-circle lifecycle features remain outside
-  the completed implementation scope.
-- Production-scale performance, availability and penetration
-  testing remain future work.
-- DeepProof verifies request-related evidence rather than detecting
-  every possible form of AI-generated media or impersonation.
+- Additional integrated demo controls, invitation history and expanded membership administration are outside the completed release scope.
+- Not every possible live network-interruption scenario has been reproduced.
+- Exhaustive visual wireframe compliance has not been independently certified.
+- Production-scale performance, availability and penetration testing remain future work.
+- DeepProof verifies request-related evidence rather than detecting all AI-generated media.
 
-See the [Final Security Audit](docs/FINAL_SECURITY_AUDIT.md)
-for further information.
+DeepProof is an integrated hackathon prototype, not a production-certified financial or identity verification service.
+
+---
+
+## Documentation
+
+The README consolidates deployment guidance, testing results and the security assessment.
+
+Detailed historical and technical references are available in the [Documentation Index](docs/INDEX.md).
 
 ## License
 DeepProof is licensed under the Apache License, Version 2.0.

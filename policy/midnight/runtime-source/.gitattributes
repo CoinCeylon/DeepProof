@@ -1,0 +1,11 @@
+* -text -filter -ident
+
+# Preserve validated CRLF source bytes
+experiments/generate-corroboration-proof.mjs whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+licenses/MIDNIGHT-LEDGER-LICENSE whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+licenses/UPSTREAM.md whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+native-verifier/Cargo.lock whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+native-verifier/Cargo.toml whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+native-verifier/src/bin/deepproof_verify.rs whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+package-lock.json whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+package.json whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

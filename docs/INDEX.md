@@ -3,9 +3,9 @@
 ## Current release documentation
 
 - [Project overview](../README.md)
-- [Final integration status](FINAL_INTEGRATION_STATUS.md)
-- [Final security audit](FINAL_SECURITY_AUDIT.md)
-- [Deployment guide](DEPLOYMENT_GUIDE.md)
+- [Final integration status and validation](../README.md#testing-and-validation)
+- [Final security audit and limitations](../README.md#security-audit-and-limitations)
+- [Installation and deployment instructions](../README.md#getting-started)
 - [Frontend documentation](../frontend/README.md)
 - [Cardano service documentation](../cardano/README.md)
 
