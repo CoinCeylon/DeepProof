@@ -10,12 +10,8 @@ from app.request_integration import (
     configure_request_dependencies,
 )
 
-from backend.app.repositories.request_repository import (
-    initialize_request_tables,
-)
-
-from backend.app.repositories.challenge_repository import (
-    initialize_challenge_tables,
+from request_management.app.services.request_schema import (
+    initialize_request_schema,
 )
 
 
@@ -26,9 +22,14 @@ def initialize_integrated_tables(connection):
             "An active caller-owned transaction is required"
         )
 
-    initialize_request_tables(connection)
-    initialize_challenge_tables(connection)
+    initialize_request_schema(connection=connection)
     initialize_corroboration_tables(connection)
+
+    from policy.repositories.policy_repository import (
+        init_policy_tables,
+    )
+
+    init_policy_tables(connection)
 
     challenge_columns = {
         row[1]
@@ -100,12 +101,40 @@ def initialize_integrated_tables(connection):
     from decisions.durable_receipt_recovery import initialize_recovery_table
     initialize_recovery_table(connection)
 
+    from decisions.historical_trust_migrations import (
+        apply_decision_migrations,
+    )
+
+    apply_decision_migrations(connection)
+
+    from app.corroboration_history_migrations import (
+        apply_corroboration_history_migrations,
+    )
+
+    apply_corroboration_history_migrations(connection)
+
+    from app.corroboration_idempotency_migrations import (
+        apply_corroboration_idempotency_migrations,
+    )
+
+    apply_corroboration_idempotency_migrations(connection)
+
+
+
 
 def initialize_integrated_database():
 
-    database.initialize_database()
-
     with database.transaction() as connection:
+        database.initialize_foundation_tables(connection)
         initialize_integrated_tables(connection)
+
+        violations = connection.execute(
+            "PRAGMA foreign_key_check"
+        ).fetchall()
+
+        if violations:
+            raise RuntimeError(
+                "Consolidated database foreign key violations."
+            )
 
     configure_request_dependencies()

@@ -1,5 +1,11 @@
 from datetime import datetime, timezone
 
+from app import clock as historical_clock
+
+from decisions.historical_trust_store import (
+    save_decision_trust,
+)
+
 from decisions.decision_store import (
     write_connection,
     save_decision,
@@ -66,7 +72,9 @@ def accept_sender_decision(
     device_id: str,
     decision: str,
     submitted_at: datetime,
+    submission_id: str,
     connection=None,
+    authenticated_identity=None,
 ) -> dict:
 
     if decision not in (
@@ -81,9 +89,8 @@ def accept_sender_decision(
     ):
         raise ValueError("INVALID_SUBMITTED_TIME")
 
-    submitted_at = submitted_at.astimezone(
-        timezone.utc
-    )
+    from request_management.app.services.submission_service import SubmissionContext
+    SubmissionContext(submission_id=submission_id, received_at=submitted_at)
 
     with write_connection(
         connection=connection
@@ -115,6 +122,24 @@ def accept_sender_decision(
             raise ValueError(
                 "REQUEST_CONTEXT_MISMATCH"
             )
+
+        from app.account_authentication import (
+            AccountAuthenticatedIdentity,
+            revalidate_authenticated_identity,
+        )
+
+        def revalidate_account_session():
+            if isinstance(authenticated_identity, AccountAuthenticatedIdentity):
+                if (authenticated_identity.user_id != authenticated_user_id
+                        or authenticated_identity.device_id != device_id):
+                    raise ValueError("UNAUTHENTICATED")
+                revalidate_authenticated_identity(
+                    identity=authenticated_identity,
+                    circle_id=request["circleId"],
+                    connection=conn,
+                )
+
+        revalidate_account_session()
 
         issued_at = parse_utc_timestamp(
             challenge["issuedAt"]
@@ -149,7 +174,7 @@ def accept_sender_decision(
             connection=conn,
         ) is not None:
             raise ValueError(
-                "DECISION_ALREADY_RECORDED"
+                "DECISION_ALREADY_ACCEPTED"
             )
 
         if has_accepted_sender_decision(
@@ -157,7 +182,7 @@ def accept_sender_decision(
             connection=conn,
         ):
             raise ValueError(
-                "DECISION_ALREADY_RECORDED"
+                "DECISION_ALREADY_ACCEPTED"
             )
 
         if request.get("status") != "delivered":
@@ -225,8 +250,9 @@ def accept_sender_decision(
             raise ValueError("DEVICE_NOT_TRUSTED")
 
         # Verify current trust using the authoritative identity service.
-        if identity_service.is_device_trusted_now(
-            device_id,
+        if identity_service.is_circle_device_trusted_now(
+            device_id=device_id,
+            circle_id=request["circleId"],
             connection=conn,
         ) is not True:
             raise ValueError("DEVICE_NOT_TRUSTED")
@@ -239,7 +265,7 @@ def accept_sender_decision(
             require_active=True,
         )
 
-        policy_decision_id = (
+        eligibility_result = (
             verify_sender_eligibility(
                 policy_service=policy_service,
                 circle_id=request["circleId"],
@@ -254,12 +280,33 @@ def accept_sender_decision(
                 request_id=request_id,
                 device_id=device_id,
                 policy_version=request["policyVersion"],
+                decision=decision,
+                submission_id=submission_id,
+                received_at=submitted_at,
                 connection=conn,
             )
         )
 
-        signed_at = get_authoritative_time(
-            clock_service
+        def capture_trust():
+            reference = identity_service.capture_historical_trust_reference(
+                user_id=authenticated_user_id,
+                member_id=member_id,
+                circle_id=request["circleId"],
+                device_id=device_id,
+                connection=conn,
+            )
+
+            if not isinstance(reference, dict):
+                raise ValueError("DEPENDENCY_UNAVAILABLE")
+
+            return reference
+
+        revalidate_account_session()
+
+        signing_reference = capture_trust()
+
+        signed_at = historical_clock.parse_internal_timestamp(
+            signing_reference["observedAt"]
         )
 
         payload = build_signed_decision_payload(
@@ -304,26 +351,40 @@ def accept_sender_decision(
             connection=conn,
         )
 
-        verify_policy_decision_record(
-            policy_service=policy_service,
-            policy_decision_id=policy_decision_id,
-            request_id=request_id,
-            circle_id=request["circleId"],
-            member_id=member_id,
-            device_id=device_id,
-            policy_version=request["policyVersion"],
-            connection=conn,
-        )
         # Revalidate authoritative device trust before acceptance.
-        if identity_service.is_device_trusted_now(
-            device_id,
+        if identity_service.is_circle_device_trusted_now(
+            device_id=device_id,
+            circle_id=request["circleId"],
             connection=conn,
         ) is not True:
             raise ValueError("DEVICE_NOT_TRUSTED")
 
-        accepted_at = get_authoritative_time(
-            clock_service
+        revalidate_account_session()
+
+        acceptance_reference = capture_trust()
+
+        accepted_at = historical_clock.parse_internal_timestamp(
+            acceptance_reference["observedAt"]
         )
+
+        signing_observed_at = historical_clock.parse_internal_timestamp(
+            signing_reference["observedAt"]
+        )
+
+        acceptance_observed_at = historical_clock.parse_internal_timestamp(
+            acceptance_reference["observedAt"]
+        )
+
+        if not (
+            submitted_at
+            <= signing_observed_at
+            <= signed_at
+            <= signed_evidence_received_at
+            <= acceptance_observed_at
+            <= accepted_at
+            <= get_authoritative_time(clock_service)
+        ):
+            raise ValueError("INVALID_TIMESTAMP_ORDER")
 
         expiry = datetime.strptime(
             challenge["expiresAt"],
@@ -350,20 +411,30 @@ def accept_sender_decision(
             raise ValueError(
                 "INVALID_TIMESTAMP_ORDER"
             )
-        policy_service.record_policy_acceptance(
-            policy_decision_id=policy_decision_id,
-            received_at=format_timestamp(
-                evidence_received_at
-            ),
-            accepted_at=format_timestamp(
-                accepted_at
-            ),
+        record = policy_service.record_accepted_policy_decision(
             connection=conn,
+            result=eligibility_result,
+            received_at=submitted_at,
+            accepted_at=accepted_at,
         )
-
+        policy_decision_id = record.policy_decision_id
+        verify_policy_decision_record(
+            policy_service=policy_service,
+            policy_decision_id=policy_decision_id,
+            request_id=request_id,
+            circle_id=request["circleId"],
+            member_id=member_id,
+            device_id=device_id,
+            policy_version=request["policyVersion"],
+            connection=conn,
+            submission_id=submission_id,
+            decision=decision,
+            request_hash=request["requestHash"],
+        )
         verify_policy_acceptance_timestamps(
             policy_service=policy_service,
             policy_decision_id=policy_decision_id,
+            http_received_at=submitted_at,
             issued_at=challenge["issuedAt"],
             signed_at=payload["signedAt"],
             received_at=format_timestamp(
@@ -393,6 +464,17 @@ def accept_sender_decision(
             policy_decision_id=policy_decision_id,
             connection=conn,
             request_service=request_service,
+        )
+
+        save_decision_trust(
+            request_id=request_id,
+            user_id=authenticated_user_id,
+            member_id=member_id,
+            circle_id=request["circleId"],
+            device_id=device_id,
+            signing_reference=signing_reference,
+            acceptance_reference=acceptance_reference,
+            connection=conn,
         )
 
         confirmed = decision == "CONFIRMED"

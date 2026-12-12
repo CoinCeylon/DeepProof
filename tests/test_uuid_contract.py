@@ -16,33 +16,33 @@ from copy import deepcopy
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from backend.app.models.request import (
+from request_management.app.models.request import (
     RequestId,
     CanonicalRequest,
 )
 
-from backend.app.models.challenge import (
+from request_management.app.models.challenge import (
     ChallengeId,
 )
 
-from backend.app.models.receipt_verification import (
+from request_management.app.models.receipt_verification import (
     RequestId as ReceiptRequestId,
     ReceiptId,
     ReceiptEnvelope,
 )
 
-from backend.app.services.receipt_consistency_service import (
+from request_management.app.services.receipt_consistency_service import (
     is_identifier,
     validate_signed_payload_contract,
 )
 
-from backend.app.services.evidence_compatibility_service import (
+from request_management.app.services.evidence_compatibility_service import (
     EvidenceCompatibilityError,
     convert_corroboration_record,
     convert_corroboration_records,
 )
 
-from backend.app.services.finalisation_compatibility_service import (
+from request_management.app.services.finalisation_compatibility_service import (
     validate_finalisation_record,
     convert_direct_record,
 )

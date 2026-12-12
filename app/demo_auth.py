@@ -129,7 +129,7 @@ def create_demo_router(service):
     return router
 
 
-def create_person3_authentication():
+def create_demo_authentication():
     """Call only in consolidated backend with Person 3's api package installed."""
     from api.dependencies import AuthenticatedIdentity
     return DemoAuthenticationService(identity_factory=AuthenticatedIdentity)
@@ -138,3 +138,6 @@ def create_person3_authentication():
 # router using the SAME service instance passed into ApplicationServices.
 demo_authentication = DemoAuthenticationService()
 router = create_demo_router(demo_authentication)
+
+# Backward-compatible integration alias.
+create_person3_authentication = create_demo_authentication

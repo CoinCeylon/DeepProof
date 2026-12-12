@@ -1,7 +1,10 @@
+import os
+
 from app import clock
+from app.account_authentication import AccountAuthenticationService
 
 from app.demo_auth import (
-    create_person3_authentication,
+    create_demo_authentication,
 )
 
 from app.integration_adapters import (
@@ -38,7 +41,9 @@ def create_authoritative_services(
         receipt_service=receipt_service,
         clock_service=clock,
         authentication_service=(
-            create_person3_authentication()
+            create_demo_authentication()
+            if os.environ.get("DEEPPROOF_DEMO_AUTH") == "1"
+            else AccountAuthenticationService()
         ),
     )
 

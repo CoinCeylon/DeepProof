@@ -175,6 +175,13 @@ def initialise_store(db_path: str) -> None:
             )
 
 
+        from decisions.historical_trust_migrations import (
+            apply_decision_migrations,
+        )
+
+        apply_decision_migrations(connection)
+
+
 def save_challenge(
     *,
     challenge_id: str,
@@ -326,7 +333,7 @@ def save_decision(
 
         if existing is not None:
             raise DecisionValidationException(
-                DecisionError.DECISION_ALREADY_RECORDED
+                DecisionError.DECISION_ALREADY_ACCEPTED
             )
 
         if request_service is not None:

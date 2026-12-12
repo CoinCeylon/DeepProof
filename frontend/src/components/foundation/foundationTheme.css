@@ -1,0 +1,438 @@
+/*
+ * Person 1 - Shared dark-theme adaptation.
+ * Scoped to foundation screens.
+ */
+
+.dp-dashboard-theme .dp-foundation {
+  --ink: var(--dp-text-primary);
+  --accent: var(--dp-text-link);
+  --muted: var(--dp-text-secondary);
+  --line: var(--dp-border);
+  --surface: var(--dp-bg-surface);
+  --bg: var(--dp-bg-page);
+
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
+  color: var(--dp-text-primary);
+  font-family: var(--dp-font-body);
+  box-sizing: border-box;
+}
+
+.dp-dashboard-theme
+.dp-foundation[aria-label="Demo identity controls"] {
+  margin-bottom: var(--dp-space-5);
+}
+
+.dp-dashboard-theme .dp-foundation h1,
+.dp-dashboard-theme .dp-foundation h2,
+.dp-dashboard-theme .dp-foundation h3,
+.dp-dashboard-theme .dp-foundation h4 {
+  color: var(--dp-text-primary);
+  font-family: var(--dp-font-heading);
+}
+
+.dp-dashboard-theme .dp-foundation p,
+.dp-dashboard-theme .dp-foundation small,
+.dp-dashboard-theme .dp-foundation dt {
+  color: var(--dp-text-secondary);
+}
+
+.dp-dashboard-theme .dp-foundation dd,
+.dp-dashboard-theme .dp-foundation strong,
+.dp-dashboard-theme .dp-foundation label {
+  color: var(--dp-text-primary);
+}
+
+.dp-dashboard-theme .dp-foundation .dp-card {
+  background: var(--dp-dashboard-surface);
+  border-color: var(--dp-border);
+  border-radius: var(--dp-radius-xl);
+  color: var(--dp-text-primary);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 12%);
+}
+
+.dp-dashboard-theme .dp-foundation .dp-eyebrow {
+  color: #5eead4;
+}
+
+.dp-dashboard-theme .dp-foundation select,
+.dp-dashboard-theme .dp-foundation input {
+  background: var(--dp-bg-surface);
+  color: var(--dp-text-primary);
+  border-color: var(--dp-border-strong);
+  border-radius: var(--dp-radius-md);
+  font-family: var(--dp-font-body);
+}
+
+.dp-dashboard-theme .dp-foundation button {
+  font-family: var(--dp-font-body);
+  min-height: var(--dp-touch-target);
+}
+
+.dp-dashboard-theme .dp-foundation .dp-primary {
+  background: linear-gradient(
+    110deg,
+    var(--dp-action-primary),
+    #7047eb
+  );
+  color: var(--dp-white);
+  border-color: transparent;
+  border-radius: var(--dp-radius-md);
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-primary:hover:not(:disabled) {
+  background: var(--dp-action-primary-hover);
+}
+
+.dp-dashboard-theme .dp-foundation .dp-secondary {
+  background: transparent;
+  color: var(--dp-text-primary);
+  border-color: var(--dp-border-strong);
+  border-radius: var(--dp-radius-md);
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-secondary:hover:not(:disabled) {
+  background: var(--dp-bg-hover);
+}
+
+.dp-dashboard-theme .dp-foundation .dp-danger {
+  background: #991b1b;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.dp-dashboard-theme .dp-foundation button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.dp-dashboard-theme .dp-foundation :focus-visible {
+  outline: 2px solid var(--dp-border-focus);
+  outline-offset: 3px;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-error {
+  color: #fecaca;
+  background: rgb(127 29 29 / 25%);
+  border-color: #991b1b;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-rule-item,
+.dp-dashboard-theme .dp-foundation .dp-outcome {
+  background: var(--dp-bg-surface);
+  border-color: var(--dp-border);
+  color: var(--dp-text-primary);
+}
+
+.dp-dashboard-theme .dp-foundation .dp-rule-item > svg {
+  color: #5eead4;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-outcome-positive {
+  border-left-color: #34d399;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-outcome-positive > svg {
+  color: #34d399;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-outcome-negative {
+  border-left-color: #f87171;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-outcome-negative > svg {
+  color: #f87171;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-outcome-caution {
+  border-left-color: #fbbf24;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-outcome-caution > svg {
+  color: #fbbf24;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-outcome-neutral {
+  border-left-color: #94a3b8;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-outcome-neutral > svg {
+  color: #94a3b8;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-rules-timeline article {
+  background: var(--dp-bg-subtle);
+  color: var(--dp-text-primary);
+  border-top-color: #2dd4bf;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-rules-intro {
+  border-left-color: #2dd4bf;
+}
+
+@media (max-width: 600px) {
+  .dp-dashboard-theme .dp-foundation {
+    min-width: 0;
+  }
+
+  .dp-dashboard-theme .dp-foundation .dp-card {
+    padding: var(--dp-space-4);
+  }
+}
+
+/* Foundation dark refinement */
+
+/* Member and registered-device cards */
+
+.dp-dashboard-theme .dp-foundation .dp-member,
+.dp-dashboard-theme .dp-foundation .dp-member-card,
+.dp-dashboard-theme .dp-foundation .dp-device,
+.dp-dashboard-theme .dp-foundation .dp-device-card {
+  background: var(--dp-bg-surface);
+  border: 1px solid var(--dp-border);
+  border-radius: var(--dp-radius-lg);
+  color: var(--dp-text-primary);
+  box-shadow: none;
+}
+
+/* Member avatars and device icons */
+
+.dp-dashboard-theme .dp-foundation .dp-avatar,
+.dp-dashboard-theme .dp-foundation .dp-member-avatar,
+.dp-dashboard-theme .dp-foundation .dp-device-icon {
+  background: rgb(139 92 246 / 17%);
+  color: #c4b5fd;
+}
+
+/* Primary action buttons */
+
+.dp-dashboard-theme .dp-foundation button {
+  background: var(--dp-action-primary);
+  color: var(--dp-white);
+}
+
+.dp-dashboard-theme
+.dp-foundation button:hover:not(:disabled) {
+  background: var(--dp-action-primary-hover);
+}
+
+.dp-dashboard-theme .dp-foundation .dp-primary {
+  background: linear-gradient(
+    110deg,
+    #4f46e5,
+    #7c3aed
+  );
+  color: #ffffff;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-primary:hover:not(:disabled) {
+  background: var(--dp-action-primary-hover);
+}
+
+/* Secondary buttons */
+
+.dp-dashboard-theme .dp-foundation .dp-secondary {
+  background: transparent;
+  border-color: var(--dp-border-strong);
+  color: var(--dp-text-primary);
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-secondary:hover:not(:disabled) {
+  background: var(--dp-bg-hover);
+}
+
+/* Circle navigation tabs */
+
+.dp-dashboard-theme .dp-foundation .dp-tabs button,
+.dp-dashboard-theme .dp-foundation .dp-circle-tabs button {
+  background: transparent;
+  color: var(--dp-text-secondary);
+  border: 1px solid transparent;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-circle-tabs button:hover:not(:disabled),
+.dp-dashboard-theme
+.dp-foundation .dp-tabs button:hover:not(:disabled) {
+  background: var(--dp-bg-hover);
+  color: var(--dp-text-primary);
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-circle-tabs button[aria-current="page"],
+.dp-dashboard-theme
+.dp-foundation .dp-tabs button[aria-current="page"],
+.dp-dashboard-theme
+.dp-foundation .dp-circle-tabs button[aria-selected="true"],
+.dp-dashboard-theme
+.dp-foundation .dp-circle-tabs button.active {
+  background: var(--dp-bg-selected);
+  color: #c4b5fd;
+  border-color: rgb(167 139 250 / 35%);
+}
+
+/* Neutral and current-user badges */
+
+.dp-dashboard-theme .dp-foundation .dp-tag,
+.dp-dashboard-theme .dp-foundation .dp-you,
+.dp-dashboard-theme .dp-foundation .dp-demo {
+  background: var(--dp-bg-subtle);
+  color: var(--dp-text-secondary);
+}
+
+/* Trusted and active states */
+
+.dp-dashboard-theme .dp-foundation .dp-good {
+  background: rgb(16 185 129 / 13%);
+  color: #6ee7b7;
+  border: 1px solid rgb(52 211 153 / 24%);
+}
+
+/* Compromised and inactive states */
+
+.dp-dashboard-theme .dp-foundation .dp-bad {
+  background: rgb(239 68 68 / 13%);
+  color: #fca5a5;
+  border: 1px solid rgb(248 113 113 / 24%);
+}
+
+/* Device compromise action */
+
+.dp-dashboard-theme .dp-foundation .dp-report-button {
+  background: rgb(239 68 68 / 6%);
+  border: 1px solid rgb(248 113 113 / 40%);
+  color: #fca5a5;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-report-button:hover:not(:disabled) {
+  background: rgb(239 68 68 / 16%);
+  color: #fecaca;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-danger {
+  background: #b91c1c;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+/* Compromise warnings */
+
+.dp-dashboard-theme .dp-foundation .dp-compromised-notice,
+.dp-dashboard-theme .dp-foundation .dp-error {
+  background: rgb(127 29 29 / 22%);
+  border-color: rgb(248 113 113 / 40%);
+  color: #fca5a5;
+}
+
+.dp-dashboard-theme .dp-foundation .dp-reported {
+  color: #fca5a5;
+}
+
+/* Status messages */
+
+.dp-dashboard-theme .dp-foundation .dp-alert:not(.dp-error) {
+  background: rgb(13 148 136 / 12%);
+  border-color: rgb(45 212 191 / 30%);
+  color: #99f6e4;
+}
+
+/* Reset clock help */
+
+.dp-dashboard-theme .dp-foundation .dp-reset-help {
+  background: var(--dp-bg-subtle);
+  border-color: var(--dp-border);
+  color: var(--dp-text-primary);
+}
+
+.dp-dashboard-theme .dp-foundation .dp-reset-help code {
+  background: var(--dp-bg-page);
+  color: var(--dp-text-primary);
+}
+
+/* Policy availability notice */
+
+.dp-dashboard-theme .dp-foundation .dp-policy-unavailable {
+  background: var(--dp-bg-surface);
+  border-color: var(--dp-border);
+}
+
+/* Disabled controls */
+
+.dp-dashboard-theme .dp-foundation button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+/* Accessible keyboard focus */
+
+.dp-dashboard-theme .dp-foundation button:focus-visible,
+.dp-dashboard-theme .dp-foundation select:focus-visible {
+  outline: 2px solid var(--dp-border-focus);
+  outline-offset: 3px;
+}
+
+/* Persistent selected circle tab */
+
+.dp-dashboard-theme
+.dp-foundation .dp-circle-tabs button[aria-pressed="true"] {
+  background: var(--dp-bg-selected);
+  color: #c4b5fd;
+  border: 1px solid rgb(167 139 250 / 45%);
+  font-weight: 600;
+}
+
+.dp-dashboard-theme
+.dp-foundation .dp-circle-tabs button[aria-pressed="true"]:hover:not(:disabled) {
+  background: #302650;
+  color: #ddd6fe;
+}
+
+/* Current-device confirmation warning */
+
+.dp-dashboard-theme
+.dp-foundation
+section[aria-label="Confirm device compromise"] .dp-error {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  margin: 12px 0;
+  border: 1px solid rgb(248 113 113 / 35%);
+  border-radius: var(--dp-radius-md);
+  background: rgb(127 29 29 / 20%);
+  color: #fca5a5;
+  line-height: 1.6;
+}
+
+.dp-foundation
+section[aria-label="Confirm device compromise"] .dp-actions {
+  margin-top: 16px;
+}
+
+.dp-foundation
+section[aria-label="Confirm device compromise"] {
+  scroll-margin-top: 110px;
+}

@@ -2,6 +2,7 @@ import logging
 
 from app.receipt_trigger_support import (
     classify_receipt_failure,
+    ReceiptAttemptSkipped,
 )
 
 from app.cardano_client import (
@@ -97,6 +98,24 @@ def trigger_receipt_after_commit(
             "requestId": request_id,
             "status": "TRIGGERED",
             "receiptResult": receipt,
+        }
+
+    except ReceiptAttemptSkipped as skipped:
+
+        if skipped.state == "BLOCKED":
+            logger.warning(
+                "Receipt recovery blocked; operator review required"
+            )
+        else:
+            logger.debug(
+                "Receipt attempt skipped: %s",
+                skipped.status,
+            )
+
+        return {
+            "requestId": request_id,
+            "status": skipped.status,
+            "retryable": False,
         }
 
     except Exception as error:

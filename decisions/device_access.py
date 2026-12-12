@@ -15,6 +15,7 @@ def verify_authenticated_device(
     identity_service: IdentityService,
     authenticated_user_id: str,
     device_id: str,
+    circle_id: str,
     connection: sqlite3.Connection,
 ) -> bool:
     """
@@ -44,8 +45,12 @@ def verify_authenticated_device(
     if device.get("status") != "ACTIVE":
         raise ValueError("DEVICE_NOT_TRUSTED")
 
-    if identity_service.is_device_trusted_now(
-        device_id,
+    if not isinstance(circle_id, str) or not circle_id.strip():
+        raise ValueError("ACCESS_DENIED")
+
+    if identity_service.is_circle_device_trusted_now(
+        device_id=device_id,
+        circle_id=circle_id,
         connection=connection,
     ) is not True:
         raise ValueError("DEVICE_NOT_TRUSTED")

@@ -1,0 +1,214 @@
+/* Person 3 - Decision feedback */
+
+.p3-feedback {
+  --feedback-accent: #2DD4BF;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 420px;
+  padding: 20px 0 32px;
+  box-sizing: border-box;
+}
+
+.p3-feedback.is-rejected {
+  --feedback-accent: #F87171;
+}
+
+.p3-feedback.is-unavailable {
+  --feedback-accent: #FBBF24;
+}
+
+.p3-feedback-card {
+  width: min(100%, 740px);
+  box-sizing: border-box;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1px solid #304D78;
+  border-radius: 18px;
+  background: linear-gradient(
+    125deg,
+    rgba(26, 30, 62, .96),
+    rgba(9, 32, 49, .96)
+  );
+  box-shadow: 0 16px 50px rgba(0, 0, 0, .18);
+  text-align: center;
+  color: #F8FAFC;
+  font-family: Inter, sans-serif;
+}
+
+.p3-feedback-icon {
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  color: var(--feedback-accent);
+  border: 1px solid color-mix(
+    in srgb,
+    var(--feedback-accent) 40%,
+    transparent
+  );
+  background: color-mix(
+    in srgb,
+    var(--feedback-accent) 10%,
+    transparent
+  );
+}
+
+.p3-feedback-eyebrow {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--feedback-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.p3-feedback .p3-feedback-card h2 {
+  font-family: 'Space Grotesk', Inter, sans-serif;
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 700;
+  letter-spacing: -.6px;
+  line-height: 1.2;
+  color: #F8FAFC;
+}
+
+.p3-feedback .p3-feedback-description {
+  margin: 12px auto 24px;
+  color: #B4C1D8;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.p3-feedback-details {
+  display: grid;
+  gap: 0;
+  padding: 6px 18px;
+  border: 1px solid #304367;
+  border-radius: 12px;
+  background: rgba(8, 19, 38, .45);
+  text-align: left;
+}
+
+.p3-feedback-details > div {
+  display: grid;
+  grid-template-columns: 135px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, .14);
+}
+
+.p3-feedback-details > div:last-child {
+  border-bottom: 0;
+}
+
+.p3-feedback-details span {
+  color: #94A3B8;
+  font-size: 13px;
+}
+
+.p3-feedback-details strong {
+  color: #F8FAFC;
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.p3-feedback-details .p3-feedback-decision {
+  color: var(--feedback-accent);
+  font-weight: 700;
+}
+
+.p3-feedback-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 20px;
+  color: #B4C1D8;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.p3-feedback-note svg {
+  color: var(--feedback-accent);
+  flex-shrink: 0;
+}
+
+.p3-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 26px;
+}
+
+.p3-feedback-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  min-width: 190px;
+  padding: 10px 22px;
+  box-sizing: border-box;
+  border: 1px solid #7859F5;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #4F46E5, #7045F4);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.p3-feedback-back:hover {
+  background: #635BEE;
+  color: #FFFFFF;
+}
+
+.p3-feedback-back:focus-visible {
+  outline: 2px solid #A78BFA;
+  outline-offset: 4px;
+}
+
+@media (max-width: 640px) {
+  .p3-feedback {
+    padding: 8px 0 20px;
+    min-height: 0;
+  }
+
+  .p3-feedback-card {
+    padding: 22px 16px;
+  }
+
+  .p3-feedback-details > div {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+
+  .p3-feedback-actions > * {
+    width: 100%;
+  }
+}
+
+/* Structured response error colours */
+
+.p3-feedback.is-cancelled,
+.p3-feedback.is-used {
+  --feedback-accent: #94A3B8;
+}
+
+.p3-feedback.is-already-recorded {
+  --feedback-accent: #2DD4BF;
+}
+
+.p3-feedback.is-untrusted,
+.p3-feedback.is-unauthorised {
+  --feedback-accent: #F87171;
+}
+
+.p3-feedback.is-expired,
+.p3-feedback.is-uncertain {
+  --feedback-accent: #FBBF24;
+}

@@ -70,6 +70,21 @@ def test_self_compromise(client):
     assert client.get('/api/demo/circle',headers=h).status_code==403
     assert client.get('/api/demo/circle',headers=auth(client,device='device_mum_02')).status_code==200
 
+def test_time_one_minute(client):
+    h = auth(client, 'alex', 'device_alex_01')
+    before = clock.now()
+
+    response = client.post(
+        '/api/demo/time/advance',
+        headers=h,
+        json={'minutes': 1},
+    )
+
+    assert response.status_code == 200
+    assert response.json()['simulated'] is True
+    assert (clock.now() - before).total_seconds() >= 60
+
+
 def test_time_admin(client):
     h=auth(client,'alex','device_alex_01')
     before=clock.now()
@@ -79,9 +94,22 @@ def test_time_admin(client):
     assert (clock.now()-before).total_seconds()>=900
     assert client.get('/api/time',headers=h).status_code==200
 
-def test_time_nonadmin(client):
-    assert client.post('/api/demo/time/advance',headers=auth(client),json={'minutes':5}).status_code==403
+@pytest.mark.parametrize('minutes', [1, 5, 10])
+def test_time_nonadmin(client, minutes):
+    assert client.post(
+        '/api/demo/time/advance',
+        headers=auth(client),
+        json={'minutes': minutes},
+    ).status_code == 403
 
-@pytest.mark.parametrize('minutes',[1,-5,True,'5'])
+
+@pytest.mark.parametrize('minutes', [1, 5, 10])
+def test_time_unauthenticated(client, minutes):
+    assert client.post(
+        '/api/demo/time/advance',
+        json={'minutes': minutes},
+    ).status_code == 401
+
+@pytest.mark.parametrize('minutes',[0,2,15,-5,True,'5'])
 def test_time_invalid(client,minutes):
     assert client.post('/api/demo/time/advance',headers=auth(client,'alex','device_alex_01'),json={'minutes':minutes}).status_code==422

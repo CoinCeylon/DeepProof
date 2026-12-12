@@ -1,7 +1,11 @@
 """Persistent post-commit recovery; no network calls inside SQLite transactions."""
 from contextlib import closing
 from app import database
-from app.receipt_trigger_support import ReceiptTriggerAdapter, classify_receipt_failure
+from app.receipt_trigger_support import (
+    ReceiptTriggerAdapter,
+    ReceiptAttemptSkipped,
+    classify_receipt_failure,
+)
 from app.cardano_client import CardanoResponseError
 
 
@@ -21,7 +25,7 @@ class DurableReceiptTrigger(ReceiptTriggerAdapter):
         with database.transaction() as conn:
             row = conn.execute('SELECT state FROM receipt_recovery WHERE request_id=?', (request_id,)).fetchone()
             if row and row['state'] != 'RETRY':
-                raise CardanoResponseError('Receipt attempt already recorded; recovery suppressed')
+                raise ReceiptAttemptSkipped(row['state'])
             conn.execute('''INSERT INTO receipt_recovery(request_id,state,status)
                 VALUES (?, 'IN_PROGRESS','IN_PROGRESS')
                 ON CONFLICT(request_id) DO UPDATE SET state='IN_PROGRESS',status='IN_PROGRESS',attempts=attempts+1''', (request_id,))

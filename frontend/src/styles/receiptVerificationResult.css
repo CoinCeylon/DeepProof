@@ -1,0 +1,120 @@
+.dp-receipt-result {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  width: 100%;
+  max-width: 860px;
+  color: #e5edf8;
+  color-scheme: dark;
+}
+
+.dp-receipt-result-summary,
+.dp-receipt-result-midnight {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  background: #111b2e;
+}
+
+.dp-receipt-result-summary h2,
+.dp-receipt-result-midnight h3 {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+}
+
+.dp-receipt-result-verdicts,
+.dp-receipt-result-midnight dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.dp-receipt-result-verdicts > div,
+.dp-receipt-result-midnight dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.dp-receipt-result dt {
+  color: #b7c5d8;
+  font-size: 0.85rem;
+}
+
+.dp-receipt-result dd {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dp-receipt-result-reference,
+.dp-receipt-result-guidance {
+  margin: 1rem 0 0;
+  color: #b7c5d8;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.dp-receipt-result-notice,
+.dp-receipt-result-warning {
+  padding: 0.8rem;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  border-radius: 8px;
+  background: rgba(251, 191, 36, 0.07);
+  color: #fde68a;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.dp-receipt-result-warning {
+  margin: 1rem 0 0;
+}
+
+.dp-receipt-result-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.dp-receipt-result-button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.75rem 1.2rem;
+  border: 1px solid #93c5fd;
+  border-radius: 8px;
+  background: #1d4ed8;
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dp-receipt-result-button:hover {
+  background: #1e40af;
+}
+
+.dp-receipt-result-button:focus-visible {
+  outline: 2px solid #bfdbfe;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .dp-receipt-result-summary,
+  .dp-receipt-result-midnight {
+    padding: 1rem;
+  }
+
+  .dp-receipt-result-verdicts > div,
+  .dp-receipt-result-midnight dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .dp-receipt-result-button {
+    width: 100%;
+  }
+}

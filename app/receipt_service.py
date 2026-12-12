@@ -730,6 +730,7 @@ class ReceiptService:
         corroboration_provider,
         registration_provider,
         receipt_lookup_provider=None,
+        request_status_provider=None,
     ):
         self.connection_factory = connection_factory
         self.finalisation_provider = finalisation_provider
@@ -737,6 +738,16 @@ class ReceiptService:
         self.corroboration_provider = corroboration_provider
         self.registration_provider = registration_provider
         self.receipt_lookup_provider = receipt_lookup_provider
+
+        if (
+            request_status_provider is not None
+            and not callable(request_status_provider)
+        ):
+            raise TypeError(
+                "Invalid request status provider"
+            )
+
+        self.request_status_provider = request_status_provider
 
     def create_receipt_for_request(self, request_id):
         """
@@ -759,6 +770,37 @@ class ReceiptService:
                 )
 
             connection.execute("BEGIN")
+
+            # 77.13B: Authoritative receipt lifecycle protection
+            if self.request_status_provider is not None:
+                request = self.request_status_provider(
+                    request_id,
+                    connection=connection,
+                )
+
+                if (
+                    not isinstance(request, dict)
+                    or request.get("requestId") != request_id
+                ):
+                    raise ReceiptOrchestrationError(
+                        "Authoritative request context unavailable"
+                    )
+
+                status = request.get("status")
+
+                if status == "cancelled":
+                    raise ReceiptOrchestrationError(
+                        "Cancelled requests cannot generate receipts"
+                    )
+
+                if status not in (
+                    "confirmed",
+                    "rejected",
+                    "expired",
+                ):
+                    raise ReceiptOrchestrationError(
+                        "Request is not in a finalisable state"
+                    )
 
             finalisation = self.finalisation_provider(
                 request_id,
@@ -798,6 +840,26 @@ class ReceiptService:
                 raise ReceiptOrchestrationError(
                     "Finalisation request mismatch"
                 )
+
+            if self.request_status_provider is not None:
+                expected_status = {
+                    "DIRECTLY_AUTHORISED": "confirmed",
+                    "REJECTED": "rejected",
+                    "CORROBORATED_NOT_AUTHORISED": "expired",
+                    "UNVERIFIED": "expired",
+                }.get(finalisation["outcome"])
+
+                if (
+                    expected_status is None
+                    or status != expected_status
+                    or request.get("requestHash")
+                    != finalisation["requestHash"]
+                    or request.get("policyVersion")
+                    != finalisation["policyVersion"]
+                ):
+                    raise ReceiptOrchestrationError(
+                        "Request and finalisation binding mismatch"
+                    )
 
             direct_decision = (
                 self.sender_decision_provider(

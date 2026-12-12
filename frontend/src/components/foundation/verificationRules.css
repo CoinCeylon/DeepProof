@@ -1,0 +1,179 @@
+﻿.dp-rules {
+  display: grid;
+  gap: 18px;
+}
+
+.dp-rules .dp-card {
+  margin: 0;
+}
+
+.dp-rules h2 {
+  margin-bottom: 14px;
+}
+
+.dp-rules p {
+  line-height: 1.65;
+}
+
+.dp-rules-intro {
+  border-left: 4px solid #16836c;
+}
+
+.dp-rules-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dp-rule-item {
+  border: 1px solid #dce4e8;
+  border-radius: 12px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.dp-rule-item > svg {
+  width: 22px;
+  height: 22px;
+  color: #16836c;
+  margin-bottom: 8px;
+}
+
+.dp-rule-item h3 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+.dp-rule-item p {
+  font-size: 14px;
+  margin: 0;
+}
+
+.dp-outcomes {
+  display: grid;
+  gap: 12px;
+}
+
+.dp-outcome {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid #dce4e8;
+  border-left: 4px solid;
+  border-radius: 10px;
+  padding: 14px;
+  background: #fff;
+  color: #243447;
+}
+
+.dp-outcome > svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.dp-outcome h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.dp-outcome p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.dp-outcome strong {
+  display: block;
+  margin-top: 8px;
+}
+
+.dp-outcome-positive {
+  border-left-color: #16836c;
+}
+
+.dp-outcome-positive > svg {
+  color: #16836c;
+}
+
+.dp-outcome-negative {
+  border-left-color: #b83245;
+}
+
+.dp-outcome-negative > svg {
+  color: #b83245;
+}
+
+.dp-outcome-caution {
+  border-left-color: #b7791f;
+}
+
+.dp-outcome-caution > svg {
+  color: #b7791f;
+}
+
+.dp-outcome-neutral {
+  border-left-color: #64748b;
+}
+
+.dp-outcome-neutral > svg {
+  color: #64748b;
+}
+
+.dp-rules-timeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.dp-rules-timeline article {
+  display: grid;
+  gap: 6px;
+  padding: 14px 10px;
+  border-top: 3px solid #16836c;
+  border-radius: 6px;
+  background: #f3f7f7;
+  color: #243447;
+  text-align: center;
+}
+
+.dp-rules-timeline span {
+  font-size: 13px;
+}
+
+.dp-rules-note {
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.dp-rules-list {
+  padding-left: 22px;
+  line-height: 1.8;
+}
+
+.dp-rules-list li {
+  margin-bottom: 6px;
+}
+
+.dp-rules-limitations {
+  border-left: 4px solid #64748b;
+}
+
+@media (max-width: 600px) {
+  .dp-rules-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dp-rules-timeline {
+    grid-template-columns: 1fr;
+  }
+
+  .dp-rules .dp-heading {
+    flex-wrap: wrap;
+  }
+
+  .dp-outcome {
+    padding: 12px;
+  }
+}
