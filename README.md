@@ -220,17 +220,143 @@ blockchain receipt registration.
 
 ## Backend and API Architecture
 
+### 6.1 Backend Architecture and Module Organisation
+The DeepProof backend uses a modular architecture implemented in Python using the FastAPI framework (FastAPI, n.d.), while each component is built according to functional responsibilities, separating account management, request processing, decision handling, policies and cryptographic proofs (ByteBunch, 2026). This structure supports maintainability, testing at a component level and integration via shared service contracts (ByteBunch, 2026). 
+
+The backend exposes REST API endpoints where communication occurs between the DeepProof frontend with authoritative application services. Midnight provides privacy preserving proof generation and verification while a dedicated separate TypeScript based Cardano service manages blockchain receipt registration and commitment verification. (ByteBunch, 2026). 
+
+**Table 6.1: Backend Module Organisation**
+
+
+| Module | Responsibility |
+| --- | --- |
+| api/ | Application API routes, service dependencies and error handling |
+| app/ | Authentication (user identity, membership), device trust, database and integration service |
+| request_management/ | Verification request and challenge lifecycle management |
+| decisions/ | Signing decisions, finalization and receipt processing, outcome determination |
+| policy/ | Policy enforcement, eligibility, Midnight proof integration |
+| cardano/ | Blockchain receipt registration, commitment verification, transaction recovery |
+| shared/ | Shared formats, digital signatures, canonicalisation and commitment utilities |
+| tests/ | Integration tests and consolidated backend regression |
+| docs/ | Technical specifications and documentation for integration |
+
+
+Note: Information has been taken based on the DeepProof consolidated backend repository (ByteBunch, 2026).
+
+### 6.2 Application Initialisation and Core Services
+DeepProof uses the application factory mechanism to initialise its FastAPI backend. The ‘main.py’ module manages the integrated database initialisation, creation of core services and API route registration. The consolidated application initialises the genuine Midnight runtime and connects all the components related to policy enforcement, account onboarding, request management, corroboration and receipt services.  (ByteBunch, 2026) The entry point for deployment is ‘deployment.py’ . Prior to starting the application, the modules checks that the necessary configuration options and runtime sources are set, invalid or missing mandatory configurations prevents launch of the application, supporting fail closed behaviour.
+
+Additionally, ‘recover_receipts.py’ offers a distinct entry point to handle pending receipt operations and recovery interrupted registration procedures.(ByteBunch, 2026) 
+### 6.3 Authentication, Identity and Session Management
+DeepProof enables account registration and authentication using email and password mechanisms. Upon successful authentication, the backend sends a bearer token that is opaque and associated with a persistent account session. Authenticated API requests use the token as part of the user’s identity to get their account, device and circle data. 
+
+The backend deals with session time outs, revocations, logouts, profile updates and password. Registration does not equate to being a member of the trusted circle or device authorisation. Performing verification related operations also requires additional identity and trust checks to ensure that authentication and authorisation remains separate. (ByteBunch, 2026) 
+### 6.4 Circle, Membership and Device Management
+DeepProof manages trusted circles via backend services, which include mechanisms that support the creation of trusted circles, single use invitations, membership applications and administrative approval for circle membership. The tracking of membership includes records of user roles, permissions and status, enabling the backend to enforce circle access control.
+
+Device registration and membership approval are handled separately. Newly registered devices should have the necessary level of trust approval before gaining verification access. Backend also includes mechanisms that support returning device recognition, device compromise reporting and historical membership and device trust records. These mechanisms provide assurance that having an account authentication alone does not grant authority to carry out verification operations.(ByteBunch, 2026)
+### 6.5 Request and Challenge Management
+The request management module handles the creation, validation, locking and lifecycle of verification requests. Once requests have been validated, they are canonicalised and hashed to ensure a consistent request identity and protect the integrity of the original information.
+
+Each locked request has a corresponding challenge containing a cryptographic commitment, challenge in creation timestamp and an expiry timestamp. This is how verification is bound to the corresponding request.
+
+The backend component manages request status, challenge expiry, cancellation and corroboration availability and ensures correctness of their lifecycle due to use of authoritative server side timing mechanisms. All these mechanisms prevent invalid lifecycle transitions and restrict evidence submission based on current request state and applicable policy requirements.(ByteBunch, 2026)
+
+### 6.6 Decision Processing and Finalisation
+The decision processing component involves the evaluation of accepted sender decisions and corroborative evidence against the relevant verification policies. The outcome engine identifies whether the request directly approved by the sender, rejected, corroborated but not authorised or unverified.
+
+The finalisation workflow records the authoritative record of the outcome and coordinates the subsequent receipt processing. Direct sender authorisation remains distinct from trusted circle corroboration so that supporting evidence is not viewed as sender consent. The finalisation records ensure the verification outcome and its associated evidence for retrieval and verification.(ByteBunch, 2026)
+
+### 6.7 Corroboration and Receipt Services
+The corroboration service handles supporting evidence from trusted circle members when corroboration is allowed. It integrates Midnight proof verification with authoritative policy and the lifecycle before accepting evidence.
+
+The main responsibilities of the corroboration service include:
+- Verifying and validating proofs submitted alongside their respective request context.
+- Revalidating membership, device trust and policies associated with the request lifecycle.
+- Preventing duplicate corroboration by the same member.
+- Atomically persisting accepted policy decisions and corroboration evidence.
+- Preserving original evidence and timestamps as well as the associated proof references throughout the process of historical retries.
+
+The receipt service operates following request finalisation and is responsible for:
+- Creating receipts containing the verification outcome and associated evidence.
+- Coordinating receipt commitment generation and Cardano registration.
+- Managing the persistence of receipts and managing registration failures.
+- Enabling receipt verification independently.
+Receipt processing occurs separately from request finalisation, which means that any failures in the blockchain registration process will not affect an outcome that was already verified and documented. (ByteBunch, 2026)
+
+### 6.8 REST API Architecture and Key Endpoints
+DeepProof exposes REST API endpoints through FastAPI to enable communication between frontend and backend services using HTTP methods and JSON based request and response structures. The endpoints are logically organised based on their functional responsibilities,  including authentication, circle management, request processing, Midnight proof generation and receipt verification.
+
+**Table 6.2: Key REST API Endpoints**
+
+| HTTP Method | API Endpoint | Purpose |
+| --- | --- | --- |
+| POST | /api/auth/register | Register user account |
+| POST | /api/auth/login | Authenticate a user |
+| GET | /api/auth/session | Retrieve the current session |
+| POST | /api/circles | Create a trusted circle |
+| GET | /api/circles/{circleId} | Retrieve circle information |
+| POST | /api/account/devices/register | Register a device |
+| POST | /api/requests | Create a verification request |
+| GET | /api/requests | Retrieve the user’s request |
+| GET | /api/requests/{requestId}/status | Retrieve authoritative request status |
+| GET | /api/challenge/inbox | Retrieve actionable sender challenges |
+| POST | /api/challenges/{challengeId}/decision | Submit a direct sender decision |
+| POST | /api/requests/{requestId}/early-corroboration | Request early corroboration |
+| GET | /api/midnight/credentials/{circle_id}/status | Retrieve credential status |
+| POST | /api/midnight/requests/{request_id}/proof | Generate a Midnight proof |
+| POST | /api/requests/{request_id}/corroborations | Submit corroboration evidence |
+| POST | /api/requests/{request_id}/cancel | Cancel an eligible request |
+| GET | /api/requests/{requestId}/result | Retrieve or resolve the verification outcome |
+| POST | /api/receipts/verify | Independently verify a receipt |
+
+
+Note: Selected endpoints from DeepProof consolidated backend repository (ByteBunch, 2026). Consult the final backend route definitions for exact paths and parameter names.
+
+Protected endpoints require authentication and applicable authorisation to be executed. Detailed specifications for each endpoint including model classes, request and response models, are documented in the backend repository. API availability does not mean the respective frontend functionality has already been implemented.
+### 6.9 API Security, Error Handling and Integration Status
+DeepProof provides API security via authenticated sessions, validated device identity checks, circle specific permissions and server side request validation. Protected operations require valid authorisations before accessing or modifying to protect application data. 
+
+The backend provides standardised errors with specific HTTP status codes to distinguish different failure conditions.
+
+**Table 6.3: API Error Handling**
+
+
+| HTTP Status Code | Description |
+| --- | --- |
+| 400 | Invalid request or context binding |
+| 401 | Missing or invalid authentication |
+| 403 | Access denied or insufficient permissions |
+| 409 | Conflict with the current system state |
+| 413 | Request payload exceeds the permitted size |
+| 415 | Unsupported media type |
+| 422 | Invalid request data or submission structure |
+| 429 | Request rate or processing capacity exceeded |
+| 503 | Required service or dependency unavailable |
+
+
+Note: selected error responses from the DeepProof consolidated backend.  (ByteBunch, 2026)
+
+DeepProof follows a fail closed API behaviour which refuses any operation when mandatory validation or service dependencies are unavailable. The back end provides endpoints that support the required principal verification. However, the frontend integration handover identifies outstanding requirements including authorised corroboration retrieval, corroboration receipt history, stored receipt retrieval and other supporting workflows. These require to be reconciled during final system integration. (ByteBunch, 2026)
+
+
+> Final integration update: The preceding handover observations describe an earlier integration stage. See Testing and Validation and the final integration status documentation for the validated final workflows and remaining limitations.
+
+### 6.10 Idempotency and Submission Reconciliation
+
 DeepProof implements durable, idempotency based mechanisms to ensure submission consistency when corroboration requests have been submitted in error and are reprocessed because of a network failure or uncertain responses. DeepProof allows an idempotency key to be optionally associated with an authenticated user, device, request and submission content.
 
 When an identical submission request is made and the same key is provided, the backend preserves the original submission identifier and receipt timestamp. If the same key is reused to submit different content, this will result in a conflict response. Submission identities are stored in an SQLite database, allowing reconciliation across application restarts.
 
 Idempotency does not bypass authentication, policy or evidence acceptance requirements, but allows consistent retry handling while preserving evidence integrity and preventing duplicate acceptance.(ByteBunch, 2026)
 
-7. Database Architecture
+---
+
+## Database Architecture
 
 ### 7.1 Database Design and Storage Architecture
 
-The DeepProof Utilizes SQLite as its relational database management system Providing persistent storage through a lightweight, file based architecture that does not require a separate database server
+DeepProof utilises SQLite as its relational database management system Providing persistent storage through a lightweight, file based architecture that does not require a separate database server
 
 The storage architecture consists of an application database that is used across the platform as managed by the Python backend and a second isolated receipt database that is managed by the TypeScript based cardano service. This separation is an important architectural decision that separates core application data from blockchain registration and transaction recovery data
 
@@ -240,7 +366,7 @@ Both databases are set up with foreign key constraints and use a transactional m
 
 DeepProof makes use of two separate SQLite databases to ensure smooth functioning of the application and blockchain related receipt management.
 
-**Table 4: Database Responsibilities**
+**Table 7.1: Database Responsibilities**
 
 | Database | Stored Information |
 | --- | --- |
@@ -256,7 +382,7 @@ Thus, both the management of blockchain registration and transaction recovery ca
 ### 7.3 Database Schema and Main Entities
 
 The DeepProof database schema is structured to persistently store records according to their  functional responsibilities, providing support for identity management, trusted circles, request validation, policy enforcement, cryptographic evidence and blockchain receipts registration as well as other functionalities.
-**Table 5: Main Database Entities and Responsibilities**
+**Table 7.2: Main Database Entities and Responsibilities**
 
 | Entity Group | Main Database Tables | Responsibility |
 | --- | --- | --- |
@@ -267,7 +393,7 @@ The DeepProof database schema is structured to persistently store records accord
 | Request management | requests, challenges, request_cancellations | Verification requests, challenge issuance and cancellation records |
 | Decision and finalisation | decisions, finalisations | Sender decisions and authoritative verification outcomes |
 | Corroboration | corroborations, corroboration_submission_identities, corroboration_historical_references | Supporting evidence, submission reconciliation and historical references |
-| Policy management | policy_snapshots, policy_decisions, policy_refusals, policy_audit | Version policies, policy evaluation and audit records |
+| Policy management | policy_snapshots, policy_decisions, policy_refusals, policy_audit | Versioned policies, policy evaluation and audit records |
 | Midnight credentials and proofs | member_credentials, midnight_witnesses, stored_proofs | Credential records, private witness storage and proof persistence |
 | Receipt management and Recovery | receipt_recovery, receipts, receipt_submission_intents, receipt_wallet_resolutions, receipt_wallet_operation_owner | Receipt persistence, blockchain registration and transaction recovery |
 
@@ -304,7 +430,7 @@ In both SQLite databases foreign keys are explicitly enabled to ensure enforceme
 
 ### 7.6 Database Initialisation and Migrations
 
-Deep proof creates and initializes an application database through foundation and integrated schema initialisation routines. It creates the necessary tables, allows foreign keys and implements a schema migration that takes place in control transactions.
+DeepProof creates and initializes an application database through foundation and integrated schema initialisation routines. It creates the necessary tables, allows foreign keys and implements a schema migration that takes place in control transactions.
 
 Additive migrations introduce new columns and supporting structures while still ensuring that existing data is retained. Specialised migration routines are used to manage all of the DeepProof entities, historical decision evidence, corroboration history and idempotency records. The integrated initialisation process also performs foreign key Integrity checks during the initialisation process, which will automatically reject incompatible schema structures that require explicit migration.(ByteBunch, 2026).
 
@@ -314,25 +440,336 @@ The Cardano service independently initialises its receipt database using conditi
 
 DeepProof uses SQLite transactions to ensure atomicity and consistency during database operations. In this case the backend uses BEGIN IMMEDIATE to secure a write transaction before altering records. Committing successful operations and rolling back changes when exceptions occur. Upon corroboration acceptance, mandatory validation is repeated within the write transaction to reduce race conditions and prevent duplicate acceptance. The persistent process for the proof is already completed before this transaction begins, reducing the duration of database write locks.
 
-The Cardano receipt database uses a Write Ahead Logging (WAL), immediate write transactions and busy time out of 5000 millisecond to manage concurrent database access. By these mechanisms, together with database constraints and application level validation, support consistent state transitions and preserve data integrity during concurrent operations
+The Cardano receipt database uses a Write Ahead Logging (WAL), immediate write transactions and busy timeout of 5,000 milliseconds to manage concurrent database access. By these mechanisms, together with database constraints and application level validation, support consistent state transitions and preserve data integrity during concurrent operations
 
----
+### 7.8 Historical Evidence and Recovery State Preservation
 
-## Database Architecture
-
-DeepProof preserves historical verification evidence to support subsequent auditing and receipt verification. All corroboration records that get accepted retain, unchanged the original signed payload along with its digital signature, the device and member identifiers, receipt and acceptance timestamps, as well as policy decision identifier associated with the transaction. In addition, historical device trust and credential records can be used to prove that device trust conditions applicable at time of receipt acceptance were met.
+DeepProof preserves historical verification evidence to support subsequent auditing and receipt verification. All corroboration records that get accepted retain, unchanged the original signed payload along with its digital signature, the device and member identifiers, receipt and acceptance timestamps, as well as policy decision identifier associated with the transaction. In addition, historical device trust and credential records can be used to prove that device trust conditions applicable at time of evidence acceptance were met.
 
 Recovery information is also preserved across both databases. The application database maintains request level receipt recovery states and attempt counts, while the Cardano receipt database preserves receipt content, cryptographic salts, commitments, transaction hashes, signed transactions and submission intents.
 
 These mechanisms facilitate recovery following the service interruptions due to unforeseen issues without regenerating receipts or resubmitting blockchain transactions. Any transaction status that cannot be determined is reconciled before new submission attempts, preserving the integrity of existing evidence and registration records (ByteBunch, 2026).
 
-8. Security and Cryptography
+---
+
+## Verification Workflow
+
+
+The principal verification and finalisation paths are described in Backend and API Architecture. The actual application additionally enforces
+request expiry, cancellation restrictions, early corroboration
+conditions, eligibility checks and transactional safeguards.
+
+Cancelled requests do not produce a final verification receipt.
+
+---
+
+## Verification Outcomes
+
+DeepProof distinguishes four final verification outcomes.
+
+| Outcome | Meaning |
+| --- | --- |
+| **Directly Authorised** | The expected sender has provided an accepted, cryptographically verified authorisation. |
+| **Rejected** | The expected sender has provided an accepted, cryptographically verified rejection. |
+| **Not Directly Authorised** | The applicable corroboration policy has been satisfied, but direct authorisation has not been established. |
+| **Unverified** | The available evidence does not satisfy the applicable verification requirements. |
+
+### Important Distinction
+
+Corroboration is not equivalent to direct authorisation.
+
+Even when sufficient eligible trusted-circle members support a
+request, DeepProof does not represent their collective support as
+an authorisation from the expected sender.
+
+The backend evaluates evidence using the applicable policy snapshot,
+request state, eligibility requirements and timing conditions.
+
+---
+
+## Midnight Integration
+
+DeepProof integrates Midnight technology to support privacy-preserving
+corroboration verification.
+
+Zero-knowledge proofs allow relevant verification conditions to be
+demonstrated without unnecessarily disclosing the underlying
+private witness information.
+
+The integration includes:
+
+- Corroboration credential handling.
+- Request-bound proof generation.
+- Proof verification.
+- Trusted-circle eligibility enforcement.
+- Historical proof evidence preservation.
+- Integration with the backend policy evaluation process.
+
+Midnight proof generation and verification were exercised during
+the integrated application validation.
+
+The final system does not treat a simulated proof as equivalent
+to a genuine verified proof.
+
+Private witness material, provisioned runtime files and other
+sensitive local configuration are excluded from this repository.
+
+---
+
+## Cardano Integration
+
+### 11.1 Purpose of Cardano in DeepProof
+
+DeepProof integrates Cardano as a decentralised verification layer for validation receipts. DeepProof allows independent validation of blockchain evidence that a particular receipt commitment has been registered, reducing dependency on the application database being the sole point of integrity assurance.
+
+After a request finishes, DeepProof constructs a verification receipt and creates a salted cryptographic commitment that represents what it contains. This commitment is committed on the Cardano preprod network, enabling verification after that to ensure a receipt was not changed, but doesn’t require publishing the receipt in full on-chain.
+
+Cardano supports three principal objectives as,
+- Integrity assurance: Uses cryptographic commitment checking to identify whether receipt content has been changed or modified.
+- Independent verification: Enables verification of the commitment registered on blockchain against transaction metadata.
+- Privacy preservation: Protects private request information, identities and verification evidence from being on-chain or accessible for any purposes other than what is necessary.
+
+Cardano has no authority to make any decisions about whether a particular request was or is not approved, or whether corroboration evidence satisfies the applicable policy. These decisions remain the responsibility of the backend policy engine. Midnight verifies applicable cryptographic proofs. Thus, the registration failure does not influence the original verification result. (ByteBunch, 2026).
+
+### 11.2 Cardano Network and Service Architecture
+
+DeepProof uses the Cardano preprod test network in order to show use of blockchain for receipt management and independent verification of receipt commitment, without relying on actual transactions on the cardano main network.
+The integration with Cardano is represented by a separate service built in Node.js, TypeScript and Express. The service utilizes mesh SDK and Blockfrost for interacting with the Cardano network, while maintaining a separate SQLite database for persistent receipt generation and recovery records of transactions.
+
+**Table 11.1: Cardano Service Architecture and Technologies**
+
+| Component | Technology/ Configuration | Responsibility |
+| --- | --- | --- |
+| Blockchain network | Cardano preprod | On-chain receipt commitment registration |
+| Service runtime | Node.js | Execution of blockchain integration operations |
+| Programming language | TypeScript | Type-safe service implementation |
+| API framework | Express | Communication with the Python backend |
+| Blockchain SDK | Mesh SDK | Transaction construction and wallet integration |
+| Blockchain provider | Blockfrost | Transaction submission and blockchain data retrieval |
+| Persistent storage | SQLite | Receipt registration and recovery-state preservation |
+| Service port | 3001 | Cardano service communication endpoint |
+| Transaction metadata label | 2026 | Identification of DeepProof commitment metadata |
+
+Note: Architecture and configuration derived from the DeepProof implementation and final system integration summary (ByteBunch, 2026).
+
+The python backend interacts with the Cardano service via authenticated API calls. The separation enables application level verification and transaction processing with the blockchain to be handled independently. These records provide durable registration records and support transaction reconciliation and recovery following service interruptions.
+
+The Cardano service does not determine verification reserved from the original outcome. Its responsibility is to store the result and independently validate the cryptographic commitment corresponding to the receipt completed.
+
+### 11.3 Blockfrost and Wallet Integration
+
+DeepProof utilizes Blockfrost for its blockchain connectivity and employs the Mesh SDK to interface with its Cardano wallet and perform transaction operations. The Cardano service uses its preproduction wallet to build, sign and submit transactions including receipt commitments.All wallet operations are managed via the service rather than the user of the application. This allows users to review requests and obtain blockchain-backed receipts without the need to have a personal cardano wallets.
+Each service has provisioned the Blockfrost project identifier, the wallet mnemonic and service authentication tokens through secure environment configurations. These credentials are excluded from the public repository. Wallet or provider failures are handled independently of the authoritative request outcome, and this ensures that the blockchain availability does not determine whether the request was legitimately authorised.(ByteBunch, 2026).
+
+### 11.4 Receipt Construction and Commitment Generation
+
+Once a request is finalised, DeepProof generates a structured verification receipt containing the authoritative outcome and associated evidence. The receipt provides a record of the outcome which can be subsequently verified independently.
+
+The receipt is organized into an inner receipt and an accompanying verification envelope.
+
+| Component | Contents |
+| --- | --- |
+| Receipt identity | Receipt version, receipt identifier and request identifier |
+| Request binding | Original request hash |
+| Outcome information | Final outcome, reason code and applicable policy version |
+| Verification evidence | Accepted signed evidence and associated historical acceptance information |
+| Timestamp | Receipt creation time |
+| Verification envelope | Cryptographic salt and Cardano registration information |
+
+The inner receipt is canonicalized using JSON Canonicalization Scheme (JCS), As described in RFC 8785, to ensure the consistent cryptographic representation in the backend Python and TypeScript Cardano service (Rundgren et al., 2020).
+A secure cryptographic 32 byte salt is generated for each receipt and used to produce the commitment which is calculated as:
+C = Hex(SHA-256(P ∥ S ∥ JCS(R)))
+- C - The hexadecimal receipt commitment
+- P - The domain separator DeepProof:receipt:v1:
+- S - The 32-byte salt
+- R - The inner receipt
+- || - Byte concatenation
+
+The salt is represented externally as 64 lowercase hexadecimal characters and decoded into original bytes before hashing. Cardano registration information is not included in the commitment calculation, allowing the registration status to be updated without modifying the original receipt commitment. (ByteBunch, 2026).
+
+### 11.5  Transaction Metadata and Blockchain Registration
+
+DeepProof records receipts via the Cardano preproduction network through the use of transaction metadata. The implementation utilises metadata label 2026 And metadata version 1 to indicate the receipts’ commitment format
+
+| Metadata element | Value |
+| --- | --- |
+| Metadata label | 2026 |
+| Version field (v) | 1 |
+| Commitment field (hash) | 64 character lowercase hexadecimal SHA-256 commitment |
+| Blockchain network | Cardano Preprod |
+
+The registration process involves constructing the receipt commitment, preparing and signing a Cardano transaction, submitting the transaction and confirming that the metadata was recorded properly using blockchain provider services.
+
+The transaction identifier and registration status are subsequently associated with the receipt that was stored. The interface provides the link to the corresponding Cardano explorer transaction with the receipt interface. The only metadata that includes application specific data is the receipts commitment and metadata version while any sensitive user details, identities, signed evidence and the private proof material stays off chain (ByteBunch, 2026).
+
+See [Cardano and Receipt Verification Testing](#138-cardano-and-receipt-verification-testing) for the recorded validation results.
+
+### 11.6   Receipt  Persistence and Transaction  Recovery
+
+DeepProof maintains durable receipt and recovery records in the application database and in a separate Cardano receipt database. Separating them allows authoritative verification outcomes to remain available  even if there is a disruption with receipt construction or blockchain registration.
+
+In its recovery architecture the system preserves original finalization record and receipt identity. Once receipts have been constructed, the receipts content is stored along with the cryptographic salt and commitment is retained for subsequent registration AND transaction reconciliation process.
+
+Cardano service maintains records of submitted transaction information and wallet operation ownership to make recovery process efficient without generating unnecessary replacement transactions. A background recovery process scans through eligible pending receipts recoveries at 30 second intervals. The existing transaction and commitments are reconciled before any further registration of the transaction is attempted. In cases where transactions cannot be reconciled automatically they may need intervention. Receipt recovery does not change or reverse a finalised verification outcome (ByteBunch, 2026).
+
+### 11.7  Failure Handling and Duplicate Prevention
+
+The Cardano integration implements durable tracking of submissions and idempotent receipt registration to minimize the possibility of submitting duplicate blockchain transactions.
+
+**Table 11.2: Cardano Receipt Registration Statuses**
+
+| Registration status | Description |
+| --- | --- |
+| Pending | Registration has not yet been conclusively confirmed |
+| Confirmed | The receipt commitment has been successfully registered and confirmed |
+| Failed | A registration failure has been recorded |
+| Unavailable | Registration cannot currently be established or completed through the available service |
+
+Duplicate prevention is implemented through persistent receipt identities, unique request and commitment associations, transaction identifiers, durable submission intents and ownership safeguards for wallet operations. If a transaction results in an undefined response, the system makes an attempt to reconcile existing transactions instead of initiating another transaction. Operations that could not be resolved are stored until the system can confirm their state.
+Such controls allow the system to maintain receipt Integrity, prevent conflicting wallet operations and cut unnecessary transaction fees. All registration related failures on the blockchain remain separated from the initial verification outcome. (ByteBunch, 2026).
+
+### 11.8  Independent Receipt Verification
+
+DeepProof offers authorized receipt history, secure receipt retrieval, portable JSON exports, and independent verification options. Only the authenticated users can verify provided portable receipts, without accessing a private receipt history for any other user.
+
+To independently validate a receipt, the POST /api/receipts/verify endpoint is used. The backend evaluates the supplied receipt and supporting evidence, historical records and Cardano commitment
+
+**Table 11.3: Receipt Verification Checks and Backend-Derived Validity Fields**
+
+| Verification field | Category | Purpose |
+| --- | --- | --- |
+| signatureValid | Independent check | Verifies the cryptographic signatures associated with the evidence |
+| requestBindingValid | Independent check | Establishes binding to the original request and applicable challenge context |
+| validWhenSigned | Independent check | Evaluates historical identity and device trust at the signing time |
+| trustedNow | Independent check | Evaluates current identity and device trust |
+| cardanoCommitmentValid | Independent check | Compares the calculated receipt commitment with the commitment recorded on Cardano |
+| historicalAcceptanceValid | Independent check | Evaluates historical evidence acceptance against applicable trust, eligibility and policy records |
+| outcomeConsistencyValid | Independent check | Determines whether the recorded outcome is consistent with authoritative request, policy and evidence information |
+| midnightHistoricalProofValid | Backend derived field | Evaluates historical genuine midnight proof records associated with accepted corroboration evidence |
+| overallReceiptValid | Backend derived field | Provides the authoritative aggregate receipt validity result |
+
+Verification results use true, false or null values. The frontend categorises these results as passed, failed, unavailable or not applicable, depending on the evidence and verification requirements. Device trust is assessed independently from historical receipt validity therefore, a receipt can be still considered valid even if a device connected to its historical evidence is compromised. The valid receipt confirmed that the integrity and consistency of the recorded verification outcome rather than implying the initial request was directly authorised.  (ByteBunch, 2026).
+
+### 11.9 On-Chain and Off-Chain Data
+
+The DeepProof implements a hybrid storage architecture to address the requirement of independent verification while also maintaining data privacy and transparency associated with blockchain. Private application data is kept within secure off-chain storage, while public blockchain transparency is facilitated via Cardano’s public Commitment to the receipt.
+
+| Data element | On-chain | Off-chain |
+| --- | --- | --- |
+| Receipt commitment | Yes | Yes |
+| Metadata version | Yes | Yes |
+| Transaction identifier | Public blockchain identifier | Yes |
+| Receipt content | No | Yes |
+| Request information | No | Yes |
+| User and device identities | No | Yes |
+| Signed verification evidence | No | Yes |
+| Receipt salt | No | Yes |
+| Midnight proofs and private witness material | No | Protected storage |
+| Policy historical trust records | No | Yes |
+| Registration and recovery records | No | Yes |
+
+In a standard Cardano transaction the public visibility of transaction information including identifier, inputs, outputs and transaction fees, remain publicly accessible via the blockchain.
+
+The salted receipts commitment enables integrity verification without the need to publish the content of the receipt. It is not being seen as an encryption or a substitute for the access control and secure off-chain storage mechanisms.  As such there is a requirement to properly manage portable receipt files as they contain verification information deliberately excluded from the blockchain (ByteBunch, 2026).
+
+### 11.10 Cardano Validation and Limitation
+
+The final integrated Cardano service underwent automated validation and live preproduction blockchain testing.
+
+**Table 11.4: Cardano Integration Validation Results**
+
+| Validation activity | Recorded result |
+| --- | --- |
+| Cardano service tests | 26 passed |
+| TypeScript validation | passed |
+| Cardano service build | passed |
+| Confirm the live receipt registration | 10 |
+| Unique transaction hashes | 10 |
+| Completed application recovery records | 10 |
+| Unresolved submission intents | 0 |
+| Automatic receipt registration recovery | Successfully demonstrated |
+| Historical verification following device compromise | Successfully demonstrated |
+
+The results indicate that receipt registration was successfully carried out, along with independent verification and secure durable recovery. However there is still dependency on network Blockfrost and wallet availability and uncertain transactions would require operator reconciliation.
+An audit of the dependencies found eight moderate and three High severity Cardano dependency issues needing  further remediation and testing. The validation confirms that prototype functionality was demonstrated within the tested environment, but it has not been proven to mainnet readiness or production security certification. (ByteBunch, 2026).
+
+### 11.11 Comparison Between Midnight and Cardano
+
+Midnight and Cardano contribute to cryptographic functionality through DeepProof. Midnight supports privacy preserving corroboration proof operations, while Cardano offers independent verification of receipt integrity through blockchain commitments.
+
+**Table 11.5: Comparison of Midnight and Cardano Integration in DeepProof**
+
+| Aspect | Midnight | Cardano |
+| --- | --- | --- |
+| Primary purpose | Privacy preserving corroboration verification | Receipt integrity and blockchain anchoring |
+| Cryptographic mechanism | Zero knowledge proofs | Salted SHA-256 commitments and blockchain transactions |
+| Workflow stage | Corroboration proof generation and verification | Following authoritative request finalisation |
+| Main input | Credential witness and request bound proof context | Canonical receipt and cryptographic salt |
+| Main output | Verified proof result | Registered receipt commitment and transaction identifier |
+| Privacy contribution | Limits disclosure of private witness information | Avoids publishing sensitive receipt contents |
+| Integration component | Genuine Midnight proof runtime | Cardano receipt service |
+| Verification responsibility | Establishes applicable proof validity | Establishes consistency with the registered commitment |
+
+Neither integration independently determines the final request outcome. The backend is the only component responsible for authentication, device trust, eligibility, policy evaluation and finalisation.
+
+Together, Midnight and Cardano provide complementary privacy and integrity mechanisms which provide strengths to the verification architecture but at the same time not assuming corroboration as direct sender authorization.  (ByteBunch, 2026).
+
+### Receipt Commitment Summary
+
+DeepProof uses the Cardano Preprod network to register cryptographic
+commitments associated with final verification receipts.
+
+The blockchain acts as an independently verifiable commitment layer
+rather than a public storage location for sensitive request details.
+
+### Receipt Commitment
+
+DeepProof generates a salted, domain-separated SHA-256 commitment
+over a canonically serialised receipt.
+
+```text
+SHA-256(
+    UTF8("DeepProof:receipt:v1:")
+    || random_32_byte_salt
+    || RFC8785_JCS(receipt)
+)
+```
+
+The commitment is registered using Cardano transaction metadata.
+
+The metadata contains the commitment version and commitment hash,
+rather than the complete private verification receipt.
+
+### On-Chain and Off-Chain Data
+
+| On-Chain | Off-Chain |
+| --- | --- |
+| Receipt commitment hash | Complete verification receipt |
+| Commitment version | Request details |
+| Cardano transaction record | User and device information |
+| Public blockchain confirmation | Signed evidence |
+| | Receipt salt and private verification context |
+
+### Registration and Recovery
+
+The Cardano service includes safeguards for durable submission
+tracking, transaction verification and receipt recovery.
+
+The integrated validation included genuine Cardano Preprod
+transactions and confirmed receipt registrations.
+
+Cardano wallet credentials, service authentication tokens and
+private environment configuration are not included in the repository.
+
+---
+
+## Security and Privacy
 
 ### 8.1 Authentication and Authorization
 
 DeepProof keeps authentication and authorisation functions separated in order to secure application resources and verification operations. Authentication involves establishing identity of a user through account credentials and authentication session, while authorisation determines if a user is permitted to perform a specific operation.
 
-The access control includes circle membership, assigned permissions, trust of devices and request specific responsibilities. All the processes related to membership approvals, sender decisions sender and corroboration submissions that involve confirming server side validation of access rules and conditions.
+The access control includes circle membership, assigned permissions, trust of devices and request specific responsibilities. All the processes related to membership approvals, sender decisions and corroboration submissions that involve confirming server side validation of access rules and conditions.
 
 DeepProof does not use only frontend authorisation but relies upon the backend to carry out authorisation steps. Operations that fail mandatory identity or permission checks are refused, which will help reduce risk of unauthorised access or manipulation of verification results (ByteBunch, 2026).
 
@@ -340,7 +777,7 @@ DeepProof does not use only frontend authorisation but relies upon the backend t
 
 DeepProof protects account passwords using Argon2id, a memory hard password hashing algorithm which raises the computational cost of password cracking attacks. All passwords are stored as salted cryptographic hashes rather than in plain text. Authenticated sessions use opaque bearer tokens generated using 32 random bytes. In the application database it is only token hashes which are retained reducing the exposure of active session credentials if stored session records are compromised.
 
-**Table 5: Password and Session Security Parameters**
+**Table 8.1: Password and Session Security Parameters**
 
 | Security Parameter | Implemented Value |
 | --- | --- |
@@ -414,9 +851,9 @@ Any submission having conflicting binding information is rejected. These mechani
 
 ### 8.7 Replay and Duplicate Submission Protection
 
-DeepProof uses request specific cryptographic binding, challenge expiration and the checking of the identity of a submittant to prevent replay attacks from occuring. Evidence of the verification must be consistent with the target request, challenge and policy context applicable at the time of the request.
+DeepProof uses request specific cryptographic binding, challenge expiration and the checking of the identity of a submitter to prevent replay attacks from occurring. Evidence of the verification must be consistent with the target request, challenge and policy context applicable at the time of the request.
 
-Corroboration acceptance limits each authorized person to only one accepted corroboration per request to avoid an attempt for the same collaboration to be submitted again thereby increasing corroboration count artificially. Life cycle and eligibility checks are verified and updated again within the acceptance transaction to make sure submissions don't conflict with each other or any other ongoing processes at the time of the collaboration was submitted
+Corroboration acceptance limits each authorized person to only one accepted corroboration per request to avoid an attempt for the same corroboration to be submitted again thereby increasing corroboration count artificially. Life cycle and eligibility checks are verified and updated again within the acceptance transaction to make sure submissions don't conflict with each other or any other ongoing processes at the time of the corroboration was submitted
 
 The difference between the legitimate retry and the new submission lies in the idempotency and previous submission checks and previously accepted evidence is preserved and not counted again.
 
@@ -424,9 +861,9 @@ The difference between the legitimate retry and the new submission lies in the i
 
 DeepProof protects private witness data needed to create a Midnight proof using secure server-side storage. Credential commitments link private witness secrets with corresponding member credentials, without revealing Secrets at the time of a verification check.
 
-Private witness data is encrypted with AES-256-GCM, thereby guaranteeing data confidentiality and integrity.
+Private witness data is encrypted with AES-256-GCM, thereby providing confidentiality and integrity protection.
 
-**Table 6: Private Witness Security Parameters**
+**Table 8.2: Private Witness Security Parameters**
 
 | Security Parameter | Implemented Value |
 | --- | --- |
@@ -450,7 +887,7 @@ DeepProof distinguishes validity of historical evidence from verification of tru
 
 When verifying evidence historically, DeepProof uses preserved information and trusted evidence to determine whether the acceptance was valid at the time given the relevant trust criteria.
 
-**Table 7: Illustrative Historical and Current Trust Evaluation**
+**Table 8.3: Illustrative Historical and Current Trust Evaluation**
 
 | Verification Condition | Example Result |
 | --- | --- |
@@ -460,7 +897,7 @@ When verifying evidence historically, DeepProof uses preserved information and t
 | Historical device trust check | Passed |
 | Current device trust check | Failed |
 
-Note: Illustrative scenario based on DeepProof’s separate historical and cirrent trust verification mechanisms  (ByteBunch, 2026)
+Note: Illustrative scenario based on DeepProof’s separate historical and current trust verification mechanisms  (ByteBunch, 2026)
 
 Change in the device trust later does not automatically make prior evidence of legitimate reception invalid. But the presence of historical trust does not prove that receipt is valid, since it is also necessary to verify signature authenticity, request binding, historical acceptance, outcome consistency and blockchain commitment verification should also be considered.
 
@@ -472,330 +909,21 @@ DeepProof establishes trust boundaries between frontend and backend application 
 
 Application backend serves as an authoritative entity where decisions related to trust, identity, request processing lifecycle and policy enforcement occur. Private witness information only remains within the server side proof generation environment, while communication to Cardano needs its own authentication.
 
-**Figure X: DeepProof Security Trust Boundaries**
+**Figure 4: DeepProof Security Trust Boundaries**
 
-![Figure X: DeepProof Security Trust Boundaries](docs/images/security-trust-boundaries.jpeg)
+![Figure 4: DeepProof Security Trust Boundaries](docs/images/security-trust-boundaries.jpeg)
 
 Developed from the DeepProof consolidated backend architecture and service authentication implementation (ByteBunch, 2026).
 
 DeepProof uses fail-closed behavior for all security sensitive operations where any invalid authentication, proof binding inconsistency, unavailable verification dependency or missing mandatory configuration result in operation rejection rather than an assumed success scenario.
 
-Deployment restrictions enforce the disabling of demo authentication, and the presence of an existing witness key and database, and the running of Midnight Runtime service and the availability of cardano service credentials.
+Deployment restrictions enforce the disabling of demo authentication, and the presence of an existing witness key and database parent directory, and the running of Midnight Runtime service and the availability of cardano service credentials.
 
----
-
-## Verification Workflow
-
-
-The principal verification and finalisation paths are described in Backend and API Architecture. The actual application additionally enforces
-request expiry, cancellation restrictions, early corroboration
-conditions, eligibility checks and transactional safeguards.
-
-Cancelled requests do not produce a final verification receipt.
-
----
-
-## Verification Outcomes
-
-DeepProof distinguishes four final verification outcomes.
-
-| Outcome | Meaning |
-| --- | --- |
-| **Directly Authorised** | The expected sender has provided an accepted, cryptographically verified authorisation. |
-| **Rejected** | The expected sender has provided an accepted, cryptographically verified rejection. |
-| **Not Directly Authorised** | The applicable corroboration policy has been satisfied, but direct authorisation has not been established. |
-| **Unverified** | The available evidence does not satisfy the applicable verification requirements. |
-
-### Important Distinction
-
-Corroboration is not equivalent to direct authorisation.
-
-Even when sufficient eligible trusted-circle members support a
-request, DeepProof does not represent their collective support as
-an authorisation from the expected sender.
-
-The backend evaluates evidence using the applicable policy snapshot,
-request state, eligibility requirements and timing conditions.
-
----
-
-## Midnight Integration
-
-DeepProof integrates Midnight technology to support privacy-preserving
-corroboration verification.
-
-Zero-knowledge proofs allow relevant verification conditions to be
-demonstrated without unnecessarily disclosing the underlying
-private witness information.
-
-The integration includes:
-
-- Corroboration credential handling.
-- Request-bound proof generation.
-- Proof verification.
-- Trusted-circle eligibility enforcement.
-- Historical proof evidence preservation.
-- Integration with the backend policy evaluation process.
-
-Midnight proof generation and verification were exercised during
-the integrated application validation.
-
-The final system does not treat a simulated proof as equivalent
-to a genuine verified proof.
-
-Private witness material, provisioned runtime files and other
-sensitive local configuration are excluded from this repository.
-
----
-
-## Cardano Integration
-
-Midnight and Cardano contribute to cryptographic functionality through DeepProof. Midnight supports privacy preserving corroboration proof operations, while Cardano offers independent verification of receipt integrity through blockchain commitments.
-
-**Table x: Comparison of Midnight and Cardano Integration in DeepProof**
-
-| Aspect | Midnight | Cardano |
-| --- | --- | --- |
-| Primary purpose | Privacy preserving corroboration verification | Receipt integrity and blockchain anchoring |
-| Cryptographic mechanism | Zero knowledge proofs | Salted SHA-256 commitments and blockchain transactions |
-| Workflow stage | Corroboration proof generation and verification | Following authoritative request finalisation |
-| Main input | Credential witness and request bound proof context | Canonical receipt and cryptographic salt |
-| Main output | Verified proof result | Registered receipt commitment and transaction identifier |
-| Privacy contribution | Limits disclosure of private witness information | Avoids publishing sensitive receipt contents |
-| Integration component | Genuine Midnight proof runtime | Cardano receipt service |
-| Verification responsibility | Establishes applicable proof validity | Establishes consistency with the registered commitment |
-
-Neither integration independently determines the final request outcome. The backend is the only component responsible for authentication, device trust, eligibility, policy evaluation and finalisation.
-
-Together, Midnight and Cardano provide complementary privacy and integrity mechanisms which provide strengths to the verification architecture but at the same time not assuming corroboration as direct sender authorization.  (ByteBunch, 2026).
-
-12. System Integration And Development
-
-### 12.1 Integration Between System Components
-
-DeepProof includes a frontend built on React and TypeScript as well as Python FastAPI backend, along with real Midnight proof runtime and cardano receipt functionality. The frontend provides authenticated user interaction, while the backend takes control of the application state, security, policy evaluation and request finalisation. Midnight supports privacy preserving Corroboration and Cardano offers receipt Commitment registration and independent verification.
-
-The final integration is using authenticated account systems, proof generation using actual cryptography and Cardano preprod transaction logs. (ByteBunch, 2026).
-
-### 12.2 Service Dependencies and Communication
-
-DeepProof operates through four principle services.
-
-**Table x: DeepProof Service Architecture and Communication Ports**
-
-| Service | Technology | Port | Responsibility |
-| --- | --- | --- | --- |
-| Frontend | React, TypeScript, Vite | 5173 | User interaction |
-| Backend | Python, FastAPI | 8000 | Authoritative application processing |
-| Midnight | Genuine proof runtime | 6300 | Proof generation and verification |
-| Cardano | Node.js, TypeScript, Express | 3001 | Receipt registration and verification |
-
-The frontend communicates with the backend through authenticated REST APIs that require an authentication token. The backend coordinates Midnight proof process and communicates with the Cardano service via an authenticated HTTP endpoint. Both the application and the Cardano services run on separate SQLite databases, the listed ports represent the tested validated local integration environment.(ByteBunch, 2026).
-
-**Figure x DeepProof Integrated Service and Deployment Architecture**
-
-![Figure x DeepProof Integrated Service and Deployment Architecture](docs/images/integrated-service-architecture.jpeg)
-
-Authors' illustration based on the final DeepProof implementation.
-
-### 12.3 Development Environment and Prerequisites
-
-The final application was tested using Windows and WSL Ubuntu. Deployment requirements are presented in the table.
-
-**Table x: Development Environment and System Prerequisites**
-
-| Requirement | Validated environment on purpose |
-| --- | --- |
-| Operating environment | Windows and WSL Ubuntu |
-| Python | 3.14.4 |
-| Node.js | 24.23.0 |
-| npm | Dependency installation and builds |
-| Git | Repository management |
-| SQLite | Persistent data storage |
-| Midnight runtime | Genuine proof operations |
-| Cardano connectivity | Blockfrost credentials and preprod wallet |
-
-The version of dependencies and the package lockfiles are maintained to ensure reproducible installation. Separate secure provision is required for private artifacts, witness keys and blockchain credentials.(ByteBunch, 2026).
-
-### 12.4 Frontend and Backend Setup
-
-The integrated application is obtained from the official DeepProof Github repository
-Repository retrieval
-
-Backend setup
-On windows Powershell, the virtual environment is activated using
-.venv\Scripts\Activate.ps1.
-
-Frontend setup
-
-The backend utilizes the Python requirements defined, while the frontend uses the package lockfile in order to install dependency versions in a consistent way. The runtime configuration needs to be properly configured before starting the integrated application.(ByteBunch, 2026).
-
-### 12.5 Database Initialisation
-
-DeepProof maintains individual SQLite databases for storing application state and Cardano receipts registration with their locations defined by DEEPPROOF_DB_PATH and DEEPPROOF_RECEIPT_DB_PATH, respectively.
-
-Application State database schema is configured by the application during construction, whereas cardano receipt database is managed by the corresponding Cardano service itself. Persistent data should remain consistent across all sessions to be able to use the historical evidence, receipts integrity and recovery transactions from previous ones. Automated testing is conducted using isolated databases while final integrated validation uses persistent application states and actual Cardano preprod transactions.(ByteBunch, 2026).
-
-### 12.6 Midnight Runtime Configuration
-
-The genuine Midnight integration requires separately provisioned components of runtime, including:
-- Proof generation worker and generated contract artifacts
-- Proving and verification artifacts
-- Native verification executable
-- Compatible node.js runtime and midnight proof service
-- Protected witness encryption key
-
-The runtime directory and witness key are configured through DEEPPROOF_MIDNIGHT_ROOT and DEEPPROOF_WITNESS_KEY_PATH.
-
-Runtime integrity checks must succeed prior to enabling genuine proof function. Missing or incorrectly defined dependencies prevent the verification process from proceeding, preserving fail-closed behaviour.
-
-### 12.7Cardano Service Configuration
-
-The Cardano service is installed and validated independently from the Python backend
-
-**Table x: Cardano Service Configuration Parameters**
-
-| Environment variable | Purpose |
-| --- | --- |
-| BLOCKFROST_PROJECT_ID | Blockfrost provider credential |
-| CARDANO_WALLET_MNEMONIC | Dedicated preprod wallet |
-| DEEPPROOF_CARDANO_SERVICE_TOKEN | Service authentication |
-| DEEPPROOF_RECEIPT_DB_PATH | Persistent receipt database location |
-
-Once the configuration and compilation are complete, the service is initiated using npm start and accessible at http://127.0.0.1:3001.
-
-The service authentication token must match the backend configuration. Actual credentials, populated environment files and live databases should not be exposed in the public repository.(ByteBunch, 2026).
-
-### 12.8 Environment Variables and Secure Configuration
-
-The operational configuration is separated from the application source code in DeepProof. The configuration variables of the main backend are presented in the table below.
-**Table x: Backend Environment Variables and Configuration Requirements**
-
-| Environment variable | Purpose |
-| --- | --- |
-| DEEPPROOF_DB_PATH | Application database path |
-| DEEPPROOF_MIDNIGHT_ROOT | Midnight runtime directory |
-| DEEPPROOF_WITNESS_KEY_PATH | Protected witness key file |
-| DEEPPROOF_CARDANO_SERVICE_TOKEN | Cardano service authentication |
-| DEEPPROOF_ALLOWED_REQUEST_TYPES | Supported request types |
-| DEEPPROOF_SUPPORTED_CURRENCIES | Supported currencies |
-| DEEPPROOF_RECIPIENT_REQUIRED_TYPES | Request types requiring receipt information |
-| DEEPPROOF_DEMO_AUTH | Demonstration authentication control |
-
-The final configuration includes money and other request types, both LKR and USD currencies, and mandatory fields for recipient information in the monetary request. The development entry point validates configuration values and paths and does not consider the enabled demonstration authentication. Private credentials and the cryptographic key needs to be securely provisioned outside of the repository (ByteBunch, 2026).
-
-### 12.9 Application Startup and Health Checks
-
-Following dependency installation and runtime configuration, the integrates services are started as presented below,
-
-**Table x: Application service startup operation**
-
-| Component | Startup operation |
-| --- | --- |
-| Midnight | Start the provisioned genuine proof runtime |
-| Cardano | Execute npm start from the Cardano directory |
-| Backend | Execute python deployment.py from the repository root |
-| Frontend | Execute npm run dev from the frontend directory |
-
-The backend runs with a single application worker on port 8000. The service status can be verified via these endpoints
-
-**Table x: Application health check endpoints**
-
-| Service | Endpoint |
-| --- | --- |
-| Backend | http://127.0.0.1:8000/health |
-| Cardano | http://127.0.0.1:3001/health |
-
-Health endpoints related to Cardano require service authentication. The backend keeps up with a receipt recovery worker at 30 second basis. The health checks confirm only the basic availability while the readiness to serve involves testing the functions of authentication, Midnight processing and Cardano registration among others. (ByteBunch, 2026).
-
-### 12.10 Development, Demonstration and Normal Application Environment
-
-The DeepProof separates development activities from its final integrated demonstration and standard application deployment.
-
-**Table x: DeepProof Application Operating Environments**
-
-| Environment | Characteristics |
-| --- | --- |
-| Development and testing | Isolated components, preview interfaces and temporary databases |
-| Final demonstration | Actual accounts, normal system time, genuine Midnight proofs and live Cardano  preprod transactions |
-| Normal application | Authoritative backend services, persistent storage and protected configuration |
-
-A separate integrated demonstration environment, which enabled the feature of identity switching and clock and reset operations, was not included within the final scope.
-In normal deployment, the demonstration authentication is not available. The final product remains a hackathon prototype rather than a certified production system.(ByteBunch, 2026).
-
-### 12.11 Troubleshooting
-
-Deployment issues must be resolved without compromising the verification process or persistent application records.
-
-**Table x: Common Deployment Issues and Troubleshooting Actions**
-
-| Issue | Recommended action |
-| --- | --- |
-| Backend startup failure | Check configuration, paths and dependencies |
-| Frontend connectivity failure | Verify backend availability on API configuration |
-| Authentication failure | Check credential, session validity and device trust |
-| Midnight proof unavailable | Verify runtime integrity, witness configuration and credential readiness |
-| Cardano authentication failure | Confirm matching service authentication tokens |
-| Pending Cardano registration | Check provided connectivity, wallet availability and transaction status |
-| Unresolved receipt recovery | Inspect durable records and perform controlled reconciliation |
-| Database initialization failure | Verify database paths, permissions and compatibility |
-
-Any pending transaction must not be resubmitted automatically, the historical records, the submission intents and the security controls must remain throughout the troubleshooting process.ByteBunch, 2026).
-
-### Receipt Commitment Summary
-
-DeepProof uses the Cardano Preprod network to register cryptographic
-commitments associated with final verification receipts.
-
-The blockchain acts as an independently verifiable commitment layer
-rather than a public storage location for sensitive request details.
-
-### Receipt Commitment
-
-DeepProof generates a salted, domain-separated SHA-256 commitment
-over a canonically serialised receipt.
-
-```text
-SHA-256(
-    UTF8("DeepProof:receipt:v1:")
-    || random_32_byte_salt
-    || RFC8785_JCS(receipt)
-)
-```
-
-The commitment is registered using Cardano transaction metadata.
-
-The metadata contains the commitment version and commitment hash,
-rather than the complete private verification receipt.
-
-### On-Chain and Off-Chain Data
-
-| On-Chain | Off-Chain |
-| --- | --- |
-| Receipt commitment hash | Complete verification receipt |
-| Commitment version | Request details |
-| Cardano transaction record | User and device information |
-| Public blockchain confirmation | Signed evidence |
-| | Receipt salt and private verification context |
-
-### Registration and Recovery
-
-The Cardano service includes safeguards for durable submission
-tracking, transaction verification and receipt recovery.
-
-The integrated validation included genuine Cardano Preprod
-transactions and confirmed receipt registrations.
-
-Cardano wallet credentials, service authentication tokens and
-private environment configuration are not included in the repository.
-
----
-
-## Security and Privacy
+### 8.11 Threat Model and Security Controls
 
 The threat model used by DeepProof covers the risk relating to compromised identities, unauthorized access, verification evidence tampering, replay attacks and private witness exposure as well as the problem with the synchronization in the regression registration of the blockchain records. The security mechanisms used in the system are spread across authentication, policy checking, cryptographic verification as well as persistent storage
 
-**Table 8: Threat Model and Implemented Security Controls**
+**Table 8.4: Threat Model and Implemented Security Controls**
 
 | Identified Threat | Implemented Security Control |
 | --- | --- |
@@ -816,184 +944,6 @@ The threat model used by DeepProof covers the risk relating to compromised ident
 
 Threats are identified from the system architecture and mapped to security controls implemented in the DeepProof consolidated backend (ByteBunch, 2026).
 This set of controls provides a defence in depth approach by combining identity validation, cryptographic tools, policy management, and database integrity mechanisms. At the same time some risks cannot be eliminated such as possible server compromise or key misplacement as well as the possibility of external Services failure.
-11.Cardano Integration
-
-### 11.1 Purpose of Cardano in DeepProof
-
-DeepProof integrates Cardano as a decentralised verification layer for validation receipts. DeepProof allows independent validation of blockchain evidence that a particular receipt commitment has been registered, reducing dependency on the application database being the sole point of integrity assurance.
-
-After a request finishes, DeepProof constructs a verification receipt and creates a salted cryptographic commitment that represents what it contains. This commitment is committed on the Cardano preprod network, enabling verification after that to ensure a receipt was not changed, but doesn’t require publishing the receipt in full on-chain.
-
-Cardano supports three principal objectives as,
-- Integrity assurance: Uses cryptographic commitment checking to identify whether receipt content has been changed or modified.
-- Independent verification: Enables verification of the commitment registered on blockchain against transaction metadata.
-- Privacy preservation: Protects private request information, identities and verification evidence from being on-chain or accessible for any purposes other than what is necessary.
-
-Cardano has no authority to make any decisions about whether a particular request was or is not approved, or whether corroboration evidence satisfies the applicable policy. These decisions remain the responsibility of the application and its integrated Midnight verification mechanisms. Thus, the registration failure does not influence the original verification result. (ByteBunch, 2026).
-
-### 11.2 Cardano Network and Service Architecture
-
-DeepProof uses the Cardano preprod test network in order to show use of blockchain for receipt management and independent verification of receipt commitment, without relying on actual transactions on the cardano main network.
-The integration with Cardano is represented by a separate service built in Node.js, TypeScript and Express. The service utilizes mesh SDK and Blockfrost for interacting with the Cardano network, while maintaining a separate SQLite database for persistent receipt generation and recovery records of transactions.
-
-**Table x: Cardano Service Architecture and Technologies**
-
-| Component | Technology/ Configuration | Responsibility |
-| --- | --- | --- |
-| Blockchain network | Cardano preprod | On-chain receipt commitment registration |
-| Service runtime | Node.js | Execution of blockchain integration operations |
-| Programming language | TypeScript | Type-safe service implementation |
-| API framework | Express | Communication with the Python backend |
-| Blockchain SKD | Mesh SDK | Transaction construction and wallet integration |
-| Blockchain provider | Blockfrost | Transaction submission and blockchain data retrieval |
-| Persistent storage | SQLite | Receipt registration and recovery-state preservation |
-| Service port | 3001 | Cardano service communication endpoint |
-| Transaction metadata label | 2026 | Identification of DeepProof commitment metadata |
-
-Note: Architecture and configuration derived from the DeepProof implementation and final system integration summary (ByteBunch, 2026).
-
-The python backend interacts with the Cardano service via authenticated API calls. The separation enables application level verification and transaction processing with the blockchain to be handled independently. These records provide durable registration records and support transaction reconciliation and recovery following service interruptions.
-
-The Cardano service does not determine verification reserved from the original outcome. Its responsibility is to store the result and independently validate the cryptographic commitment corresponding to the receipt completed.
-
-### 11.3 Blockfrost and Wallet Integration
-
-DeepProof utilizes Blockfrost for its blockchain connectivity and employs the Mesh SDK to interface with its Cardano wallet and perform transaction operations. The Cardano service uses its preproduction wallet to build, sign and submit transactions including receipt commitments.All wallet operations are managed via the service rather than the user of the application. This allows users to review requests and obtain blockchain-backed receipts without the need to have a personal cardano wallets.
-Each service has provisioned the Blockfrost project identifier, the wallet mnemonic and service authentication tokens through secure environment configurations. These credentials are excluded from the public repository. Wallet or provider failures are handled independently of the authoritative request outcome, and this ensures that the blockchain availability does not determine whether the request was legitimately authorised.(ByteBunch, 2026).
-
-### 11.4 Receipt Construction and Commitment Generation
-
-Once a request is finalised, DeepProof generates a structured verification receipt containing the authoritative outcome and associated evidence. The receipt provides a record of the outcome which can be subsequently verified independently.
-
-The receipt is organized into an inner receipt and an accompanying verification envelope.
-
-| Component | Contents |
-| --- | --- |
-| Receipt identity | Receipt version, receipt identifier and request identifier |
-| Request binding | Original request hash |
-| Outcome information | Final outcome, reason code and applicable policy version |
-| Verification evidence | Accepted signed evidence and associated historical acceptance information |
-| Timestamp | Receipt creation time |
-| Verification envelope | Cryptographic salt and Cardano registration information |
-
-The inner receipt is canonicalized using JSON Canonicalization Scheme (JCS), As described in RFC 8785, to ensure the consistent cryptographic representation in the backend Python and TypeScript Cardano service (Rundgren et al., 2020).
-A secure cryptographic 32 byte salt is generated for each receipt and used to produce the commitment which is calculated as:
-C = Hex(SHA-256(P ∥ S ∥ JCS(R)))
-- C - The hexadecimal receipt commitment
-- P - The domain separator DeepProof:receipt:v1:
-- S - The 32-byte salt
-- R - The inner receipt
-- || - Byte concatenation
-
-The salt is represented externally as 64 lowercase hexadecimal characters and decoded into original bytes before hashing. Cardano registration information is not included in the commitment calculation, allowing the registration status to be updated without modifying the original receipt commitment. (ByteBunch, 2026).
-
-### 11.5  Transaction Metadata and Blockchain Registration
-
-DeepProof records receipts via the Cardano preproduction network through the use of transaction metadata. The implementation utilises metadata label 2026 And metadata version 1 to indicate the receipts’ commitment format
-
-| Metadata element | Value |
-| --- | --- |
-| Metadata label | 2026 |
-| Version field (v) | 1 |
-| Commitment field (hash) | 64 character lowercase hexadecimal SHA-256 commitment |
-| Blockchain network | Cardano Preprod |
-
-The registration process involves constructing the receipt commitment, preparing and signing a Cardano transaction, submitting the transaction and confirming that the metadata was recorded properly using blockchain provider services.
-
-The transaction identifier and registration status are subsequently associated with the receipt that was stored. The interface provides the link to the corresponding Cardano explorer transaction with the receipt interface. The only metadata that includes application specific data is the receipts commitment and metadata version while any sensitive user details, identities, signed evidence and the private proof material stays off chain (ByteBunch, 2026).
-
-Figure X
-DeepProof Receipt Commitment Registered on the Cardano Preprod Network
-Cardanoscan transaction metadata displaying the registered receipt commitment under metadata label 2026.
-
-### 11.6   Receipt  Persistence and Transaction  Recovery
-
-DeepProof maintenance durable receipt and recovery records in the application database and in a separate Cardano receipt database. Separating them allows authoritative verification outcomes to remain available  even if there is a disruption with receipt construction or blockchain registration.
-
-In its recovery architecture the system preserves original finalization record and receipt identity. Once receipts have been constructed, the receipts content is stored along with the cryptographic salt and commitment is retained for subsequent registration AND transaction reconciliation process.
-
-Cardano service maintains records of submitted transaction information and wallet operation ownership to make recovery process efficient without generating unnecessary replacement transactions. A background recovery process scans through eligible pending receipts recoveries at 30 second intervals. The existing transaction and commitments are reconciled before any further registration of the transaction is attempted. In cases where transactions cannot be reconciled automatically they may need intervention. Receipt recovery does not change or reverse a finalised verification outcome (ByteBunch, 2026).
-
-### 11.7  Failure Handling and Duplicate Prevention
-
-The Cardano integration implements durable tracking of submissions and idempotent receipt registration to minimize the possibility of submitting duplicate blockchain transactions.
-
-**Table x: Cardano Receipt Registration Statuses**
-
-| Registration status | Description |
-| --- | --- |
-| Pending | Registration has not yet been conclusively confirmed |
-| Confirmed | The receipt commitment has been successfully registered and confirmed |
-| Failed | A registration failure has been recorded |
-| Unavailable | Registration cannot currently be established or completed through the available service |
-
-Duplicate prevention is implemented through persistent receipt identities, unique request and commitment associations, transaction identifiers, durable submission intents and ownership safeguards for wallet operations. If a transaction results in an undefined response, the system makes an attempt to reconcile existing transactions instead of initiating another transaction. Operations that could not be resolved are stored until the system can confirm their state.
-Such controls allow the system to maintain receipt Integrity, prevent conflicting wallet operations and cut unneccessary transaction fees. All registration related failures on the blockchain remain separated from the initial verification outcome. (ByteBunch, 2026).
-
-### 11.8  Independent Receipt Verification
-
-DeepProof offers authorized receipt history, secure receipt retrieval, portable JSON exports, and independent verification options. Only the authenticated users can verify provided portable receipts, without accessing a private receipt history for any other user.
-
-To independently validate a receipt, the POST /api/receipts/verify endpoint is used. The backend evaluates the supplied receipt and supporting evidence, historical records and Cardano commitment
-
-**Table 9: Receipt Verification Checks and Backend-Derived Validity Fields**
-
-| Verification field | Category | Purpose |
-| --- | --- | --- |
-| signatureValid | Independent check | Verifies the cryptographic signatures associated with the evidence |
-| requestBindingValid | Independent check | Establishes binding to the original request and applicable challenge context |
-| validWhenSigned | Independent check | Evaluates historical identity and device trust at the signing time |
-| trustedNow | Independent check | Evaluates current identity and device trust |
-| cardanoCommitmentValid | Independent check | Compares the calculated receipt commitment with the commitment recorded on Cardano |
-| historicalAcceptanceValid | Independent check | Evaluates historical evidence acceptance against applicable trust, eligibility and policy records |
-| outcomeConsistencyValid | Independent check | Determines whether the recorded outcome is consistent with authoritative request, policy and evidence information |
-| midnightHistoricalProofValid | Backend derived field | Evaluates historical genuine midnight proof records associated with accepted corroboration evidence |
-| overallReceiptValid | Backend derived field | Provides the authoritative aggregate receipt validity result |
-
-Verification results use true, false or null values. The frontend categorises these results as passed, failed, unavailable or not applicable, depending on the evidence and verification requirements. Device trust is assessed independently from historical receipt validity therefore, a receipt can be still considered valid even if a device connected to its historical evidence is compromised. The valid receipt confirmed that the integrity and consistency of the recorded verification outcome rather than implying the initial request was directly authorised.  (ByteBunch, 2026).
-
-### 11.9 On-Chain and Off-Chain Data
-
-The DeepProof implements a hybrid storage architecture to address the requirement of independent verification while also maintaining data privacy and transparency associated with blockchain. Private application data is kept within secure off-chain storage, while public blockchain transparency is facilitated via Cardano’s public Commitment to the receipt.
-
-| Data element | On-chain | Off-chain |
-| --- | --- | --- |
-| Receipt commitment | Yes | Yes |
-| Metadata version | Yes | Yes |
-| Transaction identifier | Public blockchain identifier | Yes |
-| Receipt content | No | Yes |
-| Request information | No | Yes |
-| User and device identities | No | Yes |
-| Signed verification evidence | No | Yes |
-| Receipt salt | No | Yes |
-| Midnight proofs and private witness material | No | Protected storage |
-| Policy historical trust records | No | Yes |
-| Registration and recovery records | No | Yes |
-
-In a standard Cardano transaction the public visibility of transaction information including identifier, inputs, outputs and transaction fees, remain publicly accessible via the blockchain.
-
-The salted receipts commitment enables integrity verification without the need to publish the content of the receipt. It is not being seen as an encryption or a substitute for the access control and secure off-chain storage mechanisms.  As such there is a requirement to properly manage portable receipt files as they contain verification information deliberately excluded from the blockchain (ByteBunch, 2026).
-
-### 11.10 Cardano Validation and Limitation
-
-The final integrated Cardano service underwent automated validation and live preproduction blockchain testing.
-
-**Table x: Cardano Integration Validation Results**
-
-| Validation activity | Recorded result |
-| --- | --- |
-| Cardano service tests | 26 passed |
-| TypeScript validation | passed |
-| Cardano service build | passed |
-| Confirm the live receipt registration | 10 |
-| Unique transaction hashes | 10 |
-| Completed application recovery records | 10 |
-| Unresolved submission intents | 0 |
-| Automatic reset registration recovery | Successfully demonstrated |
-| Historical verification following device compromise | Successfully demonstrated |
-
-The results indicate that receipt registration was successfully carried out, along with independent verification and secure durable recovery. However there is still dependency on network Blockfrost and wallet availability and uncertain transactions would require operator reconciliation.
-An audit of the dependencies found eight moderate and three High severity Cardano dependency issues needing  further remediation and testing. The validation confirms that prototype functionality was demonstrated within the tested environment, but it has not been proven to mainnet readiness or production security certification. (ByteBunch, 2026).
 
 ### Security Controls Summary
 
@@ -1142,9 +1092,184 @@ databases and sensitive credentials are intentionally excluded.
 
 ## System Integration and Deployment
 
+### 12.1 Integration Between System Components
+
+DeepProof includes a frontend built on React and TypeScript as well as Python FastAPI backend, along with real Midnight proof runtime and cardano receipt functionality. The frontend provides authenticated user interaction, while the backend takes control of the application state, security, policy evaluation and request finalisation. Midnight supports privacy preserving Corroboration and Cardano offers receipt Commitment registration and independent verification.
+
+The final integration is using authenticated account systems, proof generation using actual cryptography and Cardano preprod transaction logs. (ByteBunch, 2026).
+
+### 12.2 Service Dependencies and Communication
+
+DeepProof operates through four principal services.
+
+**Table 12.1: DeepProof Service Architecture and Communication Ports**
+
+| Service | Technology | Port | Responsibility |
+| --- | --- | --- | --- |
+| Frontend | React, TypeScript, Vite | 5173 | User interaction |
+| Backend | Python, FastAPI | 8000 | Authoritative application processing |
+| Midnight | Genuine proof runtime | 6300 | Proof generation and verification |
+| Cardano | Node.js, TypeScript, Express | 3001 | Receipt registration and verification |
+
+The frontend communicates with the backend through authenticated REST APIs using supported browser or bearer-token authentication. The backend coordinates Midnight proof process and communicates with the Cardano service via an authenticated HTTP endpoint. Both the application and the Cardano services run on separate SQLite databases, the listed ports represent the tested validated local integration environment.(ByteBunch, 2026).
+
+**Figure 5: DeepProof Integrated Service and Deployment Architecture**
+
+![Figure 5: DeepProof Integrated Service and Deployment Architecture](docs/images/integrated-service-architecture.jpeg)
+
+Authors' illustration based on the final DeepProof implementation.
+
+### 12.3 Development Environment and Prerequisites
+
+The final application was tested using Windows and WSL Ubuntu. Deployment requirements are presented in the table.
+
+**Table 12.2: Development Environment and System Prerequisites**
+
+| Requirement | Validated environment or purpose |
+| --- | --- |
+| Operating environment | Windows and WSL Ubuntu |
+| Python | 3.14.4 |
+| Node.js | 24.23.0 |
+| npm | Dependency installation and builds |
+| Git | Repository management |
+| SQLite | Persistent data storage |
+| Midnight runtime | Genuine proof operations |
+| Cardano connectivity | Blockfrost credentials and preprod wallet |
+
+The version of dependencies and the package lockfiles are maintained to ensure reproducible installation. Separate secure provision is required for private artifacts, witness keys and blockchain credentials.(ByteBunch, 2026).
+
+### 12.4 Frontend and Backend Setup
+
+The integrated application is obtained from the official DeepProof Github repository
+Repository retrieval
+
+Backend setup
+On windows Powershell, the virtual environment is activated using
+.venv\Scripts\Activate.ps1.
+
+Frontend setup
+
+See [Getting Started](#getting-started) for complete clone, installation and startup commands.
+
+The backend utilizes the Python requirements defined, while the frontend uses the package lockfile in order to install dependency versions in a consistent way. The runtime configuration needs to be properly configured before starting the integrated application.(ByteBunch, 2026).
+
+### 12.5 Database Initialisation
+
+DeepProof maintains individual SQLite databases for storing application state and Cardano receipts registration with their locations defined by DEEPPROOF_DB_PATH and DEEPPROOF_RECEIPT_DB_PATH, respectively.
+
+Application State database schema is configured by the application during construction, whereas cardano receipt database is managed by the corresponding Cardano service itself. Persistent data should remain consistent across all sessions to be able to use the historical evidence, receipts integrity and recovery transactions from previous ones. Automated testing is conducted using isolated databases while final integrated validation uses persistent application states and actual Cardano preprod transactions.(ByteBunch, 2026).
+
+### 12.6 Midnight Runtime Configuration
+
+The genuine Midnight integration requires separately provisioned components of runtime, including:
+- Proof generation worker and generated contract artifacts
+- Proving and verification artifacts
+- Native verification executable
+- Compatible node.js runtime and midnight proof service
+- Protected witness encryption key
+
+The runtime directory and witness key are configured through DEEPPROOF_MIDNIGHT_ROOT and DEEPPROOF_WITNESS_KEY_PATH.
+
+Runtime integrity checks must succeed prior to enabling genuine proof function. Missing or incorrectly defined dependencies prevent the verification process from proceeding, preserving fail-closed behaviour.
+
+### 12.7 Cardano Service Configuration
+
+The Cardano service is installed and validated independently from the Python backend
+
+**Table 12.3: Cardano Service Configuration Parameters**
+
+| Environment variable | Purpose |
+| --- | --- |
+| BLOCKFROST_PROJECT_ID | Blockfrost provider credential |
+| CARDANO_WALLET_MNEMONIC | Dedicated preprod wallet |
+| DEEPPROOF_CARDANO_SERVICE_TOKEN | Service authentication |
+| DEEPPROOF_RECEIPT_DB_PATH | Persistent receipt database location |
+
+Once the configuration and compilation are complete, the service is initiated using npm start and accessible at http://127.0.0.1:3001.
+
+The service authentication token must match the backend configuration. Actual credentials, populated environment files and live databases should not be exposed in the public repository.(ByteBunch, 2026).
+
+### 12.8 Environment Variables and Secure Configuration
+
+The operational configuration is separated from the application source code in DeepProof. The configuration variables of the main backend are presented in the table below.
+**Table 12.4: Backend Environment Variables and Configuration Requirements**
+
+| Environment variable | Purpose |
+| --- | --- |
+| DEEPPROOF_DB_PATH | Application database path |
+| DEEPPROOF_MIDNIGHT_ROOT | Midnight runtime directory |
+| DEEPPROOF_WITNESS_KEY_PATH | Protected witness key file |
+| DEEPPROOF_CARDANO_SERVICE_TOKEN | Cardano service authentication |
+| DEEPPROOF_ALLOWED_REQUEST_TYPES | Supported request types |
+| DEEPPROOF_SUPPORTED_CURRENCIES | Supported currencies |
+| DEEPPROOF_RECIPIENT_REQUIRED_TYPES | Request types requiring recipient information |
+| DEEPPROOF_DEMO_AUTH | Demonstration authentication control |
+
+The final configuration includes money and other request types, both LKR and USD currencies, and mandatory fields for recipient information in the monetary request. The development entry point validates configuration values and paths and rejects enabled demonstration authentication. Private credentials and the cryptographic key needs to be securely provisioned outside of the repository (ByteBunch, 2026).
+
+### 12.9 Application Startup and Health Checks
+
+Following dependency installation and runtime configuration, the integrated services are started as presented below,
+
+**Table 12.5: Application service startup operation**
+
+| Component | Startup operation |
+| --- | --- |
+| Midnight | Start the provisioned genuine proof runtime |
+| Cardano | Execute npm start from the Cardano directory |
+| Backend | Execute python deployment.py from the repository root |
+| Frontend | Execute npm run dev from the frontend directory |
+
+The backend runs with a single application worker on port 8000. The service status can be verified via these endpoints
+
+**Table 12.6: Application health check endpoints**
+
+| Service | Endpoint |
+| --- | --- |
+| Backend | http://127.0.0.1:8000/health |
+| Cardano | http://127.0.0.1:3001/health |
+
+Health endpoints related to Cardano require service authentication. The backend keeps up with a receipt recovery worker at 30 second basis. The health checks confirm only the basic availability while the readiness to serve involves testing the functions of authentication, Midnight processing and Cardano registration among others. (ByteBunch, 2026).
+
+### 12.10 Development, Demonstration and Normal Application Environment
+
+The DeepProof separates development activities from its final integrated demonstration and standard application deployment.
+
+**Table 12.7: DeepProof Application Operating Environments**
+
+| Environment | Characteristics |
+| --- | --- |
+| Development and testing | Isolated components, preview interfaces and temporary databases |
+| Final demonstration | Actual accounts, normal system time, genuine Midnight proofs and live Cardano  preprod transactions |
+| Normal application | Authoritative backend services, persistent storage and protected configuration |
+
+A separate integrated demonstration environment, which enabled the feature of identity switching and clock and reset operations, was not included within the final scope.
+In normal deployment, the demonstration authentication is not available. The final product remains a hackathon prototype rather than a certified production system.(ByteBunch, 2026).
+
+### 12.11 Troubleshooting
+
+Deployment issues must be resolved without compromising the verification process or persistent application records.
+
+**Table 12.8: Common Deployment Issues and Troubleshooting Actions**
+
+| Issue | Recommended action |
+| --- | --- |
+| Backend startup failure | Check configuration, paths and dependencies |
+| Frontend connectivity failure | Verify backend availability on API configuration |
+| Authentication failure | Check credential, session validity and device trust |
+| Midnight proof unavailable | Verify runtime integrity, witness configuration and credential readiness |
+| Cardano authentication failure | Confirm matching service authentication tokens |
+| Pending Cardano registration | Check provider connectivity, wallet availability and transaction status |
+| Unresolved receipt recovery | Inspect durable records and perform controlled reconciliation |
+| Database initialization failure | Verify database paths, permissions and compatibility |
+
+Any pending transaction must not be resubmitted automatically, the historical records, the submission intents and the security controls must remain throughout the troubleshooting process.ByteBunch, 2026).
+
+### 12.12 Open-source Licensing and Third-Party Dependencies
+
 DeepProof is distributed via the Apache License, Version 2.0 as referenced in the root licence file in the repository (Apache Software Foundation, 2004; Team ByteBunch, 2026).
 
-**Table x: Principal Third-Party Dependencies**
+**Table 12.9: Principal Third-Party Dependencies**
 
 | Component | Dependencies |
 | --- | --- |
@@ -1159,7 +1284,7 @@ Third-party components are subject to their respective licenses and attribution 
 
 The last dependency audit report identified the following issues.
 
-**Table x: Final Dependency Security Audit Results**
+**Table 12.10: Final Dependency Security Audit Results**
 
 | Dependency category | Recorded findings |
 | --- | --- |
