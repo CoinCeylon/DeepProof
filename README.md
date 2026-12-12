@@ -1,5 +1,5 @@
 # DeepProof
-Team ByteBunch, UniHack 2026.
+
 Privacy-preserving trusted-circle request verification 
 
 ---
