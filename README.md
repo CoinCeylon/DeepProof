@@ -205,7 +205,7 @@ Pinned Ledger revision:
 
 `055e413da8dca271a8a636544ea85f705936351d`
 
-The Ledger source declares Apache-2.0 licensing and the runtime package declares ISC licensing. These declarations do not independently establish redistribution permission for every generated artifact.
+The pinned Ledger source declares Apache-2.0 licensing. The original separately provisioned operational runtime recorded ISC package metadata, while the published Midnight source package declares Apache-2.0 in its own npm metadata. These declarations do not independently establish redistribution permission for generated artifacts or third-party runtime components.
 
 Official Ledger source: https://github.com/midnightntwrk/midnight-ledger.git. The upstream tag was verified against the pinned revision.
 
@@ -243,6 +243,8 @@ An isolated Linux native verifier rebuild from the pinned Ledger revision succee
 Never bypass worker, executable or verifier-key integrity checks.
 
 **Distribution limitation:** The current Git repository excludes the separately provisioned Midnight runtime. Generated circuit artifact redistribution permission and independent circuit recompilation remain unresolved. Cloning the repository alone is insufficient for genuine Midnight operation.
+
+**Assessment runtime access:** A permitted method for assessors to access a compatible operational runtime or observe a supervised genuine Midnight demonstration remains to be agreed. The published source package is not a standalone executable runtime. No generated artifacts or private runtime material should be distributed without the applicable authorisation.
 
 ### 7. Provision Private Witness Storage
 
@@ -484,6 +486,26 @@ The final live receipt audit recorded:
 
 Receipt registration failures do not reverse an already persisted authoritative verification outcome.
 
+### Subsequent Midnight Runtime Validation
+
+An isolated installation of the pinned Midnight npm dependencies and a native verifier rebuild from the official Ledger source succeeded.
+
+- Official source: https://github.com/midnightntwrk/midnight-ledger.git
+- Ledger tag: ledger-9.1.0.2
+- Ledger revision: 055e413da8dca271a8a636544ea85f705936351d
+- Node.js: 24.23.0
+- npm used during the isolated rebuild: 11.21.3
+- Rust and Cargo: 1.100.1
+- Selected malformed-input verification cases: 12/12 passed.
+- Selected genuine-proof verification cases: 8/8 passed.
+- Total native verifier executions: 40, with no failed cases.
+
+Both the original and rebuilt native verifiers demonstrated matching behaviour across these selected tests. The existing Midnight proof server was reused for genuine proof generation.
+
+The rebuilt executable has a different SHA-256 checksum. The existing backend integrity pin remains unchanged. Reviewed secure provisioning is required before substituting a rebuilt executable.
+
+Independent proof-server installation and complete fresh application installation have not yet been verified. These results do not establish exhaustive binary equivalence or unrestricted production readiness.
+
 ### Running Automated Tests
 
 Use an isolated test environment with temporary database paths and approved Midnight runtime provisioning where required.
@@ -519,40 +541,6 @@ The recorded results describe the validated local integration environment. They 
 ## Demo Video
 
 The demonstration video is pending publication. An unlisted YouTube link will be added once available.
-
-### Subsequent Midnight Runtime Validation
-
-An isolated installation of the pinned Midnight npm dependencies and a native verifier rebuild from the official Ledger source succeeded.
-
-- Official source: https://github.com/midnightntwrk/midnight-ledger.git
-- Ledger tag: ledger-9.1.0.2
-- Ledger revision: 055e413da8dca271a8a636544ea85f705936351d
-- Node.js: 24.23.0
-- npm used during the isolated rebuild: 11.21.3
-- Rust and Cargo: 1.100.1
-- Selected malformed-input verification cases: 12/12 passed.
-- Selected genuine-proof verification cases: 8/8 passed.
-- Total native verifier executions: 40, with no failed cases.
-
-Both the original and rebuilt native verifiers demonstrated matching behaviour across these selected tests. The existing Midnight proof server was reused for genuine proof generation.
-
-The rebuilt executable has a different SHA-256 checksum. The existing backend integrity pin remains unchanged. Reviewed secure provisioning is required before substituting a rebuilt executable.
-
-Independent proof-server installation and complete fresh application installation have not yet been verified. These results do not establish exhaustive binary equivalence or unrestricted production readiness.
-
-### Midnight Source Distribution and Licensing
-
-The team's Midnight implementation source is intended for publication under Apache 2.0, subject to applicable copyright, attribution and third-party licensing requirements.
-
-This includes the team's Compact circuit source, native verifier source and proof-generation worker, following the source provenance and attribution review.
-
-Redistribution conditions for generated contract artifacts, prover and verifier artifacts, externally obtained cryptographic parameters and third-party runtime files require separate verification.
-
-The official Midnight Ledger source is available at the pinned upstream revision under Apache 2.0. Applicable upstream copyright, SPDX and NOTICE requirements must be preserved.
-
-Private witness secrets, witness encryption keys, signing keys, wallet credentials, service authentication tokens and live databases must never be published.
-
-Until the source packaging and artifact redistribution reviews are completed, genuine Midnight operation continues to require separately provisioned runtime components.
 
 ## Security Audit and Limitations
 
@@ -601,6 +589,20 @@ This does not establish the absence of every possible secret or independently ve
 Private wallet credentials, service authentication tokens, witness encryption keys, private runtime configuration and live databases must remain outside the public repository.
 
 Publication preflight verified documentation integrity, private runtime exclusion and preservation of the existing security pins. These checks do not constitute an exhaustive secret or Git history audit.
+
+### Midnight Source Distribution and Licensing
+
+The contributed Midnight implementation source has been published under Apache 2.0 in the separate source distribution, subject to applicable copyright, attribution and third-party licensing requirements.
+
+The published source distribution includes the contributed Compact circuit, native verifier source, proof-generation worker, pinned dependency manifests and licensing documentation. The operational runtime is not bundled.
+
+Redistribution conditions for generated contract artifacts, prover and verifier artifacts, externally obtained cryptographic parameters and third-party runtime files require separate verification.
+
+The official Midnight Ledger source is available at the pinned upstream revision under Apache 2.0. Applicable upstream copyright, SPDX and NOTICE requirements must be preserved.
+
+Private witness secrets, witness encryption keys, signing keys, wallet credentials, service authentication tokens and live databases must never be published.
+
+Source publication is complete. Generated artifact provenance and redistribution clearance remain unresolved. Genuine Midnight operation therefore requires separately provisioned compatible runtime components.
 
 ### Current Limitations
 

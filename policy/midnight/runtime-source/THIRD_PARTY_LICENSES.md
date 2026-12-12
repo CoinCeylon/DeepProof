@@ -2,7 +2,7 @@
 
 ## Distribution status
 
-This source-only package is prepared for publication review.
+This source-only package has been published in the DeepProof repository. The operational runtime and installed dependencies are not bundled.
 
 DeepProof uses Apache License 2.0.
 
@@ -10,8 +10,9 @@ The Midnight contributor has approved publication of their
 contributed implementation under Apache-2.0, subject to
 applicable third-party rights and attribution requirements.
 
-The source publication package and its root npm lockfile
-metadata declare Apache-2.0. Third-party dependency licence
+The source publication package, its root npm lockfile
+metadata and the native verifier Cargo package metadata
+declare Apache-2.0. Third-party dependency licence
 declarations remain unchanged.
 
 The implementation was developed with AI assistance.
@@ -67,9 +68,26 @@ Dependencies are obtained using the existing package lockfile.
 
 Installed dependencies are not redistributed.
 
-Earlier transitive dependency inspection identified packages
-with GPL-3.0-or-later declarations and packages requiring
-additional licence verification.
+### Transitive GPL dependency declarations
+
+The published npm lockfile records the following dependencies:
+
+| Dependency | Version | Declared licence |
+| --- | --- | --- |
+| @subsquid/scale-codec | 4.0.1 | GPL-3.0-or-later |
+| @subsquid/util-internal-hex | 1.2.3 | GPL-3.0-or-later |
+| @subsquid/util-internal-json | 1.2.5 | GPL-3.0-or-later |
+
+These are third-party dependency declarations, not a change
+to the licence of the contributed DeepProof implementation.
+
+The source-only distribution does not bundle these installed
+dependencies. Any future distribution of combined dependency
+bundles or compiled artifacts requires separate review of
+applicable GPL obligations and other third-party terms.
+
+Other transitive dependencies may require additional licence
+verification.
 
 This document is not an exhaustive dependency licence
 inventory or approval to redistribute dependency bundles.

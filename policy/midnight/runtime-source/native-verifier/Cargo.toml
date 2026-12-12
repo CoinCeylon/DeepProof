@@ -2,6 +2,7 @@
 name = "deepproof-native-verifier"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 
 [dependencies]
 midnight-transient-crypto = { path = "../verification-research/midnight-ledger-9.0.2/transient-crypto" }
