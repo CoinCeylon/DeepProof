@@ -540,7 +540,7 @@ The recorded results describe the validated local integration environment. They 
 
 ## Demo Video
 
-The demonstration video is pending publication. An unlisted YouTube link will be added once available.
+The demonstration video is finalised, this is the link to the unlisted video uploaded on YouTube https://www.youtube.com/watch?v=cDy09LkGajI.
 
 ## Security Audit and Limitations
 
