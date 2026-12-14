@@ -164,6 +164,18 @@ From the repository root:
 
 ### 5. Configure Cardano
 
+#### Obtaining a Blockfrost API Key
+
+1. Register an account at https://blockfrost.io/.
+2. Create a project for the Cardano Preprod network.
+3. Copy the project ID from the Blockfrost dashboard.
+4. Configure it locally as `BLOCKFROST_PROJECT_ID` using `cardano/.env.example` as the configuration template.
+5. Never commit real API keys, wallet mnemonics or service authentication tokens to GitHub.
+
+Use a dedicated testnet wallet funded with test ADA for evaluation. Generate a separate secure service authentication token for local configuration.
+
+
+
 Use cardano/.env.example as the configuration reference.
 
 | Variable | Purpose |
